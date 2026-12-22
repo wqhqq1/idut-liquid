@@ -58,7 +58,7 @@ public struct EnvironmentValues {
     public var colorScheme: ColorScheme { get { nope() } set {} }
 }
 public enum UserInterfaceSizeClass { case compact, regular }
-public enum DynamicTypeSize: Comparable { case large, xxxLarge, accessibility1; public var isAccessibilitySize: Bool { nope() } }
+public enum DynamicTypeSize: Comparable { case large, xLarge, xxxLarge, accessibility1; public var isAccessibilitySize: Bool { nope() } }
 public enum ScenePhase: Comparable { case background, inactive, active }
 @MainActor public struct DismissAction { public func callAsFunction() {} }
 public enum TabViewBottomAccessoryPlacement: Hashable { case inline, expanded }
@@ -369,7 +369,14 @@ extension View {
     public nonisolated func accessibilityHidden(_ h: Bool) -> some View { Stub() }
     public nonisolated func accessibilityLabel(_ k: LocalizedStringKey) -> some View { Stub() }
     @_disfavoredOverload public nonisolated func accessibilityLabel<S: StringProtocol>(_ s: S) -> some View { Stub() }
+    public nonisolated func dynamicTypeSize<R: RangeExpression>(_ r: R) -> some View where R.Bound == DynamicTypeSize { Stub() }
+    public nonisolated func accessibilityValue<S: StringProtocol>(_ s: S) -> some View { Stub() }
+    public nonisolated func truncationMode(_ m: Text.TruncationMode) -> some View { Stub() }
     public nonisolated func accessibilityAddTraits(_ t: AccessibilityTraits) -> some View { Stub() }
     public nonisolated func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { Stub() }
 }
 extension Array { public mutating func move(fromOffsets: IndexSet, toOffset: Int) {} }
+
+extension Text { public enum TruncationMode { case head, middle, tail } }
+public struct BarStub: ShapeStyle {}
+extension ShapeStyle where Self == BarStub { public static var bar: BarStub { nope() } }

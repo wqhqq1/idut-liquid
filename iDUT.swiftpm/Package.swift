@@ -16,8 +16,8 @@ let package = Package(
             name: "i大工",
             targets: ["AppModule"],
             bundleIdentifier: "local.idut.liquid",
-            displayVersion: "0.1",
-            bundleVersion: "1",
+            displayVersion: "0.2",
+            bundleVersion: "2",
             appIcon: .asset("AppIcon"),
             accentColor: .asset("AccentColor"),
             supportedDeviceFamilies: [

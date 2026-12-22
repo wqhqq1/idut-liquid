@@ -70,6 +70,7 @@ final class AppModel {
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
         if let page = defaults.string(forKey: Preference.startPage).flatMap(HomePage.init) { homePath = [page] }
+        isSigningIn = defaults.bool(forKey: Preference.startSignIn)
         if defaults.bool(forKey: Preference.demo) {
             enterDemo()
         } else if let session = store.loadSession() {

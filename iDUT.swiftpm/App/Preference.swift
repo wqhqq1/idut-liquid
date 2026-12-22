@@ -11,6 +11,8 @@ enum Preference {
     static let demoNow = "demoNow"
     static let startTab = "startTab"
     static let startPage = "startPage"
+    static let startSignIn = "startSignIn"
+    static let keyPad = "keyPad"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

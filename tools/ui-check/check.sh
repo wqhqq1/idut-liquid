@@ -4,7 +4,7 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd); out=/tmp/ui-check; mkdir -p $out/mod $out/src
 flags="-swift-version 5 -parse-as-library -I $out/mod"
-for m in UIKit WebKit Security SwiftUI; do
+for m in UIKit WebKit Security GameController SwiftUI; do
   if [ "$here/stubs/$m.swift" -nt "$out/mod/$m.swiftmodule" ]; then
     swiftc $flags -emit-module -module-name $m -emit-module-path $out/mod/$m.swiftmodule "$here/stubs/$m.swift" 2>&1 | grep -E "error" || true
   fi
