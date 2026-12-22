@@ -27,6 +27,11 @@ final class TraceTests: XCTestCase {
         for kept in ["accName", "\"expire\":300", "\"useCode\":\"〔6位数字〕\"", "id=\"idserial\""] { XCTAssertTrue(clean.contains(kept), clean) }
     }
 
+    func testHidesWhenAndHowMuchWasSpent() {
+        let clean = redactor.clean(#"200 /selftrade/queryCardSelfTradeList {"mername":"一食堂","txdate":"2026-12-21 11:42:07","txamt":"-12.50"}"#)
+        XCTAssertTrue(clean.contains(#""txdate":"2000-01-01 00:00:00","txamt":"-0.00""#), clean)
+    }
+
     func testMasksLiveCodeInPageText() {
         XCTAssertEqual(redactor.clean("<div class=\"num\">4829</div><p>2026-12-22 22:50:10 前有效</p>"),
                        "<div class=\"num\">〔4位数字〕</div><p>2026-12-22 22:50:10 前有效</p>")

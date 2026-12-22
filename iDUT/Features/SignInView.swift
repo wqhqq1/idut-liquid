@@ -20,7 +20,7 @@ struct WelcomeView: View {
                         Button { model.isSigningIn = true } label: {
                             Text("用学号登录").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.glassProminent).tint(Palette.action)
                         Button { model.enterDemo() } label: {
                             Text("先看看演示").frame(maxWidth: .infinity)
                         }
@@ -100,7 +100,7 @@ struct SignInView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.glassProminent).tint(Palette.action)
                     .controlSize(.large)
                     .disabled(!canSubmit)
                     .listRowInsets(EdgeInsets())

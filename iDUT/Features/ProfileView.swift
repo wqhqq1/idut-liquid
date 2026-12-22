@@ -20,12 +20,12 @@ struct ProfileView: View {
                     }
                 }
                 Section {
-                    Button("录一次用水码申请", systemImage: "record.circle") { Task { await model.recordCardPages() } }
+                    Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
                     if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
                 } header: {
                     Text("诊断")
                 } footer: {
-                    Text("会打开玉兰卡首页。照平时那样进“洗浴服务”，先看一眼页面，再申请用水码。码出来后返回上一页，重新进一次，最后点“结束记录”。")
+                    Text("会打开玉兰卡首页。1. 先点“查询流水”，往下翻一翻，再返回。\n2. 进“洗浴服务”，先看一眼，再申请用水码。\n3. 码出来后返回，重新进一次，最后点“结束记录”。")
                 }
                 Section("显示") {
                     Picker("外观", selection: $appearance) {
@@ -74,7 +74,7 @@ struct ProfileView: View {
             }
             Spacer()
             if model.mode == .demo {
-                Button("登录") { model.isSigningIn = true }.buttonStyle(.glassProminent)
+                Button("登录") { model.isSigningIn = true }.buttonStyle(.glassProminent).tint(Palette.action)
             }
         }
         .padding(.vertical, 4)

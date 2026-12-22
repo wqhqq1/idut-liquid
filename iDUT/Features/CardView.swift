@@ -12,7 +12,7 @@ struct CardView: View {
                         Button { open("付款码", .payCode) } label: {
                             Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glassProminent)
+                        .buttonStyle(.glassProminent).tint(Palette.action)
                         HStack(spacing: 12) {
                             Button { open("充值", .recharge) } label: {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)

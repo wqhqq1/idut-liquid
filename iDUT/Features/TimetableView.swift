@@ -24,7 +24,7 @@ struct TimetableView: View {
                     } description: {
                         Text(model.timetable.error?.message ?? "点下面的按钮再试一次")
                     } actions: {
-                        Button("重新读取") { Task { await model.refreshTimetable() } }.buttonStyle(.glassProminent)
+                        Button("重新读取") { Task { await model.refreshTimetable() } }.buttonStyle(.glassProminent).tint(Palette.action)
                         Button("打开网页版") { openWebVersion() }.buttonStyle(.glass)
                     }
                 }
@@ -52,7 +52,7 @@ struct TimetableView: View {
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
             if let current, current != shown {
                 Button("回到本周", systemImage: "arrow.uturn.backward") { go(to: current) }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.glassProminent).tint(Palette.action)
                     .padding(16)
                     .transition(.scale(scale: 0.95).combined(with: .opacity))
             }

@@ -76,6 +76,11 @@ struct TraceRedactor: Sendable {
         result = replace(result, #"(?<!\d)\d{7,}(?!\d)"#) { "〔\($0[0].count)位数字〕" }
         if !isCode {
             result = replace(result, #"(?<![\d.])\d+\.\d{2}(?![\d.])"#) { _ in "0.00" }
+            // 流水里的消费时间也是隐私，只留格式。
+            if result.range(of: "trade", options: .caseInsensitive) != nil {
+                result = replace(result, #"\d{4}([-/.年])\d{1,2}([-/.月])\d{1,2}"#) { "2000\($0[1])01\($0[2])01" }
+                result = replace(result, #"(?<!\d)\d{1,2}:\d{2}(:\d{2})?(?!\d)"#) { $0[1].isEmpty ? "00:00" : "00:00:00" }
+            }
             // 四到六位的独立数字可能就是正在用的码。年份和像素这类不动。
             result = replace(result, #"(?<![\w.#:/\-])\d{4,6}(?![\w.%:/\-年])"#) { "〔\($0[0].count)位数字〕" }
         }

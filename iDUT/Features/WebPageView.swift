@@ -35,7 +35,7 @@ private struct WebPageBody: View {
                         } description: {
                             Text(problem)
                         } actions: {
-                            Button("重新加载") { page.reload() }.buttonStyle(.glassProminent)
+                            Button("重新加载") { page.reload() }.buttonStyle(.glassProminent).tint(Palette.action)
                         }
                         .background(Palette.page)
                     } else if !page.hasContent {
@@ -55,7 +55,7 @@ private struct WebPageBody: View {
                     }
                     if route.recorder != nil {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("结束记录") { reviewsTrace = true }.buttonStyle(.glassProminent)
+                            Button("结束记录") { reviewsTrace = true }.buttonStyle(.glassProminent).tint(Palette.action)
                         }
                     }
                     ToolbarItemGroup(placement: .topBarTrailing) {

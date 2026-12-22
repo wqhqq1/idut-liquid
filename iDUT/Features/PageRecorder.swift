@@ -44,7 +44,7 @@ final class PageRecorder: NSObject {
         }
     }
 
-    static let file = FileManager.default.temporaryDirectory.appendingPathComponent("用水码记录.txt")
+    static let file = FileManager.default.temporaryDirectory.appendingPathComponent("玉兰卡记录.txt")
 
     static var lastText: String? { try? String(contentsOf: file, encoding: .utf8) }
 

@@ -5,6 +5,9 @@ enum Palette {
     /// 海蓝，全应用唯一的强调色。
     static let accent = dynamic(light: UIColor(red: 0.043, green: 0.373, blue: 0.745, alpha: 1),
                                 dark: UIColor(red: 0.353, green: 0.663, blue: 1, alpha: 1))
+    /// 白字按钮的底色。深色模式下强调色太亮，白字会看不清，所以单独压暗。
+    static let action = dynamic(light: UIColor(red: 0.043, green: 0.373, blue: 0.745, alpha: 1),
+                                dark: UIColor(red: 0.075, green: 0.42, blue: 0.84, alpha: 1))
     static let page = Color(uiColor: .systemGroupedBackground)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let warning = dynamic(light: UIColor(red: 0.70, green: 0.33, blue: 0, alpha: 1),
