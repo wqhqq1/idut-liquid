@@ -34,6 +34,7 @@ struct ProfileView: View {
                     updated("玉兰卡余额", model.balance.updatedAt)
                     updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
+                    if model.mode == .signedIn { WidgetReadStatus() }
                 }
                 Section {
                     Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
@@ -87,6 +88,29 @@ struct ProfileView: View {
     }
 }
 
+/// 小组件有没有在自己更新，一眼就能看出来。
+private struct WidgetReadStatus: View {
+    @State private var snapshot: WidgetSnapshot?
+    @State private var canRead = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent("小组件自动更新", value: value)
+            if let problem = snapshot?.autoReadProblem { Text(problem).font(.footnote).foregroundStyle(.secondary) }
+        }
+        .onAppear {
+            snapshot = SharedStore().load()
+            canRead = KeychainStore(.widget).loadSession() != nil
+        }
+    }
+
+    private var value: String {
+        guard canRead else { return "这次的签名不支持" }
+        guard let date = snapshot?.autoReadAt else { return "还没有" }
+        return "\(SchoolCalendar.monthDay(date)) \(SchoolCalendar.time(date))"
+    }
+}
+
 struct AboutView: View {
     var body: some View {
         List {
@@ -95,7 +119,7 @@ struct AboutView: View {
             }
             Section("账号安全") {
                 Text("密码加密后只发给学校的登录接口。选了“记住密码”时，密码存在这台设备的钥匙串里，不会同步，也不会备份。")
-                Text("登录凭据也只存在钥匙串里。学校网页的登录状态只留在内存中，关掉应用就没了。")
+                Text("登录凭据也只存在钥匙串里，余额小组件用它来自己更新，但读不到密码。学校网页的登录状态只留在内存中，关掉应用就没了。")
             }
             Section("来源与许可") {
                 Text("登录、课表、考试、余额和服务列表的接口逻辑移植自 zhchmmx 的 my-dut，以 GPL-3.0 许可发布，所以本应用同样遵循 GPL-3.0。以后如果把它发给别人，要一并提供源代码。")

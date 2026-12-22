@@ -16,6 +16,8 @@ actor SchoolClient {
     /// 验证码和登录请求要落在同一个服务器会话里。
     private var loginJar = CookieJar()
     private var renewal: Task<Bool, Never>?
+    private var keyRenewal: Task<Void, Never>?
+    private var silentSignIn: Task<Bool, Never>?
     /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
     private var renewalPausedUntil = Date.distantPast
     /// 卡系统的通行证，只在内存里，过期就重新登录一次。
@@ -203,7 +205,25 @@ actor SchoolClient {
 
     /// skey 用到一半就换新的。换不到时继续用旧的，由后面的请求判断是否失效。
     func renewKeyIfNeeded() async {
+        takeNewerSession()
+        if let keyRenewal { return await keyRenewal.value }
         guard let session, session.skeyRefreshDue(at: now()) else { return }
+        let task = Task { await renewKey() }
+        keyRenewal = task
+        await task.value
+        keyRenewal = nil
+    }
+
+    /// 应用和小组件共用一份会话，对方续过期就用新的。
+    private func takeNewerSession() {
+        guard let session, let saved = store.loadSession(), saved.studentNumber == session.studentNumber,
+              saved.skeySavedAt > session.skeySavedAt
+                || (saved.ticketsSavedAt ?? .distantPast) > (session.ticketsSavedAt ?? .distantPast) else { return }
+        self.session = saved
+        rebuildCookies()
+    }
+
+    private func renewKey() async {
         guard let root = try? await signedCall([("m", "statistics"), ("a", "getSkeyInfo")]),
               root["ret"].int == 0, let skey = root["data"]["skey"].string, var updated = self.session
         else { return }
@@ -249,6 +269,14 @@ actor SchoolClient {
 
     /// 用户允许保存密码时，凭据失效后静默重登一次。
     func signInAgain() async -> Bool {
+        if let silentSignIn { return await silentSignIn.value }
+        let task = Task { await performSilentSignIn() }
+        silentSignIn = task
+        defer { silentSignIn = nil }
+        return await task.value
+    }
+
+    private func performSilentSignIn() async -> Bool {
         guard let saved = store.loadCredentials() else { return false }
         do {
             adopt(try await requestLogin(studentNumber: saved.studentNumber, password: saved.password, captcha: ""))

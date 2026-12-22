@@ -3,6 +3,8 @@ import SwiftUI
 /// 玉兰卡页面里的流水，按天分组，可以只看一段日期。
 struct TradeList: View {
     static let anchor = "trades"
+    /// 展开后的面板，太靠下时页面会稍微往上让一点。
+    static let panel = TradeFilter.marker
 
     @Binding var isFiltering: Bool
     @Environment(AppModel.self) private var model
@@ -10,28 +12,40 @@ struct TradeList: View {
     private var shown: Loadable<TradeLog> { model.tradeRange == nil ? model.trades : model.rangedTrades }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 12) {
-            TradeHeader(isFiltering: $isFiltering)
-            if let error = shown.error {
-                LoadIssue(error: error) {
-                    if model.tradeRange == nil { await model.refreshTrades() } else { await model.reloadTradeRange() }
-                }
+        ZStack(alignment: .topTrailing) {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                TradeHeader()
+                list
             }
-            if let log = shown.value {
-                if log.trades.isEmpty {
-                    Text(model.tradeRange == nil ? "\(SchoolCalendar.monthDay(log.since))以来没有流水" : "这段时间没有流水")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .card()
-                }
-                ForEach(log.days) { TradeDay(day: $0) }
-                if model.mode == .signedIn && model.tradeRange == nil { earlier }
-            } else if shown.isLoading {
-                ProgressView("正在读取流水").frame(maxWidth: .infinity).padding(.vertical, 28)
+            .overlay {
+                // 和系统菜单一样，点外面就收起。
+                if isFiltering { Color.clear.contentShape(.rect).onTapGesture { isFiltering = false }.accessibilityHidden(true) }
             }
+            TradeFilter(isOpen: $isFiltering)
         }
         .id(Self.anchor)
+    }
+
+    @ViewBuilder
+    private var list: some View {
+        if let error = shown.error {
+            LoadIssue(error: error) {
+                if model.tradeRange == nil { await model.refreshTrades() } else { await model.reloadTradeRange() }
+            }
+        }
+        if let log = shown.value {
+            if log.trades.isEmpty {
+                Text(model.tradeRange == nil ? "\(SchoolCalendar.monthDay(log.since))以来没有流水" : "这段时间没有流水")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .card()
+            }
+            ForEach(log.days) { TradeDay(day: $0) }
+            if model.mode == .signedIn && model.tradeRange == nil { earlier }
+        } else if shown.isLoading {
+            ProgressView("正在读取流水").frame(maxWidth: .infinity).padding(.vertical, 28)
+        }
     }
 
     private var earlier: some View {
@@ -44,43 +58,18 @@ struct TradeList: View {
     }
 }
 
-/// 标题、合计和筛选按钮。点一下，按钮这块玻璃会展开成选日期的面板。
 private struct TradeHeader: View {
-    @Binding var isFiltering: Bool
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var glass
 
     var body: some View {
-        GlassEffectContainer(spacing: 12) {
-            VStack(alignment: .trailing, spacing: 12) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("交易流水").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                        Text(summary).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    if !isFiltering {
-                        Button("筛选", systemImage: "line.3.horizontal.decrease") { toggle(true) }
-                            .buttonStyle(.glass)
-                            .tint(model.tradeRange == nil ? Color.primary : Palette.accent)
-                            .glassEffectID("filter", in: glass)
-                            .accessibilityHint("按日期筛选流水")
-                    }
-                }
-                .frame(minHeight: 46)
-                .padding(.horizontal, 4)
-                if isFiltering {
-                    TradeRangePanel(range: model.tradeRange) { toggle(false) }
-                        .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
-                        .glassEffectID("filter", in: glass)
-                }
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text("交易流水").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(summary).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
         }
-    }
-
-    private func toggle(_ isOpen: Bool) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { isFiltering = isOpen }
+        .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+        // 右边留给筛选按钮。
+        .padding(.trailing, 96)
+        .padding(.leading, 4)
     }
 
     private var summary: String {
@@ -93,22 +82,64 @@ private struct TradeHeader: View {
     }
 }
 
+/// 筛选按钮。点一下，这块玻璃从按钮原地长成选日期的面板，浮在流水上面，收起时再缩回去。
+///
+/// 从头到尾是同一块玻璃，只改大小和圆角，里面的两份内容交替模糊，所以看起来是同一个东西在变形。
+struct TradeFilter: View {
+    static let marker = "filter"
+
+    @Binding var isOpen: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var buttonSize = CGSize(width: 88, height: 44)
+    @State private var panelSize = CGSize(width: 330, height: 210)
+
+    var body: some View {
+        let size = isOpen ? panelSize : buttonSize
+        let shape = RoundedRectangle(cornerRadius: isOpen ? 32 : buttonSize.height / 2, style: .continuous)
+        ZStack(alignment: .topTrailing) {
+            TradeRangePanel(range: model.tradeRange, isOpen: $isOpen)
+                .frame(width: 330)
+                .fixedSize()
+                .onGeometryChange(for: CGSize.self, of: \.size) { panelSize = $0 }
+                .scaleEffect(isOpen || reduceMotion ? 1 : 0.45, anchor: .topTrailing)
+                .blur(radius: isOpen || reduceMotion ? 0 : 10)
+                .opacity(isOpen ? 1 : 0)
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
+            Button { isOpen = true } label: {
+                Label("筛选", systemImage: "line.3.horizontal.decrease")
+                    .font(.body.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(model.tradeRange == nil ? Color.primary : Palette.accent)
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self, of: \.size) { buttonSize = $0 }
+            .blur(radius: isOpen && !reduceMotion ? 8 : 0)
+            .opacity(isOpen ? 0 : 1)
+            .allowsHitTesting(!isOpen)
+            .accessibilityHidden(isOpen)
+            .accessibilityHint("按日期筛选流水")
+        }
+        .frame(width: size.width, height: size.height, alignment: .topTrailing)
+        .clipShape(shape)
+        .glassEffect(.regular.interactive(!isOpen), in: shape)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.44, bounce: 0.24), value: isOpen)
+        .id(Self.marker)
+    }
+}
+
 /// 选开始和结束日期。
 private struct TradeRangePanel: View {
-    var close: () -> Void
-    private let hasRange: Bool
+    var range: TradeRange?
+    @Binding var isOpen: Bool
 
     @Environment(AppModel.self) private var model
-    @State private var start: Date
-    @State private var end: Date
-
-    init(range: TradeRange?, close: @escaping () -> Void) {
-        let now = AppClock.now
-        hasRange = range != nil
-        self.close = close
-        _start = State(initialValue: range?.start ?? SchoolCalendar.calendar.date(byAdding: .day, value: -6, to: now) ?? now)
-        _end = State(initialValue: range?.end ?? now)
-    }
+    @State private var start = AppClock.now
+    @State private var end = AppClock.now
 
     var body: some View {
         VStack(spacing: 14) {
@@ -119,14 +150,14 @@ private struct TradeRangePanel: View {
                 .onChange(of: end) { if start > end { start = end } }
             HStack(spacing: 12) {
                 Button {
-                    close()
-                    if hasRange { Task { await model.showTrades(in: nil) } }
+                    isOpen = false
+                    if range != nil { Task { await model.showTrades(in: nil) } }
                 } label: {
-                    Text(hasRange ? "看全部" : "取消").frame(maxWidth: .infinity)
+                    Text(range == nil ? "取消" : "看全部").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 Button {
-                    close()
+                    isOpen = false
                     Task { await model.showTrades(in: TradeRange(from: start, to: end)) }
                 } label: {
                     Text("筛选").frame(maxWidth: .infinity)
@@ -141,6 +172,13 @@ private struct TradeRangePanel: View {
         .padding(18)
         .environment(\.calendar, SchoolCalendar.calendar)
         .environment(\.timeZone, SchoolCalendar.timeZone)
+        // 面板一直都在，只是藏在按钮里，所以每次打开时再对一遍日期。
+        .onChange(of: isOpen, initial: true) {
+            guard isOpen else { return }
+            let now = AppClock.now
+            start = range?.start ?? SchoolCalendar.calendar.date(byAdding: .day, value: -6, to: now) ?? now
+            end = range?.end ?? now
+        }
     }
 }
 

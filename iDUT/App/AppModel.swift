@@ -78,7 +78,7 @@ final class AppModel {
     init() {
         let clientID = defaults.string(forKey: Preference.clientID) ?? UUID().uuidString
         defaults.set(clientID, forKey: Preference.clientID)
-        let store = KeychainStore()
+        let store = KeychainStore(.app)
         client = SchoolClient(
             transport: URLSessionTransport(), store: store, encryptor: SchoolEncryptor(),
             device: DeviceProfile(clientID: clientID, systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model),
@@ -203,10 +203,11 @@ final class AppModel {
 
     /// 把课表、余额和当天支出交给小组件。
     private func publish() {
-        let snapshot = WidgetSnapshot(
+        var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
             spending: trades.value?.spending, isDemo: mode == .demo
         )
+        if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
         if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
     }
 

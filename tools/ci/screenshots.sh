@@ -27,6 +27,15 @@ shot() { # 设备 文件名 时间 其余为启动参数
   note "$name"
 }
 
+record() { # 设备 文件名 时间 其余为启动参数，录 12 秒
+  local device=$1 name=$2 time=$3; shift 3
+  perl -e 'alarm shift; exec @ARGV' 60 xcrun simctl io "$device" recordVideo --codec h264 --force "out/$name.mp4" > /dev/null 2>&1 &
+  local pid=$!; sleep 2
+  sim 60 launch --terminate-running-process "$device" "$bundle" \
+    -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demoNow "${day}T$time" "$@" > /dev/null || echo "启动失败: $name" | tee -a out/problems.txt
+  sleep 12; kill -INT "$pid"; wait "$pid" 2>/dev/null; note "$name"
+}
+
 prepare() { # 设备
   note "等待开机"
   sim 600 bootstatus "$1" -b > /dev/null; note "已开机"
@@ -55,6 +64,7 @@ phone_shots() {
   shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
   shot "$phone" 19-card-filter 20:10 -demo YES -startPage card -startTradeFilter panel
   shot "$phone" 20-card-range 20:10 -demo YES -startPage card -startTradeFilter range
+  record "$phone" filter 20:10 -demo YES -startPage card -startTradeFilter animate
   shot "$phone" 14-card-closed 23:55 -demo YES -startPage card
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。

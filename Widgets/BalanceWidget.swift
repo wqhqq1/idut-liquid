@@ -7,7 +7,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("看余额和当天支出，点右上角刷新。中号还能直接打开付款码和用水码。")
+        .description("余额和当天支出，大约半小时自动更新一次。中号还能直接打开付款码和用水码。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 
@@ -24,21 +24,22 @@ struct BalanceWidget: Widget {
         }
 
         func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-            let entry = current()
+            let entry = entry(SharedStore().load())
             completion(entry.balance == nil && context.isPreview ? placeholder(in: context) : entry)
         }
 
-        /// 余额由应用读取后写进共享存储，这里只负责显示。零点再换一次，昨天的支出不能留到今天。
+        /// 半小时后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-            let entry = current()
-            var tomorrow = entry
-            tomorrow.date = WaterCode.endOfDay(entry.date)
-            completion(Timeline(entries: [entry, tomorrow], policy: .never))
+            Task {
+                let entry = entry(await BalanceFeed.shared.latest())
+                var tomorrow = entry
+                tomorrow.date = WaterCode.endOfDay(entry.date)
+                completion(Timeline(entries: [entry, tomorrow], policy: .after(.now + WidgetSnapshot.refreshInterval)))
+            }
         }
 
-        private func current() -> Entry {
-            let snapshot = SharedStore().load()
-            return Entry(date: .now, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending)
+        private func entry(_ snapshot: WidgetSnapshot?) -> Entry {
+            Entry(date: .now, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending)
         }
     }
 }

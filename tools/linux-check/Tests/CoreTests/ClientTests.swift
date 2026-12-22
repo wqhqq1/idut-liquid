@@ -205,6 +205,27 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(header, ["SK2"])
     }
 
+    func testAppAndWidgetShareRenewedKey() async throws {
+        let app = make()
+        _ = try await app.login(studentNumber: "S", password: "pw", remember: false)
+        clock.now += 4.1 * 3600
+        let widget = make()
+        _ = await widget.restore()
+        async let first: Void = widget.renewKeyIfNeeded()
+        async let second: Void = widget.renewKeyIfNeeded()
+        _ = await (first, second)
+        XCTAssertEqual(store.session?.skey, "SK2")
+        let calls = school.log.filter { $0.contains("whistlenew") }.count
+        XCTAssertEqual(calls, 2, "登录一次，续期一次")
+        // 应用回来时直接用小组件续好的，不再续一遍。
+        await app.renewKeyIfNeeded()
+        let key = await app.session?.skey
+        XCTAssertEqual(key, "SK2")
+        XCTAssertEqual(school.log.filter { $0.contains("whistlenew") }.count, calls)
+        let header = await app.webCookies().filter { $0.name == "whistlekey" }.map(\.value)
+        XCTAssertEqual(header, ["SK2"])
+    }
+
     func testBalanceRetriesAfterTokenExpiry() async throws {
         let client = make()
         _ = try await client.login(studentNumber: "S", password: "pw", remember: true)

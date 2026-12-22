@@ -16,7 +16,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额大约每半小时自动更新，具体时间由系统安排。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }

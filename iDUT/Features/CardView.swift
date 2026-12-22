@@ -8,13 +8,21 @@ struct CardView: View {
         ScrollViewReader { proxy in
             page
                 .onChange(of: isFiltering) { _, isOpen in
-                    if isOpen { withAnimation(.smooth) { proxy.scrollTo(TradeList.anchor, anchor: .top) } }
+                    // 不指定位置时，只滚动到刚好能看全。
+                    if isOpen { withAnimation(.spring(duration: 0.44, bounce: 0)) { proxy.scrollTo(TradeList.panel) } }
                 }
                 .task {
-                    // 自动截图用。
-                    guard UserDefaults.standard.string(forKey: Preference.startTradeFilter) != nil else { return }
+                    // 自动截图和录屏用。
+                    guard let start = UserDefaults.standard.string(forKey: Preference.startTradeFilter) else { return }
                     try? await Task.sleep(for: .seconds(1))
-                    proxy.scrollTo(TradeList.anchor, anchor: .top)
+                    if start == "animate" {
+                        try? await Task.sleep(for: .seconds(3))
+                        isFiltering = true
+                        try? await Task.sleep(for: .seconds(2))
+                        isFiltering = false
+                    } else {
+                        proxy.scrollTo(TradeList.anchor, anchor: .top)
+                    }
                 }
         }
     }

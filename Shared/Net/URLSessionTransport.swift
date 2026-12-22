@@ -4,15 +4,15 @@ import Foundation
 struct URLSessionTransport: HTTPTransport {
     private let session: URLSession
 
-    init() {
+    init(timeout: TimeInterval = 25) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.timeoutIntervalForRequest = 25
-        configuration.timeoutIntervalForResource = 45
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout * 1.8
         session = URLSession(configuration: configuration)
     }
 

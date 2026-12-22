@@ -49,6 +49,33 @@ final class SharedTests: XCTestCase {
         XCTAssertTrue(dates.contains(Fixture.date(2026, 12, 23, 0, 0)))
     }
 
+    func testWidgetReadsAgainAfterHalfAnHour() {
+        var snapshot = WidgetSnapshot(balance: SampleData.balance, balanceReadAt: now, spending: SampleData.spending(now: now))
+        XCTAssertFalse(snapshot.isDue(at: now.addingTimeInterval(20 * 60)))
+        XCTAssertTrue(snapshot.isDue(at: now.addingTimeInterval(25 * 60)))
+        snapshot.spending = nil
+        XCTAssertTrue(snapshot.isDue(at: now))
+        let late = Fixture.date(2026, 12, 22, 23, 58)
+        let night = WidgetSnapshot(balance: SampleData.balance, balanceReadAt: late, spending: SampleData.spending(now: late))
+        XCTAssertFalse(night.isDue(at: late.addingTimeInterval(60)))
+        XCTAssertTrue(night.isDue(at: late.addingTimeInterval(150)), "过了零点就该重读当天支出")
+    }
+
+    func testOlderCacheDoesNotReplaceWhatWidgetRead() {
+        let later = now.addingTimeInterval(3600)
+        let cached = WidgetSnapshot(timetable: SampleData.timetable(now: now), balance: CardBalance(amount: "1.00"), balanceReadAt: now, spending: DaySpending(cents: 1, readAt: now))
+        let widget = WidgetSnapshot(balance: CardBalance(amount: "2.00"), balanceReadAt: later, spending: DaySpending(cents: 2, readAt: later), autoReadAt: later)
+        let merged = cached.keepingNewer(from: widget)
+        XCTAssertEqual(merged.balance?.amount, "2.00"); XCTAssertEqual(merged.spending?.cents, 2)
+        XCTAssertNotNil(merged.timetable); XCTAssertEqual(merged.autoReadAt, later)
+        XCTAssertEqual(widget.keepingNewer(from: cached).balance?.amount, "2.00")
+        var demo = cached; demo.isDemo = true
+        XCTAssertEqual(demo.keepingNewer(from: widget).balance?.amount, "1.00")
+        XCTAssertEqual(cached.keepingNewer(from: demo).balance?.amount, "1.00")
+        let old = #"{"isDemo":false,"balance":{"amount":"3.00"}}"#
+        XCTAssertEqual(try? JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8)).balance?.amount, "3.00")
+    }
+
     func testWaterCode() {
         let code = WaterCode(digits: "482913", issuedAt: now)
         XCTAssertEqual(code.spaced, "482 913")

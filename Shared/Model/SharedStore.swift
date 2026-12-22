@@ -7,6 +7,28 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var balanceReadAt: Date?
     var spending: DaySpending?
     var isDemo = false
+    /// 小组件上一次自己去读的时间，和没读全时的原因。
+    var autoReadAt: Date?
+    var autoReadProblem: String?
+
+    static let refreshInterval: TimeInterval = 30 * 60
+
+    /// 该重新读了：过了半小时（留几分钟余量），或者已经是第二天。
+    func isDue(at now: Date) -> Bool {
+        guard let balanceReadAt, let spending else { return true }
+        let oldest = min(balanceReadAt, spending.readAt)
+        return now.timeIntervalSince(oldest) >= Self.refreshInterval - 300 || spending.amount(on: now) == nil
+    }
+
+    /// 小组件自己读到的可能比应用里缓存的新，写入时留下新的那份。
+    func keepingNewer(from other: WidgetSnapshot) -> WidgetSnapshot {
+        guard !isDemo, !other.isDemo else { return self }
+        var merged = self
+        if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
+        if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
+        (merged.autoReadAt, merged.autoReadProblem) = (other.autoReadAt, other.autoReadProblem)
+        return merged
+    }
 }
 
 /// 应用和小组件共用的一小块存储。
@@ -46,12 +68,11 @@ struct SharedStore: Sendable {
     func clear() { if let file { try? FileManager.default.removeItem(at: file) } }
 
     #if os(iOS)
-    static let container: URL? = {
-        for id in candidates {
-            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) { return url }
-        }
-        return nil
-    }()
+    /// 真正拿到的共享分组。钥匙串也用它，应用和小组件才能共用登录会话。
+    static let group: String? = candidates.first {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+    }
+    static let container: URL? = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
     #else
     static let container: URL? = nil
     #endif

@@ -13,7 +13,7 @@ enum Preference {
     static let startPage = "startPage"
     static let startSignIn = "startSignIn"
     static let startWaterCode = "startWaterCode"
-    /// panel 展开筛选，range 直接筛出最近一周。
+    /// panel 展开筛选，range 直接筛出最近一周，animate 展开再收起，录动画用。
     static let startTradeFilter = "startTradeFilter"
 }
 
