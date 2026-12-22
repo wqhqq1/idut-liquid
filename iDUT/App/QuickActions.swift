@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// 应用自带的常用功能。首页顶上的按钮和长按图标的菜单都用它。
 enum AppAction: String, CaseIterable {
-    case payCode, waterCode, timetable, card, recharge, exams, grades, map, network
+    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network
 
     var title: String {
         switch self {
@@ -13,6 +14,7 @@ enum AppAction: String, CaseIterable {
         case .card: "玉兰卡和流水"
         case .recharge: "充值"
         case .exams: "考试"
+        case .sports: "体育打卡"
         case .grades: "成绩"
         case .map: "校园地图"
         case .network: "网费"
@@ -27,6 +29,7 @@ enum AppAction: String, CaseIterable {
         case .card: "creditcard.fill"
         case .recharge: "plus.circle.fill"
         case .exams: "pencil.and.list.clipboard"
+        case .sports: "figure.run"
         case .grades: "chart.bar.fill"
         case .map: "map.fill"
         case .network: "wifi"
@@ -78,6 +81,11 @@ final class QuickActionRelay {
 
 /// SwiftUI 没有图标菜单的接口，要经过系统的旧入口。
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
@@ -86,6 +94,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
         configuration.delegateClass = QuickActionSceneDelegate.self
         return configuration
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// 应用开着时也照样显示考试提醒。
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    /// 点提醒就打开考试安排。
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        QuickActionRelay.shared.pending = QuickAction.id(of: .exams)
+        completionHandler()
     }
 }
 

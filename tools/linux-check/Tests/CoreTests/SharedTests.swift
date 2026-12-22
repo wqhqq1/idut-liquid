@@ -49,10 +49,10 @@ final class SharedTests: XCTestCase {
         XCTAssertTrue(dates.contains(Fixture.date(2026, 12, 23, 0, 0)))
     }
 
-    func testWidgetReadsAgainAfterHalfAnHour() {
+    func testWidgetReadsAgainAfterTenMinutes() {
         var snapshot = WidgetSnapshot(balance: SampleData.balance, balanceReadAt: now, spending: SampleData.spending(now: now))
-        XCTAssertFalse(snapshot.isDue(at: now.addingTimeInterval(20 * 60)))
-        XCTAssertTrue(snapshot.isDue(at: now.addingTimeInterval(25 * 60)))
+        XCTAssertFalse(snapshot.isDue(at: now.addingTimeInterval(8 * 60)))
+        XCTAssertTrue(snapshot.isDue(at: now.addingTimeInterval(9 * 60)))
         snapshot.spending = nil
         XCTAssertTrue(snapshot.isDue(at: now))
         let late = Fixture.date(2026, 12, 22, 23, 58)

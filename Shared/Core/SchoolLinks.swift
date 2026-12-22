@@ -26,6 +26,7 @@ enum SchoolLinks {
     /// 卡系统的子页面要先登录首页，再从首页里找带参数的真实入口。
     enum CardPage: String, Sendable {
         case recharge = "openCardPayNew"
+        case autoRecharge
         case transactions = "openQueryCardSelfTrade"
         case payCode = "openVirtualcard"
         case waterCode = "boilingWater"

@@ -63,6 +63,11 @@ final class WebPageController: NSObject {
     func start(_ address: String) {
         guard web.url == nil else { return }
         self.address = address
+        if let page = route.page {
+            // 银行付款的中转网页，打开后自己提交。
+            web.loadHTMLString(page, baseURL: URL(string: SchoolClient.rechargePage))
+            return
+        }
         guard let url = URL(string: address) else {
             problem = "学校给的网页地址不对，暂时打不开。"
             return

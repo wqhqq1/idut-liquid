@@ -33,6 +33,8 @@ struct HomeView: View {
                 case .card: CardView()
                 case .widgets: WidgetGuide()
                 case .shortcuts: QuickActionEditor()
+                case .sports: SportsView()
+                case .reminders: ExamReminderView()
                 }
             }
         }
@@ -134,7 +136,7 @@ private struct HomeHeader: View {
         GlassEffectContainer(spacing: 10) {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
-                    ForEach([AppAction.payCode, .waterCode, .grades, .map, .network], id: \.self) { action in
+                    ForEach([AppAction.payCode, .waterCode, .recharge, .sports, .grades, .map, .network], id: \.self) { action in
                         Button(action.title, systemImage: action.symbol) {
                             if action == .waterCode { Task { await model.requestWaterCode() } } else { model.run(action) }
                         }

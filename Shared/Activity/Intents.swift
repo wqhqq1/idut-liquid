@@ -6,6 +6,7 @@ import AppIntents
 @MainActor
 enum AppHooks {
     static var refreshBalance: (() async -> Void)?
+    static var refreshSports: (() async -> Void)?
     static var showWaterCode: (() async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
 }
@@ -17,6 +18,17 @@ struct RefreshBalanceIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.refreshBalance?()
+        return .result()
+    }
+}
+
+struct RefreshSportsIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "刷新体育打卡次数"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.refreshSports?()
         return .result()
     }
 }

@@ -4,6 +4,7 @@ import Foundation
 enum SampleData {
     static let balance = CardBalance(amount: "128.60", reportedAt: nil)
     static func spending(now: Date) -> DaySpending { DaySpending(cents: 2130, readAt: now) }
+    static func sports(now: Date) -> SportsCount { SportsCount(done: 19, runs: 13, clubs: 4, contests: 2, readAt: now) }
     static let week = 17
 
     static func timetable(now: Date) -> Timetable {

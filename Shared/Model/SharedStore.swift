@@ -1,11 +1,12 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表、余额和当天支出的合计，不含用水码、姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额、当天支出的合计和体育打卡次数，不含用水码、姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
     var balanceReadAt: Date?
     var spending: DaySpending?
+    var sports: SportsCount?
     var isDemo = false
     var waterNotice: WaterNotice?
     /// 在锁屏上点了“显示”，到这个时间再藏起来。
@@ -16,7 +17,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var autoReadAt: Date?
     var autoReadProblem: String?
 
-    static let refreshInterval: TimeInterval = 30 * 60
+    /// 小组件的内容过了这么久就算旧了，请系统再来要一次。系统会按电量和使用习惯安排，实际常常更久。
+    static let refreshInterval: TimeInterval = 10 * 60
     static let lockBalanceLasts: TimeInterval = 30
 
     func showsLockBalance(at now: Date) -> Bool {
@@ -26,11 +28,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         return now < lockBalanceShownUntil && lockBalanceShownUntil.timeIntervalSince(now) <= Self.lockBalanceLasts
     }
 
-    /// 该重新读了：过了半小时（留几分钟余量），或者已经是第二天。
+    /// 该重新读了：内容过期了（留一分钟余量），或者已经是第二天。
     func isDue(at now: Date) -> Bool {
         guard let balanceReadAt, let spending else { return true }
         let oldest = min(balanceReadAt, spending.readAt)
-        return now.timeIntervalSince(oldest) >= Self.refreshInterval - 300 || spending.amount(on: now) == nil
+        return now.timeIntervalSince(oldest) >= Self.refreshInterval - 60 || spending.amount(on: now) == nil
     }
 
     /// 小组件自己读到的可能比应用里缓存的新，写入时留下新的那份。
@@ -39,6 +41,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var merged = self
         if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
+        if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }
         (merged.autoReadAt, merged.autoReadProblem) = (other.autoReadAt, other.autoReadProblem)
         merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged

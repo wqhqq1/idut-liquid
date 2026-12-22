@@ -7,8 +7,6 @@ struct ProfileView: View {
     @AppStorage(Preference.timetableAsList) private var asList = false
     @AppStorage(Preference.alwaysShowsLockBalance) private var alwaysShowsLockBalance = false
     @State private var confirmsSignOut = false
-    @State private var hasTrace = false
-    @State private var reviewsTrace = false
 
     var body: some View {
         NavigationStack {
@@ -29,6 +27,9 @@ struct ProfileView: View {
                     NavigationLink("首页常用服务") { PinEditor() }
                     NavigationLink("长按图标的菜单") { QuickActionEditor() }
                     NavigationLink("小组件和灵动岛") { WidgetGuide() }
+                    NavigationLink { ExamReminderView() } label: {
+                        LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
+                    }
                 }
                 Section("内容更新时间") {
                     updated("课表", model.timetable.updatedAt)
@@ -36,16 +37,9 @@ struct ProfileView: View {
                     updated("玉兰卡余额", model.balance.updatedAt)
                     updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
+                    if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
                     if model.mode == .signedIn { WidgetReadStatus() }
                     LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示")
-                }
-                Section {
-                    Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
-                    if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
-                } header: {
-                    Text("诊断")
-                } footer: {
-                    Text("会自动进入“洗浴用水码申请”。今天申请过的话，等码显示出来就点“结束记录”，不用再申请。")
                 }
                 Section {
                     NavigationLink("关于") { AboutView() }
@@ -60,9 +54,6 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("我的")
-            .sheet(isPresented: $reviewsTrace, onDismiss: { hasTrace = PageRecorder.lastText != nil }) { TraceReview() }
-            .onAppear { hasTrace = PageRecorder.lastText != nil }
-            .onChange(of: model.web) { _, _ in hasTrace = PageRecorder.lastText != nil }
         }
     }
 
@@ -122,10 +113,10 @@ struct AboutView: View {
             }
             Section("账号安全") {
                 Text("密码加密后只发给学校的登录接口。选了“记住密码”时，密码存在这台设备的钥匙串里，不会同步，也不会备份。")
-                Text("登录凭据也只存在钥匙串里，余额小组件用它来自己更新，但读不到密码。学校网页的登录状态只留在内存中，关掉应用就没了。")
+                Text("登录凭据也只存在钥匙串里，余额小组件用它来自己更新，但读不到密码。学校网页的登录状态只留在内存中，关掉应用就没了。体育平台的凭据例外，也存在钥匙串里，好让小组件更新次数。")
             }
             Section("来源与许可") {
-                Text("登录、课表、考试、余额和服务列表的接口逻辑移植自 zhchmmx 的 my-dut，以 GPL-3.0 许可发布，所以本应用同样遵循 GPL-3.0。以后如果把它发给别人，要一并提供源代码。")
+                Text("登录、课表、考试、余额、服务列表和体育平台的接口逻辑移植自 zhchmmx 的 my-dut，以 GPL-3.0 许可发布，所以本应用同样遵循 GPL-3.0。以后如果把它发给别人，要一并提供源代码。")
                 Text("界面思路参考了 Loooif 的 Better-iDUT，没有使用它的代码。")
             }
         }

@@ -55,6 +55,14 @@ phone_shots() {
   shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
   shot "$phone" 19-card-filter 20:10 -demo YES -startPage card -startTradeFilter panel
   shot "$phone" 20-card-range 20:10 -demo YES -startPage card -startTradeFilter range
+  shot "$phone" 40-paycode 11:50 -demo YES -startSheet payCode
+  shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
+  shot "$phone" 42-recharge-dark 20:10 -demo YES -startSheet recharge -appearance dark
+  shot "$phone" 43-paying 09:20 -demo YES -startSheet recharge -startPaying YES
+  shot "$phone" 44-sports 09:20 -demo YES -startPage sports
+  shot "$phone" 45-sports-dark 20:10 -demo YES -startPage sports -appearance dark
+  shot "$phone" 46-reminders 09:20 -demo YES -startPage reminders
+  shot "$phone" 47-trade 20:10 -demo YES -startPage card -startTradeDetail YES
   shot "$phone" 14-card-closed 23:55 -demo YES -startPage card
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。
@@ -73,6 +81,7 @@ pad_shots() {
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30
   shot "$pad" 25-ipad-signin 17:30 -startSignIn YES
+  shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
 }
 

@@ -16,6 +16,12 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.mode)
         .overlay(alignment: .top) { NoticeBanner() }
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
+        .sheet(item: $bindable.sheet) { sheet in
+            switch sheet {
+            case .payCode: PayCodeView()
+            case .recharge: RechargeView()
+            }
+        }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
         .onOpenURL { model.follow($0) }
@@ -36,7 +42,7 @@ private struct MainTabs: View {
     var body: some View {
         @Bindable var bindable = model
         TabView(selection: $bindable.tab) {
-            Tab("首页", systemImage: "water.waves", value: AppTab.home) { HomeView() }
+            Tab("首页", systemImage: "house.fill", value: AppTab.home) { HomeView() }
             Tab("课表", systemImage: "calendar", value: AppTab.timetable) { TimetableView() }
             Tab("服务", systemImage: "square.grid.2x2.fill", value: AppTab.services) { ServicesView() }
             Tab("我的", systemImage: "person.fill", value: AppTab.profile) { ProfileView() }

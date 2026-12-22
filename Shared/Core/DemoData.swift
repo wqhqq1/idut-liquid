@@ -8,6 +8,8 @@ enum DemoData {
     static let week = SampleData.week
     static func waterCode(now: Date) -> WaterCode { WaterCode(digits: "482913", issuedAt: now, expiresAt: Bathroom.moment("23:50", on: now)) }
 
+    static func sports(now: Date) -> SportsCount { SampleData.sports(now: now) }
+
     static func timetable(now: Date) -> Timetable { SampleData.timetable(now: now) }
 
     static func exams(now: Date) -> ExamBoard {
@@ -38,7 +40,8 @@ enum DemoData {
             (0..<3).map { slot in
                 let meal = meals[(day * 3 + slot * 2 + (slot == 2 ? day : 0)) % meals.count]
                 let minutes = -day * 1440 + meal.1 * 60 + meal.2
-                return CardTrade(merchant: meal.0, cents: meal.3, date: today.addingTimeInterval(Double(minutes) * 60), kind: "消费")
+                return CardTrade(merchant: meal.0, cents: meal.3, date: today.addingTimeInterval(Double(minutes) * 60), kind: "持卡人消费",
+                                 uploadedAt: today.addingTimeInterval(Double(minutes) * 60 + 412))
             }
         }
         trades.append(CardTrade(merchant: "网上充值", cents: 20_000, date: today.addingTimeInterval(-1440 * 60 + 20 * 3600 + 540), kind: "充值"))

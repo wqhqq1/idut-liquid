@@ -23,7 +23,7 @@ struct BalanceTimeline: TimelineProvider {
         completion(entry.balance == nil && context.isPreview ? sample : entry)
     }
 
-    /// 半小时后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
+    /// 到期后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
     func getTimeline(in context: Context, completion: @escaping (Timeline<BalanceEntry>) -> Void) {
         // 刚点了“显示”就先把已有的数字亮出来，收起以后再去读新的。
         if hidesNumbers, let saved = SharedStore().load(), let end = saved.lockBalanceShownUntil, end > .now {

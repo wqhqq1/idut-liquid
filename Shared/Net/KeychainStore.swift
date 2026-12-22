@@ -43,6 +43,17 @@ final class KeychainStore: CredentialStore, @unchecked Sendable {
         if !add("session", data, group: nil) { lock.withLock { fallback["session"] = data } }
     }
 
+    // MARK: 体育平台
+
+    /// 和会话放在同一个分组里，小组件才能自己更新打卡次数。
+    func loadSports() -> SportsPass? { SharedStore.group.flatMap { read("sports", group: $0) }.flatMap(decode) }
+
+    func saveSports(_ pass: SportsPass?) {
+        guard owner == .app, let group = SharedStore.group else { return }
+        guard let pass, let data = try? JSONEncoder().encode(pass) else { return remove("sports") }
+        if !update("sports", data, group: group) { _ = add("sports", data, group: group) }
+    }
+
     // MARK: 密码
 
     func loadCredentials() -> Credentials? {

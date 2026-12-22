@@ -1,0 +1,122 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+/// 一圈跑道。从终点线出发，和真的跑步一样逆时针往前走。
+struct Track: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = min(rect.width, rect.height) / 2
+        let left = CGPoint(x: rect.minX + radius, y: rect.midY), right = CGPoint(x: rect.maxX - radius, y: rect.midY)
+        var path = Path()
+        path.move(to: CGPoint(x: right.x, y: rect.midY + radius))
+        path.addArc(center: right, radius: radius, startAngle: .degrees(90), endAngle: .degrees(-90), clockwise: true)
+        path.addLine(to: CGPoint(x: left.x, y: rect.midY - radius))
+        path.addArc(center: left, radius: radius, startAngle: .degrees(-90), endAngle: .degrees(-270), clockwise: true)
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 用跑道画的进度，次数写在操场中间。
+struct TrackGauge<Label: View>: View {
+    var progress: Double
+    var lineWidth: CGFloat
+    @ViewBuilder var label: Label
+
+    /// 跑道的砖红色。
+    static var clay: Color { Palette.dynamic(light: UIColor(red: 0.80, green: 0.33, blue: 0.20, alpha: 1), dark: UIColor(red: 0.95, green: 0.48, blue: 0.33, alpha: 1)) }
+
+    var body: some View {
+        ZStack {
+            Track().stroke(Self.clay.opacity(0.2), lineWidth: lineWidth)
+            Track().trim(from: 0, to: progress)
+                .stroke(Self.clay, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .widgetAccentable()
+            label.padding(lineWidth)
+        }
+        .padding(lineWidth / 2)
+    }
+}
+
+/// 体育打卡小组件的内容。
+struct SportsWidgetContent: View {
+    var count: SportsCount?
+    var now: Date
+    var family: WidgetFamily
+
+    var body: some View {
+        if let count {
+            switch family {
+            case .accessoryInline: Label("体育打卡 \(count.done)/\(count.required)", systemImage: "figure.run")
+            case .accessoryCircular: circle(count)
+            case .accessoryRectangular: rectangle(count)
+            default: small(count)
+            }
+        } else {
+            WidgetNotice(family: family, symbol: "figure.run", title: "还没读到打卡次数")
+        }
+    }
+
+    private func small(_ count: SportsCount) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("体育打卡").font(.subheadline.weight(.semibold))
+                Spacer()
+                Button(intent: RefreshSportsIntent()) {
+                    Image(systemName: "arrow.clockwise").font(.footnote.weight(.semibold)).frame(width: 30, height: 30).background(.fill.tertiary, in: .circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("刷新打卡次数")
+            }
+            Spacer(minLength: 6)
+            TrackGauge(progress: count.progress, lineWidth: 10) { SportsFigure(count: count, size: 30) }
+                .frame(maxWidth: .infinity)
+                .frame(height: 66)
+            Spacer(minLength: 6)
+            Text(count.leftText).font(.caption.weight(.semibold))
+            Text(updated(count)).font(.caption2).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func circle(_ count: SportsCount) -> some View {
+        Gauge(value: count.progress) {
+            Image(systemName: "figure.run")
+        } currentValueLabel: {
+            Text("\(count.done)").font(.system(.title3, design: .rounded).weight(.semibold))
+        }
+        .gaugeStyle(.accessoryCircular)
+        .accessibilityElement()
+        .accessibilityLabel("体育打卡 \(count.done) 次，要求 \(count.required) 次")
+    }
+
+    private func rectangle(_ count: SportsCount) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label("体育打卡", systemImage: "figure.run").font(.caption.weight(.medium))
+            Text("\(count.done)/\(count.required) 次").font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit().widgetAccentable()
+            Gauge(value: count.progress) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func updated(_ count: SportsCount) -> String {
+        let day = SchoolCalendar.days(from: count.readAt, to: now) == 0 ? "" : SchoolCalendar.monthDay(count.readAt) + " "
+        return "\(day)\(SchoolCalendar.time(count.readAt)) 更新"
+    }
+}
+
+/// 操场中间的数字：大的是完成了几次，小的是要求几次。
+struct SportsFigure: View {
+    var count: SportsCount
+    var size: CGFloat
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text("\(count.done)").font(.system(size: size, weight: .bold, design: .rounded)).contentTransition(.numericText())
+            Text("/\(count.required)").font(.system(size: size * 0.46, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+}

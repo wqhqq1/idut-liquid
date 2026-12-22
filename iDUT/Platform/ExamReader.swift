@@ -119,8 +119,12 @@ final class ExamReader {
 
 extension WKWebView {
     /// 看不见的网页，用来替用户走完只有网页能走的步骤。
-    static func offscreen(agent: WebAgent) -> WKWebView {
-        let web = WKWebView(frame: CGRect(x: -10_000, y: 0, width: 390, height: 800), configuration: WebSession.configuration())
+    static func offscreen(agent: WebAgent, script: String? = nil) -> WKWebView {
+        let configuration = WebSession.configuration()
+        if let script {
+            configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        let web = WKWebView(frame: CGRect(x: -10_000, y: 0, width: 390, height: 800), configuration: configuration)
         web.customUserAgent = agent.userAgent
         web.alpha = 0.01
         web.isUserInteractionEnabled = false

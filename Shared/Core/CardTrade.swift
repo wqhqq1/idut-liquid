@@ -6,8 +6,10 @@ struct CardTrade: Codable, Equatable, Sendable {
     /// 单位是分，支出为负。
     var cents: Int
     var date: Date
-    /// 学校给的类型，例如“消费”。
+    /// 学校给的类型，例如“持卡人消费”。
     var kind: String?
+    /// 刷卡机把这笔传给学校的时间，常比交易晚一些。
+    var uploadedAt: Date?
 
     var isIncome: Bool { cents > 0 }
 
@@ -15,7 +17,10 @@ struct CardTrade: Codable, Equatable, Sendable {
         (list.array ?? []).compactMap { item in
             guard let amount = item["txamt"].string.flatMap(cents), let date = item["txdate"].string.flatMap(formatter.date) else { return nil }
             let kind = item["txname"].string
-            return CardTrade(merchant: item["mername"].string ?? kind ?? "玉兰卡", cents: amount, date: date, kind: kind)
+            return CardTrade(
+                merchant: item["mername"].string ?? kind ?? "玉兰卡", cents: amount, date: date, kind: kind,
+                uploadedAt: item["update"].string.flatMap(formatter.date)
+            )
         }
         .sorted { $0.date > $1.date }
     }
@@ -27,6 +32,15 @@ struct CardTrade: Codable, Equatable, Sendable {
 
     /// 例如 -12.50、+100.00。
     var amountText: String { (isIncome ? "+" : cents < 0 ? "-" : "") + Money.yuan(cents) }
+
+    /// 例如“2026年12月23日 周三 07:42:10”。
+    var fullTime: String { Self.fullTime(date) }
+
+    static func fullTime(_ date: Date) -> String {
+        let year = SchoolCalendar.calendar.component(.year, from: date)
+        let day = "\(year)年\(SchoolCalendar.monthDay(date)) \(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: date)))"
+        return day + " " + formatter.string(from: date).suffix(8)
+    }
 
     static func dayText(_ date: Date) -> String { String(formatter.string(from: date).prefix(10)) }
 

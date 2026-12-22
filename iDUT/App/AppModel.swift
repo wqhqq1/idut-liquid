@@ -9,7 +9,13 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, widgets, shortcuts
+    case exams, card, widgets, shortcuts, sports, reminders
+}
+
+/// 从哪里都能弹出来的页面。
+enum AppSheet: String, Identifiable {
+    case payCode, recharge
+    var id: String { rawValue }
 }
 
 /// 一份会从学校刷新的内容。刷新失败时旧内容还在，只多一句说明。
@@ -33,6 +39,8 @@ struct WebRoute: Identifiable, Equatable {
     var cardPage: SchoolLinks.CardPage?
     /// 用户主动录制网页过程时才有。
     var recorder: PageRecorder?
+    /// 不打开地址，直接显示这段网页。银行付款用。
+    var page: String?
 
     static func == (left: WebRoute, right: WebRoute) -> Bool { left.id == right.id }
 }
@@ -54,7 +62,10 @@ final class AppModel {
     /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
+    private(set) var sports = Loadable<SportsCount>()
     private(set) var pinned: [String] = []
+    private(set) var remindsExams = true
+    private(set) var examReminders = ExamReminder.usual
     private var quickActionIDs = QuickAction.usual
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
@@ -66,11 +77,17 @@ final class AppModel {
     var tab = AppTab.home
     var homePath: [HomePage] = []
     var web: WebRoute?
+    var sheet: AppSheet?
     var isSigningIn = false
     /// 一句短提示，几秒后自动消失。
     var notice: String?
 
     @ObservationIgnored private let client: SchoolClient
+    @ObservationIgnored private let store = KeychainStore(.app)
+    /// 提醒一批一批地排，后面的等前面的排完。
+    @ObservationIgnored private var alarms: Task<Void, Never>?
+    /// 上一次借网页登录体育平台的时间。
+    @ObservationIgnored private var sportsEnteredAt = Date.distantPast
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private let cache = LocalCache()
@@ -80,7 +97,6 @@ final class AppModel {
     init() {
         let clientID = defaults.string(forKey: Preference.clientID) ?? UUID().uuidString
         defaults.set(clientID, forKey: Preference.clientID)
-        let store = KeychainStore(.app)
         client = SchoolClient(
             transport: URLSessionTransport(), store: store, encryptor: SchoolEncryptor(),
             device: DeviceProfile(clientID: clientID, systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model),
@@ -88,6 +104,9 @@ final class AppModel {
         )
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         quickActionIDs = defaults.stringArray(forKey: Preference.quickActions) ?? QuickAction.usual
+        remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
+        if let minutes = defaults.array(forKey: Preference.examReminders) as? [Int] { examReminders = minutes.map { ExamReminder(minutes: $0) } }
+        sheet = defaults.string(forKey: Preference.startSheet).flatMap(AppSheet.init)
         if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
         if let page = defaults.string(forKey: Preference.startPage).flatMap(HomePage.init) { homePath = [page] }
         isSigningIn = defaults.bool(forKey: Preference.startSignIn)
@@ -109,7 +128,9 @@ final class AppModel {
         updateIconMenu()
         guard mode == .signedIn, !hasStarted else { return }
         hasStarted = true
+        scheduleExamAlarms()
         await refreshAll()
+        await refreshSportsForWidget()
     }
 
     /// 从钥匙串恢复登录，只做一次。小组件的按钮可能比界面先启动应用，所以单独放。
@@ -132,7 +153,10 @@ final class AppModel {
         apply(session)
         isSigningIn = false
         updateIconMenu()
-        Task { await refreshAll() }
+        Task {
+            await refreshAll()
+            await refreshSportsForWidget()
+        }
     }
 
     func captchaImage(studentNumber: String) async -> String? {
@@ -146,6 +170,7 @@ final class AppModel {
             WebSession.reset()
             PageRecorder.discard()
             shared.clear()
+            store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
             defaults.removeObject(forKey: Preference.quickActions)
             quickActionIDs = QuickAction.usual
@@ -153,6 +178,7 @@ final class AppModel {
         await WaterCodeActivity.end()
         resetContent()
         mode = .signedOut
+        scheduleExamAlarms()
         updateIconMenu()
         WidgetCenter.shared.reloadAllTimelines()
     }
@@ -167,6 +193,7 @@ final class AppModel {
         balance = Loadable(value: DemoData.balance, updatedAt: now)
         services = Loadable(value: DemoData.services, updatedAt: now)
         trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
+        sports = Loadable(value: DemoData.sports(now: now), updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
         if defaults.string(forKey: Preference.startTradeFilter) == "range" {
@@ -188,6 +215,8 @@ final class AppModel {
         trades = Loadable()
         tradeRange = nil
         rangedTrades = Loadable()
+        sports = Loadable()
+        sheet = nil
         pinned = []
         waterCode = nil
         waterNotice = nil
@@ -205,6 +234,7 @@ final class AppModel {
         balance = restore(.balance, as: CardBalance.self)
         services = restore(.services, as: [SchoolService].self)
         trades = restore(.trades, as: TradeLog.self)
+        sports = restore(.sports, as: SportsCount.self)
         waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
         publish()
@@ -214,7 +244,7 @@ final class AppModel {
     func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, isDemo: mode == .demo, waterNotice: waterNotice,
+            spending: trades.value?.spending, sports: sports.value, isDemo: mode == .demo, waterNotice: waterNotice,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
@@ -256,6 +286,7 @@ final class AppModel {
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
         if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }
+        await refreshSportsForWidget()
     }
 
     func refreshBalance() async {
@@ -359,7 +390,120 @@ final class AppModel {
                 return try await ExamReader().read(now: AppClock.now)
             }
         }
+        scheduleExamAlarms()
     }
+
+    // MARK: 考试提醒
+
+    func setRemindsExams(_ isOn: Bool) {
+        remindsExams = isOn
+        defaults.set(isOn, forKey: Preference.remindsExams)
+        scheduleExamAlarms()
+    }
+
+    func setExamReminders(_ reminders: [ExamReminder]) {
+        examReminders = reminders.sorted()
+        defaults.set(examReminders.map(\.minutes), forKey: Preference.examReminders)
+        scheduleExamAlarms()
+    }
+
+    /// 考试安排、设置或登录状态变了，就把系统里的提醒重排一遍。
+    private func scheduleExamAlarms() {
+        let earlier = alarms
+        alarms = Task {
+            await earlier?.value
+            guard mode == .signedIn, remindsExams else { return await ExamAlarm.schedule([]) }
+            guard let board = exams.value else { return }
+            let alerts = ExamReminder.alerts(for: board.exams, examReminders, now: .now)
+            // 有要提醒的考试了，才去问能不能发通知。
+            if !alerts.isEmpty, await ExamAlarm.permission() == .unknown { _ = await ExamAlarm.ask() }
+            await ExamAlarm.schedule(alerts)
+        }
+    }
+
+    // MARK: 体育打卡
+
+    /// 先用上次的凭据直接读，过期了再借看不见的网页登录一次。
+    func refreshSports(byWeb: Bool = true) async {
+        await refresh(\.sports, cacheKey: .sports) { [self] in
+            if let pass = store.loadSports() {
+                let reader = SportsReader(transport: URLSessionTransport(timeout: 12))
+                if let count = try? await reader.count(with: pass, required: sports.value?.required, now: AppClock.now) { return count }
+            }
+            guard byWeb else { throw CancellationError() }
+            sportsEnteredAt = .now
+            await prepareWeb()
+            do {
+                return try await enterSports()
+            } catch SchoolError.needLogin(let message) {
+                guard await client.forceRenewal() else { throw SchoolError.needLogin(message) }
+                await WebSession.push(await client.webCookies())
+                return try await enterSports()
+            }
+        }
+    }
+
+    private func enterSports() async throws -> SportsCount {
+        let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: await client.session?.verify)
+        let found = try await SportsDoor().read(entry: entry, userID: studentNumber, now: AppClock.now)
+        store.saveSports(found.pass)
+        return found.count
+    }
+
+    /// 桌面或锁屏上放了体育打卡小组件时才主动去读，借网页登录一小时最多一次。
+    private func refreshSportsForWidget() async {
+        guard mode == .signedIn, sports.value?.isDue(at: AppClock.now) != false else { return }
+        let kinds = await withCheckedContinuation { continuation in
+            WidgetCenter.shared.getCurrentConfigurations { continuation.resume(returning: ((try? $0.get()) ?? []).map(\.kind)) }
+        }
+        guard kinds.contains(WidgetKind.sports) else { return }
+        await refreshSports(byWeb: Date.now.timeIntervalSince(sportsEnteredAt) > 3600)
+    }
+
+    /// 小组件的刷新按钮。这时应用在后台，走不了网页登录。
+    func refreshSportsFromWidget() async { await refreshSports(byWeb: false) }
+
+    // MARK: 付款码和充值
+
+    func payCode() async throws -> PayCode {
+        guard mode == .signedIn else {
+            return PayCode(id: "demo", image: PayCodeImage.draw("i大工 演示付款码，不能付款")?.pngData() ?? Data())
+        }
+        await restoreSession()
+        return try await throughCard { try await self.client.payCode() }
+    }
+
+    /// 问一次有没有被刷。没问到就当还没有，下一次再问。
+    func outcome(of code: PayCode) async -> PayOutcome? {
+        guard mode == .signedIn else { return nil }
+        return try? await client.outcome(of: code)
+    }
+
+    func rechargeDesk() async throws -> RechargeDesk {
+        guard mode == .signedIn else { return RechargeDesk(holder: studentNumber) }
+        await restoreSession()
+        return try await throughCard { try await self.client.rechargeDesk() }
+    }
+
+    /// 只开单，不付款。开单失败不自动重来，免得多开。
+    func openRecharge(_ amount: String, by way: PayWay, for holder: String) async throws -> RechargeOrder {
+        try await client.openRecharge(amount, by: way, for: holder)
+    }
+
+    func result(of order: RechargeOrder) async -> RechargeResult {
+        guard mode == .signedIn else { return .pending(nil) }
+        return (try? await client.result(of: order)) ?? .pending(nil)
+    }
+
+    func cardRoute(_ title: String, _ page: SchoolLinks.CardPage) -> WebRoute? {
+        guard mode == .signedIn else {
+            notice = "演示模式不打开学校网页，登录后可用"
+            return nil
+        }
+        return WebRoute(title: title, url: SchoolLinks.cardHome, cardPage: page)
+    }
+
+    func paymentRoute(_ title: String, page: String) -> WebRoute { WebRoute(title: title, url: SchoolClient.rechargePage, page: page) }
 
     private func refresh<Value: Codable>(
         _ path: ReferenceWritableKeyPath<AppModel, Loadable<Value>>, cacheKey: LocalCache.Key,
@@ -507,6 +651,7 @@ final class AppModel {
         case .timetable: run(.timetable)
         case .card: run(.card)
         case .payCode: run(.payCode)
+        case .sports: run(.sports)
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         case nil: break
@@ -520,8 +665,9 @@ final class AppModel {
         case .timetable: tab = .timetable
         case .card: show(.card)
         case .exams: show(.exams)
-        case .payCode: openPage("付款码", SchoolLinks.cardHome, cardPage: .payCode)
-        case .recharge: openPage("充值", SchoolLinks.cardHome, cardPage: .recharge)
+        case .sports: show(.sports)
+        case .payCode: sheet = .payCode
+        case .recharge: sheet = .recharge
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
         case .map: openPage("校园地图", SchoolLinks.campusMap)
         case .network: openPage("网络自助", SchoolLinks.networkHelp)
@@ -594,24 +740,23 @@ final class AppModel {
         web = WebRoute(title: service.name, url: service.url, service: service)
     }
 
-    func openPage(_ title: String, _ url: String, agent: WebAgent = .campus, cardPage: SchoolLinks.CardPage? = nil) {
+    func openPage(_ title: String, _ url: String, agent: WebAgent = .campus) {
         guard mode == .signedIn else {
             notice = "演示模式不打开学校网页，登录后可用"
             return
         }
-        web = WebRoute(title: title, url: url, agent: agent, cardPage: cardPage)
+        web = WebRoute(title: title, url: url, agent: agent)
     }
 
-    /// 打开玉兰卡首页并录下接下来的操作。
-    func recordCardPages() async {
-        guard mode == .signedIn else {
-            notice = "登录后才能录"
-            return
-        }
+    /// 体育平台读不到次数时，把打开它的过程录下来，看看卡在哪一步。
+    func recordSports() async {
+        guard mode == .signedIn else { return }
         let session = await client.session
         let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
             .compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
-        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: .waterCode, recorder: PageRecorder(secrets: secrets))
+        let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: session?.verify)
+        let address = entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage
+        web = WebRoute(title: "录制中", url: address, recorder: PageRecorder(secrets: secrets))
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

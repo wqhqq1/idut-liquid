@@ -23,6 +23,10 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
     /// 申请记录：日期和码。
     var orders: [(String, String)] = [("2026-12-21 20:01:02", "111111")]
     var orderReply: (([String: String]) -> String)?
+    /// 其他网页和接口的回应，按路径给。
+    var pages: [String: String] = [:]
+    var replies: [String: String] = [:]
+    var sent: [(path: String, body: JSON)] = []
 
     private func reply(_ r: HTTPRequest, _ body: String, status: Int = 200, to: String? = nil, cookie: String? = nil) -> HTTPResponse {
         let cookies = cookie.map { [StoredCookie(name: $0, value: "1", domain: r.url.host!, hostOnly: true, expires: Date().addingTimeInterval(9999))] } ?? []
@@ -76,13 +80,23 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
             asked.append((params.object as? [String: String]) ?? [:])
             let list = """
             {"success":true,"message":"","resultData":[
-              {"mername":"示例食堂","txamt":"-12.5","txdate":"2026-12-20 11:58:03","txname":"消费","update":"1"},
+              {"mername":"示例食堂","txamt":"-12.5","txdate":"2026-12-20 11:58:03","txname":"持卡人消费","update":"2026-12-20 12:05:00"},
               {"mername":"示例充值","txamt":100,"txdate":"2026-12-21 09:00:00","txname":"充值"},
               {"mername":"坏数据","txamt":"","txdate":""},
               {"mername":"示例浴室","txamt":"-1.86","txdate":"2026-12-20 21:15:30","txname":"消费"}]}
             """
             return reply(r, #"{"datajson":"\#(envelope.seal(list)!)"}"#)
-        default: return reply(r, "", status: 404)
+        default:
+            if r.method == "GET", let page = pages[r.url.path] {
+                guard cookies.contains("CARDSESSION") else { return reply(r, "", status: 302, to: "https://api.m.dlut.edu.cn/login?x=1") }
+                sent.append((r.url.path, JSON(["query": r.url.query ?? ""])))
+                return reply(r, page)
+            }
+            if r.method == "POST", let body = replies[r.url.path], let text = envelope.openBody(r.body ?? ""), let params = JSON(text: text) {
+                sent.append((r.url.path, params))
+                return reply(r, #"{"datajson":"\#(envelope.seal(body)!)"}"#)
+            }
+            return reply(r, "", status: 404)
         }
     }
 }
@@ -109,6 +123,11 @@ final class CardTests: XCTestCase {
         let trades = try await read(client)
         XCTAssertEqual(trades.map(\.merchant), ["示例充值", "示例浴室", "示例食堂"])
         XCTAssertEqual(trades.map(\.amountText), ["+100.00", "-1.86", "-12.50"])
+        XCTAssertEqual(trades[2].uploadedAt, day("2026-12-20 12:05:00")); XCTAssertNil(trades[0].uploadedAt)
+        XCTAssertEqual(trades[2].fullTime, "2026年12月20日 周日 11:58:03")
+        // 旧版本存下来的流水没有上传时间，也要能读。
+        let old = try JSONDecoder().decode(CardTrade.self, from: Data(#"{"merchant":"店","cents":-1,"date":0}"#.utf8))
+        XCTAssertNil(old.uploadedAt)
         XCTAssertEqual(card.asked, [["beginDate": "2026-11-22", "endDate": "2026-12-22", "tradeType": "-1", "openid": "OPEN/ID+1="]])
         _ = try await read(client)
         XCTAssertEqual(card.log.filter { $0 == "GET /homerj/openHomePage" }.count, 1)

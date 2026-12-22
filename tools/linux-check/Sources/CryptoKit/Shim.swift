@@ -41,3 +41,35 @@ public struct HMAC<H> {
         return SHA256.hash(k.map { $0 ^ 0x5c } + SHA256.hash(k.map { $0 ^ 0x36 } + [UInt8](data)))
     }
 }
+
+/// 体育平台签名用到的旧摘要。
+public enum Insecure {
+    public enum SHA1 {
+        public static func hash(data: Data) -> [UInt8] {
+            var h: [UInt32] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0]
+            let m = padded([UInt8](data))
+            for off in stride(from: 0, to: m.count, by: 64) {
+                var w = (0..<16).map { t in (0..<4).reduce(UInt32(0)) { ($0 << 8) | UInt32(m[off + t * 4 + $1]) } }
+                for t in 16..<80 { w.append(rotate(w[t-3] ^ w[t-8] ^ w[t-14] ^ w[t-16], 1)) }
+                var v = h
+                for t in 0..<80 {
+                    let (f, k): (UInt32, UInt32) = t < 20 ? ((v[1] & v[2]) | (~v[1] & v[3]), 0x5A827999)
+                        : t < 40 ? (v[1] ^ v[2] ^ v[3], 0x6ED9EBA1)
+                        : t < 60 ? ((v[1] & v[2]) | (v[1] & v[3]) | (v[2] & v[3]), 0x8F1BBCDC) : (v[1] ^ v[2] ^ v[3], 0xCA62C1D6)
+                    v = [rotate(v[0], 5) &+ f &+ v[4] &+ k &+ w[t], v[0], rotate(v[1], 30), v[2], v[3]]
+                }
+                for i in 0..<5 { h[i] = h[i] &+ v[i] }
+            }
+            return h.flatMap { x in (0..<4).map { UInt8((x >> (24 - UInt32($0) * 8)) & 0xff) } }
+        }
+    }
+
+    private static func rotate(_ x: UInt32, _ n: UInt32) -> UInt32 { (x << n) | (x >> (32 - n)) }
+
+    private static func padded(_ message: [UInt8]) -> [UInt8] {
+        var m = message + [0x80]
+        while m.count % 64 != 56 { m.append(0) }
+        let bits = UInt64(message.count) * 8
+        return m + (0..<8).reversed().map { UInt8((bits >> (UInt64($0) * 8)) & 0xff) }
+    }
+}

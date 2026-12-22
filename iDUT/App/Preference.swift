@@ -8,6 +8,9 @@ enum Preference {
     static let pinned = "pinnedServices"
     static let quickActions = "quickActions"
     static let alwaysShowsLockBalance = "alwaysShowsLockBalance"
+    static let payWay = "payWay"
+    static let remindsExams = "remindsExams"
+    static let examReminders = "examReminders"
     static let clientID = "clientID"
     static let demo = "demo"
     static let demoNow = "demoNow"
@@ -17,6 +20,9 @@ enum Preference {
     static let startWaterCode = "startWaterCode"
     /// panel 展开筛选，range 直接筛出上周。
     static let startTradeFilter = "startTradeFilter"
+    static let startTradeDetail = "startTradeDetail"
+    static let startSheet = "startSheet"
+    static let startPaying = "startPaying"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

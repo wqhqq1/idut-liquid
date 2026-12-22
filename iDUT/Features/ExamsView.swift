@@ -35,6 +35,11 @@ struct ExamsView: View {
         .navigationSubtitle(model.exams.value?.semesterName ?? "")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: HomePage.reminders) {
+                    Label("考试提醒", systemImage: model.remindsExams ? "bell.badge" : "bell.slash")
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("打开网页版", systemImage: "safari") {
                     model.openPage("考试安排", SchoolLinks.examArrange, agent: .desktop)
                 }

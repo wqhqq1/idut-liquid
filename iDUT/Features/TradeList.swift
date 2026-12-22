@@ -201,6 +201,13 @@ private struct TradeRangePanel: View {
 
 private struct TradeDay: View {
     var day: TradeLog.Day
+    @State private var opened: Opened?
+
+    /// 同一刻可能有两笔一模一样的流水，所以每次点开都算新的。
+    private struct Opened: Identifiable {
+        let id = UUID()
+        var trade: CardTrade
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -214,10 +221,19 @@ private struct TradeDay: View {
             .padding(.bottom, 4)
             ForEach(day.trades.indices, id: \.self) { index in
                 if index > 0 { Divider().padding(.leading, 48) }
-                TradeRow(trade: day.trades[index])
+                Button { opened = Opened(trade: day.trades[index]) } label: { TradeRow(trade: day.trades[index]) }
+                    .buttonStyle(PressScale())
+                    .accessibilityHint("查看这笔的详细信息")
             }
         }
         .card()
+        .sheet(item: $opened) { TradeDetail(trade: $0.trade) }
+        .task {
+            // 自动截图用。
+            guard UserDefaults.standard.bool(forKey: Preference.startTradeDetail), SchoolCalendar.days(from: day.date, to: AppClock.now) == 1 else { return }
+            try? await Task.sleep(for: .seconds(1))
+            opened = day.trades.first.map { Opened(trade: $0) }
+        }
     }
 
     private var title: String {
@@ -254,12 +270,13 @@ private struct TradeRow: View {
                 .foregroundStyle(trade.isIncome ? AnyShapeStyle(Palette.positive) : AnyShapeStyle(.primary))
         }
         .padding(.vertical, 8)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
 
 /// 按商户名猜一个图标。
-private struct TradeStyle {
+struct TradeStyle {
     var symbol: String
     var tint: Palette.Tint
 

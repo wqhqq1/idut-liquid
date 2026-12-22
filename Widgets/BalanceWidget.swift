@@ -8,7 +8,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("余额和当天支出，大约半小时自动更新一次。中号还有付款码和用水码按钮。")
+        .description("余额和当天支出，会自己更新。中号还有付款码和用水码按钮。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

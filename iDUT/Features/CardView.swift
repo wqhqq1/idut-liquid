@@ -28,12 +28,12 @@ struct CardView: View {
                 VStack(spacing: 0) {
                     GlassEffectContainer(spacing: 12) {
                         VStack(spacing: 12) {
-                            Button { open("付款码", .payCode) } label: {
+                            Button { model.run(.payCode) } label: {
                                 Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glassProminent).tint(Palette.action)
                             HStack(spacing: 12) {
-                                Button { open("充值", .recharge) } label: {
+                                Button { model.run(.recharge) } label: {
                                     Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                                 }
                                 Button { Task { await model.requestWaterCode() } } label: {
@@ -82,10 +82,6 @@ struct CardView: View {
     private var waterTitle: String {
         if model.isFetchingWaterCode { return "正在读取" }
         return model.waterCode?.isValid(at: AppClock.now) == true ? "放到灵动岛" : "用水码"
-    }
-
-    private func open(_ title: String, _ page: SchoolLinks.CardPage) {
-        model.openPage(title, SchoolLinks.cardHome, cardPage: page)
     }
 }
 

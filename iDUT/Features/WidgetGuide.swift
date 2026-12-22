@@ -17,7 +17,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额大约每半小时自动更新，具体时间由系统安排。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额和体育打卡 10 分钟后算过期，会请系统来更新，具体多久由系统安排。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -25,15 +25,21 @@ struct WidgetGuide: View {
                         tile(.systemMedium) { schedule(.systemMedium, now) }
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
+                        HStack(spacing: 14) {
+                            tile(.systemSmall) { sports(.systemSmall, now) }
+                            Text(sportsHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                     }
                     section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n" + lockHint) {
-                        HStack(spacing: 18) {
+                        HStack(spacing: 8) {
                             schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                             balance(.accessoryCircular, now).frame(width: 64, height: 64)
                             CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
                             WaterCodeLockButton().frame(width: 64, height: 64)
+                            sports(.accessoryCircular, now).frame(width: 64, height: 64)
                         }
-                        .padding(18)
+                        .padding(.vertical, 18)
+                        .padding(.horizontal, 12)
                         .frame(maxWidth: .infinity)
                         .foregroundStyle(.white)
                         .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
@@ -89,6 +95,15 @@ struct WidgetGuide: View {
             }
             content()
         }
+    }
+
+    private func sports(_ family: WidgetFamily, _ now: Date) -> some View {
+        SportsWidgetContent(count: model.sports.value, now: now, family: family)
+    }
+
+    private var sportsHint: String {
+        let hint = "放上体育打卡小组件后，打开应用时会顺便读一次次数，之后它自己更新。"
+        return model.sports.value == nil ? "还没读过次数。" + hint : hint
     }
 
     private func tile<Content: View>(_ family: WidgetFamily, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {
