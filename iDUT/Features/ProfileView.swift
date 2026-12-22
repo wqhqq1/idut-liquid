@@ -6,6 +6,8 @@ struct ProfileView: View {
     @AppStorage(Preference.showWeekend) private var showWeekend = false
     @AppStorage(Preference.timetableAsList) private var asList = false
     @State private var confirmsSignOut = false
+    @State private var hasTrace = false
+    @State private var reviewsTrace = false
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,14 @@ struct ProfileView: View {
                         Label("登录状态失效了，有些内容更新不了", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
                         Button("重新登录") { model.isSigningIn = true }
                     }
+                }
+                Section {
+                    Button("录一次用水码申请", systemImage: "record.circle") { Task { await model.recordCardPages() } }
+                    if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
+                } header: {
+                    Text("诊断")
+                } footer: {
+                    Text("会打开玉兰卡首页。照平时那样进“洗浴服务”，先看一眼页面，再申请用水码。码出来后返回上一页，重新进一次，最后点“结束记录”。")
                 }
                 Section("显示") {
                     Picker("外观", selection: $appearance) {
@@ -44,6 +54,9 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("我的")
+            .sheet(isPresented: $reviewsTrace, onDismiss: { hasTrace = PageRecorder.lastText != nil }) { TraceReview() }
+            .onAppear { hasTrace = PageRecorder.lastText != nil }
+            .onChange(of: model.web) { _, _ in hasTrace = PageRecorder.lastText != nil }
         }
     }
 

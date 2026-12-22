@@ -1,0 +1,104 @@
+import Foundation
+
+/// 一次网页操作的记录，用来弄清学校网页是怎么工作的。
+/// 每一条在存进来之前就抹掉个人信息，原文从不保留。
+struct PageTrace: Sendable {
+    private(set) var lines: [String] = []
+    private(set) var size = 0
+    private let redactor: TraceRedactor
+    private let limit: Int
+
+    init(secrets: [String], limit: Int = 1_500_000) {
+        redactor = TraceRedactor(secrets: secrets)
+        self.limit = limit
+    }
+
+    /// `isCode` 表示内容是网页自带的程序。程序里的短数字是逻辑的一部分，要留着。
+    mutating func add(_ kind: String, at seconds: Double, _ text: String, isCode: Bool = false) {
+        guard size < limit else { return }
+        let clean = redactor.clean(text, isCode: isCode)
+        lines.append("【\(kind)】 +\(String(format: "%.1f", seconds)) 秒\n\(clean)")
+        size += clean.utf8.count
+        if size >= limit { lines.append("【记录已满】后面的内容没有再记") }
+    }
+
+    var text: String { lines.joined(separator: "\n\n") }
+}
+
+/// 抹掉姓名、学号、凭据、长编号和当前有效的数字码，只留下看懂流程需要的结构。
+struct TraceRedactor: Sendable {
+    private let secrets: [String]
+    /// 学校网页常把姓名写成“张*明”，这种也要认出来。
+    private let patterns: [String]
+
+    init(secrets: [String]) {
+        patterns = secrets.filter { (2...6).contains($0.count) && $0.unicodeScalars.allSatisfy { $0.value > 0x2E80 } }.flatMap { name in
+            let parts = name.map { NSRegularExpression.escapedPattern(for: String($0)) }
+            let whole = "(?=[*＊]*[" + parts.joined() + "])" + parts.map { "(?:\($0)|[*＊])" }.joined()
+            return [whole, parts[0] + "[*＊]+"]
+        }
+        let encoded = secrets.flatMap { [$0, $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? $0] }
+        self.secrets = Set(encoded.filter { $0.count >= 2 }).sorted { $0.count > $1.count }
+    }
+
+    private static let sensitive = "openid|unionid|token|ticket|skey|verify|session|jsessionid|sign|secret|passw|pwd|phone|mobile|"
+        + "tel|idcard|idserial|cert|account|acc|name|user|stu|card|cookie|key|captcha|balance|money"
+
+    func clean(_ text: String, isCode: Bool = false) -> String {
+        var result = text
+        for secret in secrets { result = result.replacingOccurrences(of: secret, with: "〔已抹掉〕") }
+        result = replace(result, #"\d{2,}[*＊]{2,}\d*"#) { _ in "〔已抹掉〕" }
+        for pattern in patterns { result = replace(result, pattern) { _ in "〔已抹掉〕" } }
+        if !isCode {
+            // 地址和表单里的敏感参数。
+            result = replace(result, #"(?i)([?&;]|^|\s)([\w.\-]*(?:"# + Self.sensitive + #")[\w.\-]*|code|state)=([^&\s"'<>]+)"#) { groups in
+                "\(groups[1])\(groups[2])=\(Self.mask(groups[3]))"
+            }
+            // JSON 里的敏感字段。
+            result = replace(result, #"(?i)"([\w.\-]*(?:"# + Self.sensitive + #")[\w.\-]*)"\s*:\s*"([^"]*)""#) { groups in
+                "\"\(groups[1])\":\"\(Self.mask(groups[2]))\""
+            }
+            // 输入框里预填的内容。
+            result = replace(result, #"(?i)(<input\b[^>]*?\bvalue\s*=\s*["'])([^"']*)(["'])"#) { groups in
+                "\(groups[1])\(Self.mask(groups[2]))\(groups[3])"
+            }
+        }
+        if isCode {
+            // 网页有时把个人参数和当前的码直接写在程序里。
+            let names = "openid|unionid|token|ticket|skey|verify|session|secret|idserial|idcard|phone|mobile|account|username|passw"
+            result = replace(result, #"(?i)\b(\w*(?:"# + names + #")\w*["']?\s*[:=]\s*)(["'])([^"'\n]{3,})\2"#) { groups in
+                "\(groups[1])\(groups[2])\(Self.mask(groups[3]))\(groups[2])"
+            }
+            result = replace(result, #"(["'])(\d{4,6})\1"#) { groups in "\(groups[1])〔\(groups[2].count)位数字〕\(groups[1])" }
+        }
+        result = replace(result, #"(?i)data:[\w/+.\-]+;base64,[A-Za-z0-9+/=]+"#) { _ in "〔内嵌图片〕" }
+        result = replace(result, #"\b(?=[A-Za-z0-9+/_\-]*\d)(?=[A-Za-z0-9+/_\-]*[A-Za-z])[A-Za-z0-9+_\-]{24,}={0,2}"#) { "〔令牌\($0[0].count)位〕" }
+        result = replace(result, #"(?<!\d)\d{7,}(?!\d)"#) { "〔\($0[0].count)位数字〕" }
+        if !isCode {
+            result = replace(result, #"(?<![\d.])\d+\.\d{2}(?![\d.])"#) { _ in "0.00" }
+            // 四到六位的独立数字可能就是正在用的码。年份和像素这类不动。
+            result = replace(result, #"(?<![\w.#:/\-])\d{4,6}(?![\w.%:/\-年])"#) { "〔\($0[0].count)位数字〕" }
+        }
+        return result
+    }
+
+    private static func mask(_ value: String) -> String {
+        if value.count <= 1 || value.hasPrefix("〔") { return value }
+        return "〔\(value.count)个字符〕"
+    }
+
+    private func replace(_ text: String, _ pattern: String, _ transform: ([String]) -> String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        let source = text as NSString
+        var result = "", last = 0
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            result += source.substring(with: NSRange(location: last, length: match.range.location - last))
+            result += transform((0..<match.numberOfRanges).map {
+                let range = match.range(at: $0)
+                return range.location == NSNotFound ? "" : source.substring(with: range)
+            })
+            last = match.range.location + match.range.length
+        }
+        return result + source.substring(from: last)
+    }
+}

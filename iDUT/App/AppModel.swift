@@ -30,6 +30,10 @@ struct WebRoute: Identifiable, Equatable {
     var agent = WebAgent.campus
     /// 只对玉兰卡有用：登录卡系统后再跳到的页面。
     var cardPage: SchoolLinks.CardPage?
+    /// 用户主动录制网页过程时才有。
+    var recorder: PageRecorder?
+
+    static func == (left: WebRoute, right: WebRoute) -> Bool { left.id == right.id }
 }
 
 @MainActor
@@ -108,6 +112,7 @@ final class AppModel {
             await client.signOut()
             cache.clear()
             WebSession.reset()
+            PageRecorder.discard()
             defaults.removeObject(forKey: Preference.pinned)
         }
         resetContent()
@@ -282,6 +287,18 @@ final class AppModel {
             return
         }
         web = WebRoute(title: title, url: url, agent: agent, cardPage: cardPage)
+    }
+
+    /// 打开玉兰卡首页并录下接下来的操作。
+    func recordCardPages() async {
+        guard mode == .signedIn else {
+            notice = "登录后才能录"
+            return
+        }
+        let session = await client.session
+        let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
+            .compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: PageRecorder(secrets: secrets))
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

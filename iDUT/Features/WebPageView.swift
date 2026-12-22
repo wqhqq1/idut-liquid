@@ -13,7 +13,7 @@ struct WebPageView: View {
             Palette.page.ignoresSafeArea()
             if let page { WebPageBody(route: route, page: page) }
         }
-        .onAppear { if page == nil { page = WebPageController(route: route) } }
+        .onAppear { if page == nil { page = WebPageController(route: route, recorder: route.recorder) } }
     }
 }
 
@@ -22,6 +22,7 @@ private struct WebPageBody: View {
     var page: WebPageController
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var reviewsTrace = false
 
     var body: some View {
         NavigationStack {
@@ -52,6 +53,11 @@ private struct WebPageBody: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("关闭", systemImage: "xmark") { dismiss() }
                     }
+                    if route.recorder != nil {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("结束记录") { reviewsTrace = true }.buttonStyle(.glassProminent)
+                        }
+                    }
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button("后退", systemImage: "chevron.left") { page.goBack() }.disabled(!page.canGoBack)
                         Menu("更多", systemImage: "ellipsis") {
@@ -68,6 +74,7 @@ private struct WebPageBody: View {
                     }
                 }
         }
+        .sheet(isPresented: $reviewsTrace) { TraceReview() }
         .task {
             page.start(await model.address(for: route))
         }

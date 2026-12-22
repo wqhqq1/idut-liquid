@@ -8,7 +8,7 @@ public enum WKUserScriptInjectionTime: Int, Sendable { case atDocumentStart, atD
 @MainActor public protocol WKScriptMessageHandler: NSObjectProtocol { func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) }
 @MainActor public final class WKUserContentController: NSObject { public func addUserScript(_ s: WKUserScript) {}; public func add(_ h: any WKScriptMessageHandler, name: String) {}; public func removeAllScriptMessageHandlers() {} }
 @MainActor public final class WKWebViewConfiguration: NSObject { public nonisolated override init() {}; public var websiteDataStore: WKWebsiteDataStore { get { nope() } set {} }; public var allowsInlineMediaPlayback = true; public var upgradeKnownHostsToHTTPS = true; public var userContentController: WKUserContentController { get { nope() } set {} } }
-@MainActor public final class WKFrameInfo: NSObject {}
+@MainActor public final class WKFrameInfo: NSObject { public var isMainFrame: Bool { nope() };}
 @MainActor public final class WKNavigation: NSObject {}
 @MainActor public final class WKWindowFeatures: NSObject {}
 @MainActor public final class WKNavigationAction: NSObject { public var request: URLRequest { nope() }; public var targetFrame: WKFrameInfo? { nope() } }

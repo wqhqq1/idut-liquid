@@ -22,8 +22,11 @@ final class WebPageController: NSObject {
     @ObservationIgnored private var observers: [NSKeyValueObservation] = []
     @ObservationIgnored private var searchesCardPage: Bool
     @ObservationIgnored private var address: String
+    /// 只在用户主动录制时才有。
+    @ObservationIgnored let recorder: PageRecorder?
 
-    init(route: WebRoute) {
+    init(route: WebRoute, recorder: PageRecorder? = nil) {
+        self.recorder = recorder
         self.route = route
         agent = route.agent
         address = route.url
@@ -32,6 +35,7 @@ final class WebPageController: NSObject {
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.containerScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         )
+        recorder?.attach(to: configuration)
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         configuration.userContentController.add(MessageRelay(self), name: "idutWhistle")
@@ -153,6 +157,7 @@ final class WebPageController: NSObject {
     """
 
     fileprivate func handleContainer(_ body: String) {
+        recorder?.note("容器接口", body)
         guard let command = JSON(text: body), let id = command["id"].string, let name = command["name"].string else { return }
         let params = command["paras"].string.flatMap { JSON(text: $0) }
         let supported: Set<String> = ["checkJsApi", "getVersion", "notifyUser"]
@@ -195,6 +200,9 @@ extension WebPageController: WKNavigationDelegate {
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
         let inside: Set<String> = ["http", "https", "about", "data", "blob", "javascript"]
+        if navigationAction.targetFrame?.isMainFrame ?? true, let url = navigationAction.request.url {
+            recorder?.note("跳转", "\(navigationAction.request.httpMethod ?? "GET") \(url.absoluteString)")
+        }
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(), !inside.contains(scheme) else {
             return decisionHandler(.allow)
         }
@@ -211,6 +219,7 @@ extension WebPageController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
+        recorder?.note("页面打开", web.url?.absoluteString ?? "")
         web.evaluateJavaScript("window.Whistle && Whistle.__onReady && Whistle.__onReady();", completionHandler: nil)
         Task { await findCardPage() }
     }
@@ -218,6 +227,7 @@ extension WebPageController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
         // 点了停止，或网页自己换了地址，都不算失败。
         let code = (error as NSError).code
+        recorder?.note("打开失败", "\(code) \(error.localizedDescription)")
         guard code != NSURLErrorCancelled, code != 102 else { return }
         problem = "学校网页没有响应。有些服务只能在校园网里打开，可以连上校园网再试。"
     }
@@ -239,6 +249,7 @@ extension WebPageController: WKUIDelegate {
         _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping @MainActor @Sendable () -> Void
     ) {
+        recorder?.note("网页提示", message)
         present(message, actions: [("好", .default, { completionHandler() })], fallback: { completionHandler() })
     }
 
@@ -246,7 +257,12 @@ extension WebPageController: WKUIDelegate {
         _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
         completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
-        present(message, actions: [("取消", .cancel, { completionHandler(false) }), ("确定", .default, { completionHandler(true) })],
+        recorder?.note("网页询问", message)
+        let answer: (Bool) -> Void = { [recorder] agreed in
+            recorder?.note("回答", agreed ? "确定" : "取消")
+            completionHandler(agreed)
+        }
+        present(message, actions: [("取消", .cancel, { answer(false) }), ("确定", .default, { answer(true) })],
                 fallback: { completionHandler(false) })
     }
 

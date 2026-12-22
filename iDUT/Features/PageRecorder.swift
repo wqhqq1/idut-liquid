@@ -1,0 +1,211 @@
+import SwiftUI
+import UIKit
+import WebKit
+
+/// 录制学校网页的工作过程：点了什么、请求了哪些地址、页面怎么变。
+/// 内容先抹掉个人信息再存到本机，只有用户自己点分享才会离开这台设备。
+@MainActor
+final class PageRecorder: NSObject {
+    private var trace: PageTrace
+    private let started = Date()
+    private var saved = 0
+
+    init(secrets: [String]) {
+        trace = PageTrace(secrets: secrets)
+        super.init()
+        try? FileManager.default.removeItem(at: Self.file)
+        note("环境", Self.environment)
+    }
+
+    func attach(to configuration: WKWebViewConfiguration) {
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        )
+        configuration.userContentController.add(self, name: "idutTrace")
+    }
+
+    func note(_ kind: String, _ text: String, isCode: Bool = false) {
+        trace.add(kind, at: Date().timeIntervalSince(started), text, isCode: isCode)
+        save()
+    }
+
+    /// 每多一条就写一次，应用中途退出也不会丢。
+    private func save() {
+        let fresh = trace.lines[saved...].map { $0 + "\n\n" }.joined()
+        saved = trace.lines.count
+        guard !fresh.isEmpty else { return }
+        let data = Data(fresh.utf8)
+        if let handle = try? FileHandle(forWritingTo: Self.file) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: Self.file)
+        }
+    }
+
+    static let file = FileManager.default.temporaryDirectory.appendingPathComponent("用水码记录.txt")
+
+    static var lastText: String? { try? String(contentsOf: file, encoding: .utf8) }
+
+    static func discard() { try? FileManager.default.removeItem(at: file) }
+
+    /// 签名带了哪些权限，决定小组件能不能和应用共享数据。只记权限的名字，不记团队和证书。
+    private static var environment: String {
+        var lines = ["系统 \(UIDevice.current.systemVersion)，\(UIDevice.current.model)"]
+        let bundle = Bundle.main
+        lines.append("版本 \(bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?")，包名后缀有改动：\(bundle.bundleIdentifier != "local.idut.liquid")")
+        if let url = bundle.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url),
+           let start = data.range(of: Data("<plist".utf8)), let end = data.range(of: Data("</plist>".utf8)),
+           let plist = try? PropertyListSerialization.propertyList(from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any] {
+            let rights = plist["Entitlements"] as? [String: Any] ?? [:]
+            lines.append("签名权限：\(rights.keys.sorted().joined(separator: "、"))")
+            lines.append("共享容器：\((rights["com.apple.security.application-groups"] as? [String])?.count ?? 0) 个")
+            if let created = plist["CreationDate"] as? Date, let expires = plist["ExpirationDate"] as? Date {
+                lines.append("签名有效 \(Int(expires.timeIntervalSince(created) / 86_400)) 天")
+            }
+        } else {
+            lines.append("没有描述文件")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// 只在学校的页面里工作，不改动网页的行为。
+    private static let script = """
+    (function() {
+      if (window.__idutTrace || !/(^|\\.)dlut\\.edu\\.cn$/.test(location.hostname)) return;
+      window.__idutTrace = true;
+      var plainFetch = window.fetch ? window.fetch.bind(window) : null;
+      function send(kind, text, code) {
+        try { window.webkit.messageHandlers.idutTrace.postMessage({kind: kind, text: String(text), code: !!code}); } catch (e) {}
+      }
+      function cut(text, n) { text = text == null ? '' : String(text); return text.length > n ? text.slice(0, n) + '…（共' + text.length + '字）' : text; }
+      function body(data) {
+        try {
+          if (data == null) return '';
+          if (typeof data === 'string') return data;
+          if (data instanceof URLSearchParams) return data.toString();
+          if (data instanceof FormData) { var parts = []; data.forEach(function(v, k) { parts.push(k + '=' + (typeof v === 'string' ? v : '文件')); }); return parts.join('&'); }
+          return '（' + Object.prototype.toString.call(data) + '）';
+        } catch (e) { return '（读不出）'; }
+      }
+      var open = XMLHttpRequest.prototype.open, push = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.open = function(method, url) { this.__idut = {method: method, url: url}; return open.apply(this, arguments); };
+      XMLHttpRequest.prototype.send = function(data) {
+        var info = this.__idut || {}, xhr = this;
+        send('请求', info.method + ' ' + new URL(info.url, location.href).href + '\\n内容：' + cut(body(data), 4000));
+        xhr.addEventListener('loadend', function() {
+          var text = '';
+          try { text = xhr.responseType === '' || xhr.responseType === 'text' ? xhr.responseText : xhr.responseType === 'json' ? JSON.stringify(xhr.response) : '（' + xhr.responseType + '）'; } catch (e) {}
+          send('回应', xhr.status + ' ' + info.url + '\\n' + cut(text, 16000));
+          later();
+        });
+        return push.apply(this, arguments);
+      };
+      if (plainFetch) window.fetch = function(input, init) {
+        var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+        var method = (init && init.method) || (input && input.method) || 'GET';
+        send('请求', method + ' ' + new URL(url, location.href).href + '\\n内容：' + cut(body(init && init.body), 4000));
+        return plainFetch(input, init).then(function(response) {
+          try { response.clone().text().then(function(text) { send('回应', response.status + ' ' + url + '\\n' + cut(text, 16000)); later(); }); } catch (e) {}
+          return response;
+        });
+      };
+      document.addEventListener('click', function(event) {
+        var node = event.target;
+        for (var i = 0; node && node !== document && i < 5; i++) {
+          if (/^(A|BUTTON|INPUT|LI|LABEL)$/.test(node.tagName) || node.onclick || node.getAttribute('onclick') || node.getAttribute('data-url')) break;
+          node = node.parentNode;
+        }
+        if (!node || node === document) node = event.target;
+        send('点击', '“' + cut((node.innerText || node.value || '').trim(), 60) + '”\\n' + cut(node.outerHTML, 900));
+        later();
+      }, true);
+      function form(target) {
+        var parts = [];
+        for (var i = 0; i < target.elements.length; i++) { var e = target.elements[i]; if (e.name) parts.push(e.name + '=' + (e.type === 'password' ? '' : e.value)); }
+        send('提交表单', (target.method || 'get') + ' ' + target.action + '\\n内容：' + cut(parts.join('&'), 4000));
+      }
+      document.addEventListener('submit', function(event) { form(event.target); }, true);
+      var submit = HTMLFormElement.prototype.submit;
+      HTMLFormElement.prototype.submit = function() { try { form(this); } catch (e) {} return submit.apply(this, arguments); };
+
+      var last = '', count = 0, timer = null, read = {};
+      function later() { if (!timer) timer = setTimeout(function() { timer = null; snapshot(); }, 900); }
+      function snapshot() {
+        if (!document.body || count > 14) return;
+        var copy = document.body.cloneNode(true);
+        copy.querySelectorAll('script, style, svg').forEach(function(n) { n.remove(); });
+        var html = copy.outerHTML.replace(/\\s+/g, ' ');
+        // 倒计时每秒都在变，只看数字以外的变化。
+        var shape = html.replace(/\\d+/g, '0');
+        if (shape === last) return;
+        last = shape; count += 1;
+        send('页面内容', location.href + '\\n标题：' + document.title + '\\n' + cut(html, 60000));
+        scripts();
+      }
+      function scripts() {
+        document.querySelectorAll('script').forEach(function(node) {
+          var id = node.src || node.textContent;
+          if (!id || read[id]) return;
+          read[id] = true;
+          if (!node.src) { send('页内程序', cut(node.textContent.trim(), 60000), true); return; }
+          var name = node.src.split('?')[0];
+          if (new URL(node.src).hostname !== location.hostname || /jquery|vue|zepto|swiper|weui|layer|mui|echarts|bootstrap|vconsole|moment|qrcode|\\.min\\.js/i.test(name)) { send('外部程序', name); return; }
+          if (!plainFetch) { send('外部程序', name); return; }
+          plainFetch(node.src).then(function(r) { return r.text(); }).then(function(text) { send('外部程序', name + '\\n' + cut(text, 60000), true); }).catch(function() { send('外部程序', name + '（读取失败）'); });
+        });
+      }
+      function watch() {
+        later();
+        new MutationObserver(later).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+      window.addEventListener('pagehide', snapshot);
+    })();
+    """
+}
+
+extension PageRecorder: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let kind = body["kind"] as? String, let text = body["text"] as? String else { return }
+        note(kind, text, isCode: body["code"] as? Bool ?? false)
+    }
+}
+
+/// 录完以后给用户看的页面：先过目，再决定要不要发。
+struct TraceReview: View {
+    @State private var text = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Text(text)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Text("姓名、学号、登录凭据、余额和数字码都已抹掉，只剩页面结构和地址。看过没问题再发。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.bar)
+            }
+            .navigationTitle("网页记录")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("关闭", systemImage: "xmark") { dismiss() } }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("删除", systemImage: "trash", role: .destructive) { PageRecorder.discard(); dismiss() }
+                    ShareLink(item: PageRecorder.file) { Label("分享", systemImage: "square.and.arrow.up") }
+                }
+            }
+        }
+        .task { text = PageRecorder.lastText ?? "没有记录" }
+    }
+}

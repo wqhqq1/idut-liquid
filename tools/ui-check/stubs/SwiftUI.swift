@@ -380,3 +380,13 @@ extension Array { public mutating func move(fromOffsets: IndexSet, toOffset: Int
 extension Text { public enum TruncationMode { case head, middle, tail } }
 public struct BarStub: ShapeStyle {}
 extension ShapeStyle where Self == BarStub { public static var bar: BarStub { nope() } }
+
+extension Font { public func monospaced() -> Font { self } }
+public struct TextSelectionStub { }
+extension TextSelectionStub { public static var enabled: TextSelectionStub { nope() } }
+extension View { public nonisolated func textSelection(_ s: TextSelectionStub) -> some View { Stub() } }
+extension Button where L == Label<Text, Image> { public nonisolated init(_ k: LocalizedStringKey, systemImage: String, role: ButtonRole?, action: @escaping @MainActor () -> Void) { nope() } }
+public struct ShareLink<L: View>: View { public nonisolated init(item: URL, @ViewBuilder label: () -> L) {}; public var body: Never { nope() } }
+
+extension ToolbarContentBuilder { public static func buildIf<C: ToolbarContent>(_ c: C?) -> C? { c } }
+extension Optional: ToolbarContent where Wrapped: ToolbarContent {}
