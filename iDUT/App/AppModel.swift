@@ -298,7 +298,7 @@ final class AppModel {
         let session = await client.session
         let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
             .compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
-        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: PageRecorder(secrets: secrets))
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: .waterCode, recorder: PageRecorder(secrets: secrets))
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

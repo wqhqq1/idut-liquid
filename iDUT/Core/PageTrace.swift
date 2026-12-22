@@ -8,7 +8,7 @@ struct PageTrace: Sendable {
     private let redactor: TraceRedactor
     private let limit: Int
 
-    init(secrets: [String], limit: Int = 1_500_000) {
+    init(secrets: [String], limit: Int = 1_200_000) {
         redactor = TraceRedactor(secrets: secrets)
         self.limit = limit
     }
