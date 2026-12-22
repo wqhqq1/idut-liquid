@@ -17,11 +17,12 @@ struct HomeView: View {
             .toolbar {
                 if model.mode == .demo {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("登录") { model.isSigningIn = true }
+                        Button("登录") { model.isSigningIn = true }.tint(Color.primary)
                     }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("刷新", systemImage: "arrow.clockwise") { Task { await model.refreshAll() } }
+                            .tint(Color.primary)
                             .disabled(model.timetable.isLoading)
                     }
                 }
@@ -94,7 +95,7 @@ private struct HomeHeader: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            SeaScene(phase: DayPhase(now))
+            SeaScene(phase: DayPhase(now), horizon: 0.75, sunX: 0.6)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(greeting)
@@ -143,7 +144,9 @@ private struct HomeHeader: View {
                         model.openPage("网络自助", SchoolLinks.networkHelp)
                     }
                 }
+                // 海面上的蓝字看不清，换成随玻璃明暗变化的黑白字。
                 .buttonStyle(.glass)
+                .tint(Color.primary)
                 .controlSize(.large)
                 .padding(.vertical, 6)
             }

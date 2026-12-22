@@ -26,6 +26,7 @@ struct WelcomeView: View {
                             Text("先看看演示").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glass)
+                        .tint(Color.primary)
                     }
                     .controlSize(.extraLarge)
                     .font(.headline)

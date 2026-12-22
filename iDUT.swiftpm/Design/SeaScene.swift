@@ -6,6 +6,8 @@ struct SeaScene: View {
     var phase: DayPhase
     /// 海平线的位置，0 是顶端，1 是底端。
     var horizon: CGFloat = 0.62
+    /// 太阳或月亮的横向位置。清晨的太阳固定从左边升起。
+    var sunX: CGFloat = 0.76
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -43,9 +45,9 @@ struct SeaScene: View {
         case .dawn: 0.92
         case .day: 0.34
         case .dusk: 0.95
-        case .night: 0.38
+        case .night: 0.34
         }
-        let center = CGPoint(x: size.width * (phase == .dawn ? 0.3 : 0.76), y: size.height * horizon * altitude)
+        let center = CGPoint(x: size.width * (phase == .dawn ? 0.3 : sunX), y: size.height * horizon * altitude)
         let radius: CGFloat = phase == .night ? 15 : 21
         let glow = radius * 6
         graphics.fill(
