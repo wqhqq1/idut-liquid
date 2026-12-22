@@ -211,10 +211,11 @@ final class AppModel {
     }
 
     /// 把课表、余额和当天支出交给小组件。
-    private func publish() {
+    func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, isDemo: mode == .demo, waterNotice: waterNotice
+            spending: trades.value?.spending, isDemo: mode == .demo, waterNotice: waterNotice,
+            alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
         if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }

@@ -99,6 +99,19 @@ final class SharedTests: XCTestCase {
         XCTAssertNil(Provisioning.signed(in: code))
     }
 
+    func testLockBalanceHidesAgain() {
+        var snapshot = WidgetSnapshot(balance: CardBalance(amount: "1.00"))
+        XCTAssertFalse(snapshot.showsLockBalance(at: now))
+        snapshot.lockBalanceShownUntil = now.addingTimeInterval(30)
+        XCTAssertTrue(snapshot.showsLockBalance(at: now))
+        XCTAssertTrue(snapshot.showsLockBalance(at: now.addingTimeInterval(29)))
+        XCTAssertFalse(snapshot.showsLockBalance(at: now.addingTimeInterval(30)))
+        XCTAssertFalse(snapshot.showsLockBalance(at: now.addingTimeInterval(-3600)), "时间往回调也不能一直露着")
+        XCTAssertEqual(WidgetSnapshot().keepingNewer(from: snapshot).lockBalanceShownUntil, snapshot.lockBalanceShownUntil)
+        snapshot.alwaysShowsLockBalance = true
+        XCTAssertTrue(snapshot.showsLockBalance(at: now.addingTimeInterval(3600)))
+    }
+
     func testWaterCode() {
         let code = WaterCode(digits: "482913", issuedAt: now)
         XCTAssertEqual(code.spaced, "482 913")

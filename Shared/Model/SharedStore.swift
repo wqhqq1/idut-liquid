@@ -8,11 +8,23 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var spending: DaySpending?
     var isDemo = false
     var waterNotice: WaterNotice?
+    /// 在锁屏上点了“显示”，到这个时间再藏起来。
+    var lockBalanceShownUntil: Date?
+    /// 用户选了锁屏余额一直显示。
+    var alwaysShowsLockBalance: Bool?
     /// 小组件上一次自己去读的时间，和没读全时的原因。
     var autoReadAt: Date?
     var autoReadProblem: String?
 
     static let refreshInterval: TimeInterval = 30 * 60
+    static let lockBalanceLasts: TimeInterval = 30
+
+    func showsLockBalance(at now: Date) -> Bool {
+        if alwaysShowsLockBalance == true { return true }
+        guard let lockBalanceShownUntil else { return false }
+        // 也防着时间被往回调，数字一直露着。
+        return now < lockBalanceShownUntil && lockBalanceShownUntil.timeIntervalSince(now) <= Self.lockBalanceLasts
+    }
 
     /// 该重新读了：过了半小时（留几分钟余量），或者已经是第二天。
     func isDue(at now: Date) -> Bool {
@@ -28,6 +40,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
         (merged.autoReadAt, merged.autoReadProblem) = (other.autoReadAt, other.autoReadProblem)
+        merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged
     }
 }
@@ -94,10 +107,12 @@ struct SharedStore: Sendable {
 
 /// 安装包里的描述文件，记录了签名实际给了哪些权限。
 enum Provisioning {
-    static let entitlements: [String: Any]? = {
-        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url) else { return nil }
+    static let entitlements = allowed(in: Bundle.main.bundleURL)
+
+    private static func allowed(in bundle: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: bundle.appendingPathComponent("embedded.mobileprovision")) else { return nil }
         return parse(data)?["Entitlements"] as? [String: Any]
-    }()
+    }
 
     /// 真正写进签名里的权限。签名工具可能会丢掉描述文件不支持的权限，所以直接看可执行文件末尾的签名。
     static func signed(in executable: Data) -> [String: Any]? {
@@ -105,12 +120,19 @@ enum Provisioning {
         return parse(executable[start...])
     }
 
-    /// 锁屏余额能不能在锁着时自己隐藏。
+    /// 锁屏余额能不能在锁着时自己隐藏。应用和锁屏小组件都会问，看的都是锁屏小组件的签名。
     static let hidesLockBalance: Bool = {
-        let file = Bundle.main.builtInPlugInsURL?.appendingPathComponent("iDUTLockWidgets.appex/iDUTLockWidgets")
+        let file = Bundle.main.bundleURL.pathExtension == "appex" ? Bundle.main.executableURL : lockWidgets?.appendingPathComponent("iDUTLockWidgets")
         guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
-        return signed(in: data)?["com.apple.developer.default-data-protection"] as? String == "NSFileProtectionComplete"
+        return signed(in: data)?[dataProtection] as? String == "NSFileProtectionComplete"
     }()
+
+    /// 描述文件允不允许这项权限。允许却没签上，是签名工具漏掉了。
+    static var allowsDataProtection: Bool { (lockWidgets.flatMap(allowed) ?? entitlements)?[dataProtection] != nil }
+
+    private static var lockWidgets: URL? { Bundle.main.builtInPlugInsURL?.appendingPathComponent("iDUTLockWidgets.appex") }
+
+    private static let dataProtection = "com.apple.developer.default-data-protection"
 
     static var appGroups: [String] { entitlements?["com.apple.security.application-groups"] as? [String] ?? [] }
 

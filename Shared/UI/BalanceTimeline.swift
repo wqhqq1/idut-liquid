@@ -6,17 +6,16 @@ struct BalanceEntry: TimelineEntry {
     var readAt: Date?
     var spending: DaySpending?
     var waterNotice: String?
-    /// 手机还锁着，只画占位。
-    var isLocked = false
+    var cover: BalanceCover?
 }
 
 /// 桌面和锁屏的余额小组件共用。
 struct BalanceTimeline: TimelineProvider {
-    /// 锁屏的小组件带“数据保护”权限，手机锁着时系统会用占位代替内容。
-    var hidesWhenLocked = false
+    /// 锁屏的小组件要藏起数字：签名带“数据保护”权限时，手机锁着系统会用占位代替内容；不带时点一下才显示。
+    var hidesNumbers = false
 
     func placeholder(in context: Context) -> BalanceEntry {
-        hidesWhenLocked ? BalanceEntry(date: .now, isLocked: true) : sample
+        hidesNumbers ? BalanceEntry(date: .now, cover: .untilUnlocked) : sample
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BalanceEntry) -> Void) {
@@ -26,6 +25,10 @@ struct BalanceTimeline: TimelineProvider {
 
     /// 半小时后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
     func getTimeline(in context: Context, completion: @escaping (Timeline<BalanceEntry>) -> Void) {
+        // 刚点了“显示”就先把已有的数字亮出来，收起以后再去读新的。
+        if hidesNumbers, let saved = SharedStore().load(), let end = saved.lockBalanceShownUntil, end > .now {
+            return completion(Timeline(entries: [entry(saved), entry(saved, at: end)], policy: .atEnd))
+        }
         Task {
             let snapshot = await BalanceFeed.shared.latest(), now = Date.now
             let changes = [WaterCode.endOfDay(now), snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
@@ -41,7 +44,12 @@ struct BalanceTimeline: TimelineProvider {
     private func entry(_ snapshot: WidgetSnapshot?, at date: Date = .now) -> BalanceEntry {
         BalanceEntry(
             date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending,
-            waterNotice: snapshot?.waterNotice?.text(at: date)
+            waterNotice: snapshot?.waterNotice?.text(at: date), cover: cover(snapshot, at: date)
         )
+    }
+
+    private func cover(_ snapshot: WidgetSnapshot?, at date: Date) -> BalanceCover? {
+        guard hidesNumbers, let snapshot, snapshot.balance != nil, !Provisioning.hidesLockBalance else { return nil }
+        return snapshot.showsLockBalance(at: date) ? nil : .untilTapped
     }
 }

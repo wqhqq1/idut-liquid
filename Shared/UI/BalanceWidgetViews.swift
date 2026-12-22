@@ -4,7 +4,7 @@ import WidgetKit
 
 /// 玉兰卡余额小组件的内容。卡面由外层铺，系统在着色模式下会自动把它拿掉。
 ///
-/// 金额都标成隐私内容：签名不带“数据保护”权限时，还可以在系统设置里关掉锁屏小组件的锁定访问，解锁前就只显示色块。
+/// 金额都标成隐私内容：在系统设置里关掉锁屏小组件的锁定访问后，解锁前只显示色块。
 struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
@@ -139,33 +139,53 @@ private struct RectangularBalance: View {
     }
 }
 
-/// 手机锁着时锁屏余额的样子。系统会把占位里的字涂成色块，所以要声明保留原样。
-struct LockedBalance: View {
-    var family: WidgetFamily
+/// 锁屏余额为什么没显示数字。
+enum BalanceCover {
+    /// 手机还锁着，系统只让画占位。
+    case untilUnlocked
+    /// 签名不带“数据保护”权限，系统不会帮忙隐藏，所以点一下才显示。
+    case untilTapped
 
-    var body: some View {
-        content.unredacted().accessibilityElement(children: .ignore).accessibilityLabel("玉兰卡余额，解锁后显示")
-    }
+    var hint: String { self == .untilUnlocked ? "解锁后显示" : "点一下显示" }
+}
+
+/// 锁屏余额藏起数字时的样子。系统会把占位里的字涂成色块，所以要声明保留原样。
+struct CoveredBalance: View {
+    var family: WidgetFamily
+    var cover: BalanceCover
+
+    private var action: ShowLockBalanceIntent? { cover == .untilTapped ? ShowLockBalanceIntent() : nil }
+    private var label: String { "玉兰卡余额，" + cover.hint }
+
+    var body: some View { content.unredacted() }
 
     @ViewBuilder private var content: some View {
         switch family {
-        case .accessoryInline: Label("余额解锁后显示", systemImage: "creditcard")
+        // 时间上方的一行不能放按钮，点了只会打开应用。
+        case .accessoryInline: Label(cover == .untilUnlocked ? "余额解锁后显示" : "余额已隐藏", systemImage: "creditcard")
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 1) {
-                Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
-                Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
-                Text("解锁后显示").font(.caption2).foregroundStyle(.secondary)
+            if let action {
+                Button(intent: action) { rectangle }.buttonStyle(.plain).accessibilityLabel(label)
+            } else {
+                rectangle.accessibilityElement(children: .ignore).accessibilityLabel(label)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         default:
-            ZStack {
-                AccessoryWidgetBackground()
+            LockCircle(action: action, label: label) {
                 VStack(spacing: 0) {
                     Image(systemName: "creditcard.fill").font(.caption2)
                     Text("¥••").font(.system(.body, design: .rounded).weight(.semibold)).widgetAccentable()
                 }
-                .padding(4)
             }
         }
+    }
+
+    private var rectangle: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
+            Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
+            Text(cover.hint).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(.rect)
     }
 }

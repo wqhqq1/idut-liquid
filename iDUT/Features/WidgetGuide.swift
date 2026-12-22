@@ -4,6 +4,7 @@ import WidgetKit
 /// 小组件的样子和添加方法。预览用的就是小组件自己的界面，数据也是真的。
 struct WidgetGuide: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(Preference.alwaysShowsLockBalance) private var alwaysShowsLockBalance = false
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -29,7 +30,7 @@ struct WidgetGuide: View {
                         HStack(spacing: 18) {
                             schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                             balance(.accessoryCircular, now).frame(width: 64, height: 64)
-                            LockedBalance(family: .accessoryCircular).frame(width: 64, height: 64)
+                            CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
                             WaterCodeLockButton().frame(width: 64, height: 64)
                         }
                         .padding(18)
@@ -37,6 +38,11 @@ struct WidgetGuide: View {
                         .foregroundStyle(.white)
                         .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
                         .environment(\.colorScheme, .dark)
+                        if !Provisioning.hidesLockBalance {
+                            Toggle("锁屏余额一直显示", isOn: $alwaysShowsLockBalance)
+                                .card()
+                                .onChange(of: alwaysShowsLockBalance) { model.publish() }
+                        }
                     }
                     section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用下面第二种大字布局。" + (model.waterCode == nil ? "图里的数字是示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
@@ -60,10 +66,11 @@ struct WidgetGuide: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// 锁屏余额怎么藏起数字，要看这次签名带没带“数据保护”权限。
     private var lockHint: String {
-        Provisioning.hidesLockBalance
-            ? "余额在手机锁着时不显示数字，过了面容才出现，就是下面第三个的样子。"
-            : "这次的签名不带“数据保护”权限，余额不会自己隐藏。想解锁后才看到，可以打开系统“设置”的“面容 ID 与密码”，在“锁定时允许访问”里关掉锁屏小组件。"
+        if Provisioning.hidesLockBalance { return "余额在手机锁着时不显示数字，过了面容才出现。" }
+        let reason = Provisioning.allowsDataProtection ? "签名工具没有写进“数据保护”权限" : "这次用的描述文件不带“数据保护”权限"
+        return "\(reason)，系统不会在锁屏时帮忙隐藏余额，所以改成点一下显示 30 秒。"
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {

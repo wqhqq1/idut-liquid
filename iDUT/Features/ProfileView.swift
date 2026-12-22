@@ -5,6 +5,7 @@ struct ProfileView: View {
     @AppStorage(Preference.appearance) private var appearance = Appearance.system
     @AppStorage(Preference.showWeekend) private var showWeekend = false
     @AppStorage(Preference.timetableAsList) private var asList = false
+    @AppStorage(Preference.alwaysShowsLockBalance) private var alwaysShowsLockBalance = false
     @State private var confirmsSignOut = false
     @State private var hasTrace = false
     @State private var reviewsTrace = false
@@ -36,7 +37,7 @@ struct ProfileView: View {
                     updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
                     if model.mode == .signedIn { WidgetReadStatus() }
-                    LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : "这次的签名不支持隐藏")
+                    LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示")
                 }
                 Section {
                     Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }

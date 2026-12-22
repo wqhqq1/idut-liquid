@@ -32,6 +32,22 @@ struct ShowWaterCodeIntent: LiveActivityIntent {
     }
 }
 
+/// 锁屏上点一下，显示余额一会儿。只改共用存储，在小组件里就能做完。
+struct ShowLockBalanceIntent: AppIntent {
+    static let title: LocalizedStringResource = "显示锁屏余额"
+    static let isDiscoverable = false
+    static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
+
+    func perform() async throws -> some IntentResult {
+        let store = SharedStore()
+        if var snapshot = store.load() {
+            snapshot.lockBalanceShownUntil = Date.now + WidgetSnapshot.lockBalanceLasts
+            store.save(snapshot)
+        }
+        return .result()
+    }
+}
+
 struct EndWaterCodeIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "收起用水码"
     static let isDiscoverable = false

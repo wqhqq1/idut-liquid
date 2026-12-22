@@ -14,25 +14,49 @@ struct WaterCodeButton<Content: View>: View {
     }
 }
 
-/// 锁屏上的圆形用水码按钮。
+/// 锁屏上的圆形按钮。
+///
+/// 锁屏只认落在按钮标签上的点按，落在别处就会打开应用。系统底色放进标签里会让标签失效，
+/// 所以底色垫在外面，标签自己撑满整个圆。
+struct LockCircle<Action: AppIntent, Content: View>: View {
+    /// 为空时只是一个圆，点按打开应用。
+    var action: Action?
+    var label: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            if let action {
+                Button(intent: action) { filled }.buttonStyle(.plain).accessibilityLabel(label)
+            } else {
+                filled.accessibilityElement(children: .ignore).accessibilityLabel(label)
+            }
+        }
+    }
+
+    private var filled: some View {
+        content
+            .padding(5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+    }
+}
+
+/// 锁屏上的用水码按钮。
 struct WaterCodeLockButton: View {
     /// 刚才没成功的原因。
     var notice: String?
 
     var body: some View {
-        WaterCodeButton {
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 2) {
-                    Image(systemName: "shower.fill").font(.title3).widgetAccentable()
-                    Text(notice ?? "用水码")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .padding(6)
+        LockCircle(action: ShowWaterCodeIntent(), label: "用水码，放到灵动岛") {
+            VStack(spacing: 2) {
+                Image(systemName: "shower.fill").font(.title3).widgetAccentable()
+                Text(notice ?? "用水码")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .contentShape(.circle)
         }
     }
 }
