@@ -19,7 +19,7 @@ struct CardView: View {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                             }
                             Button { Task { await model.requestWaterCode() } } label: {
-                                Label(model.isFetchingWaterCode ? "正在读取" : "用水码", systemImage: "shower.fill").frame(maxWidth: .infinity)
+                                Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
                             }
                             .disabled(model.isFetchingWaterCode)
                         }
@@ -38,10 +38,14 @@ struct CardView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Palette.page)
-        .task { await model.refreshTrades() }
+        .task {
+            await model.checkWaterCode()
+            await model.refreshTrades()
+        }
         .refreshable {
             await model.pullToRefresh { model in
                 async let balance: Void = model.refreshBalance()
+                await model.checkWaterCode()
                 await model.refreshTrades()
                 await balance
             }
@@ -52,6 +56,11 @@ struct CardView: View {
                 Button("打开网页版", systemImage: "safari") { model.openPage("玉兰卡", SchoolLinks.cardHome) }
             }
         }
+    }
+
+    private var waterTitle: String {
+        if model.isFetchingWaterCode { return "正在读取" }
+        return model.waterCode?.isValid(at: AppClock.now) == true ? "放到灵动岛" : "用水码"
     }
 
     private func open(_ title: String, _ page: SchoolLinks.CardPage) {
@@ -70,7 +79,7 @@ private struct WaterCodePanel: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("洗浴用水码", systemImage: "shower.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
                         WaterCodeDigits(code: code, size: 38)
-                        Text(code.validityText).font(.footnote).foregroundStyle(.secondary)
+                        Text("\(code.validityText)。按“确认”输入，再按“确认”暂停，按“取消”结束").font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                 }

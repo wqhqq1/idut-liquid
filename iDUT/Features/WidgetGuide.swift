@@ -37,8 +37,8 @@ struct WidgetGuide: View {
                         .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
                         .environment(\.colorScheme, .dark)
                     }
-                    section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用右边这种大字布局。") {
-                        let code = model.waterCode ?? WaterCode(digits: "000000", issuedAt: now)
+                    section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用下面第二种大字布局。" + (model.waterCode == nil ? "图里的数字是示例。" : "")) {
+                        let code = model.waterCode ?? DemoData.waterCode(now: now)
                         WaterCodeBanner(code: code)
                             .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
                         WaterCodeCompactCard(code: code)

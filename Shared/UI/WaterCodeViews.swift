@@ -24,7 +24,7 @@ struct WaterCodeBanner: View {
                 Spacer(minLength: 12)
                 DoneButton()
             }
-            Text("在机器上按确认键，输入这串数字，核对后再按确认键")
+            Text("按“确认”后输入，再按“确认”暂停，按“取消”结束")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.75))
         }

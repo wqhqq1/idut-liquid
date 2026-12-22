@@ -6,7 +6,7 @@ enum DemoData {
     static let studentNumber = "演示账号"
     static let balance = SampleData.balance
     static let week = SampleData.week
-    static func waterCode(now: Date) -> WaterCode { WaterCode(digits: "482913", issuedAt: now) }
+    static func waterCode(now: Date) -> WaterCode { WaterCode(digits: "482913", issuedAt: now, expiresAt: Bathroom.moment("23:50", on: now)) }
 
     static func timetable(now: Date) -> Timetable { SampleData.timetable(now: now) }
 

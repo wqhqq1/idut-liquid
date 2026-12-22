@@ -20,6 +20,9 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
     var acceptsForm = true
     let envelope = CardEnvelope(cipher: ReversingCipher())
     var asked: [[String: String]] = []
+    /// 申请记录：日期和码。
+    var orders: [(String, String)] = [("2026-12-21 20:01:02", "111111")]
+    var orderReply: (([String: String]) -> String)?
 
     private func reply(_ r: HTTPRequest, _ body: String, status: Int = 200, to: String? = nil, cookie: String? = nil) -> HTTPResponse {
         let cookies = cookie.map { [StoredCookie(name: $0, value: "1", domain: r.url.host!, hostOnly: true, expires: Date().addingTimeInterval(9999))] } ?? []
@@ -55,6 +58,16 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
             return reply(r, "", status: 302, to: "https://api.m.dlut.edu.cn/oauth/authorize?redirect_uri=openHomePage", cookie: "CARDSESSION")
         case ("GET", "/homerj/openHomePage"):
             return reply(r, #"<body><input id="openid" value="\#(openID)" type="hidden"></body>"#)
+        case ("POST", "/bathroom/queryBoilingBathroom"), ("POST", "/bathroom/getOrderList"), ("POST", "/bathroom/orderBathroom"):
+            let params = JSON(text: envelope.openBody(r.body ?? "") ?? "")?.object as? [String: String] ?? [:]
+            asked.append(params)
+            let list = orders.map { #"{"orderdatetime":"\#($0.0)","verificationcode":"\#($0.1)"}"# }.joined(separator: ",")
+            let body = switch r.url.lastPathComponent {
+            case "queryBoilingBathroom": #"{"success":true,"resultData":{"result":"000000","data":[{"bathroomcode":"9001","businessopentime":"00:30","businessclosetime":"23:50"}]}}"#
+            case "getOrderList": #"{"success":true,"resultData":{"result":"000000","data":[\#(list)]}}"#
+            default: orderReply!(params)
+            }
+            return reply(r, #"{"datajson":"\#(envelope.seal(body)!)"}"#)
         case ("POST", "/selftrade/queryCardSelfTradeList"):
             guard cookies.contains("CARDSESSION"), let text = envelope.openBody(r.body ?? ""), let params = JSON(text: text) else { return reply(r, "", status: 401) }
             guard params["openid"].string == openID, r.url.query == "openid=\(FormEncoding.encode(openID))&connect_redirect=1" else {
@@ -77,9 +90,10 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
 final class CardTests: XCTestCase {
     let card = FakeCard(), store = MemoryStore()
 
-    func signedIn(remember: Bool = false) async throws -> SchoolClient {
+    func signedIn(remember: Bool = false, now: String? = nil) async throws -> SchoolClient {
+        let fixed = now.map(day)
         let client = SchoolClient(transport: card, store: store, encryptor: FakeEncryptor(),
-                                  device: DeviceProfile(clientID: "C", systemVersion: "26.2", model: "iPhone"), cardCipher: ReversingCipher())
+                                  device: DeviceProfile(clientID: "C", systemVersion: "26.2", model: "iPhone"), cardCipher: ReversingCipher(), now: { fixed ?? Date() })
         _ = try await client.login(studentNumber: "S", password: "pw", remember: remember)
         return client
     }
@@ -132,6 +146,58 @@ final class CardTests: XCTestCase {
         await client.adoptCardPass(home: #"<input type='hidden' id='openid' value='OPEN/ID+1='>"#)
         let trades = try await read(client)
         XCTAssertEqual(trades.count, 3)
+    }
+
+    func testReadsTodaysCodeWithoutApplying() async throws {
+        card.orders.insert(("2026-12-22 18:30:00", "246810"), at: 0)
+        let client = try await signedIn(now: "2026-12-22 21:00:00")
+        let result = try await client.waterCode()
+        XCTAssertEqual(result.code.digits, "246810"); XCTAssertFalse(result.isNew)
+        XCTAssertEqual(result.code.expiresAt, day("2026-12-22 23:50:00"))
+        XCTAssertEqual(result.code.validityText, "23:50 前有效")
+        XCTAssertEqual(result.code.minutesLeft(at: day("2026-12-22 23:40:30")), 10)
+        XCTAssertFalse(card.log.contains("POST /bathroom/orderBathroom"))
+        let again = try await client.todaysWaterCode()
+        XCTAssertEqual(again?.digits, "246810")
+    }
+
+    func testAppliesOnlyWhenThereIsNoCodeToday() async throws {
+        card.orderReply = { _ in #"{"result":"0","message":"成功","data":[{"verificationcode":"135790"}]}"# }
+        let client = try await signedIn(now: "2026-12-22 21:00:00")
+        let before = try await client.todaysWaterCode()
+        XCTAssertNil(before)
+        XCTAssertFalse(card.log.contains("POST /bathroom/orderBathroom"))
+        let result = try await client.waterCode()
+        XCTAssertEqual(result.code.digits, "135790"); XCTAssertTrue(result.isNew)
+        XCTAssertEqual(card.asked.last, [
+            "openid": "OPEN/ID+1=", "orderbegintime": "00:30", "orderendtime": "23:50", "orderdate": "2026-12-22",
+            "verficationtype": "1", "validtype": "0", "bathroomcode": "9001", "usertype": "1"
+        ])
+        XCTAssertEqual(card.log.filter { $0 == "POST /bathroom/orderBathroom" }.count, 1)
+    }
+
+    func testReadsCodeFromEitherPlaceOrFromTheRecord() async throws {
+        card.orderReply = { _ in #"{"success":true,"resultData":{"result":"0","data":[{"verificationcode":"1357"}]}}"# }
+        let nested = try await signedIn(now: "2026-12-22 21:00:00").waterCode()
+        XCTAssertEqual(nested.code.digits, "1357")
+        card.orderReply = { [card] _ in card.orders.insert(("2026-12-22 21:00:01", "8642"), at: 0); return #"{"success":true,"resultData":null}"# }
+        let recorded = try await signedIn(now: "2026-12-22 21:00:00").waterCode()
+        XCTAssertEqual(recorded.code.digits, "8642")
+    }
+
+    func testSaysWhyApplyingFailed() async throws {
+        card.orderReply = { _ in #"{"result":"1","message":"今日已达上限","data":[]}"# }
+        do { _ = try await signedIn(now: "2026-12-22 21:00:00").waterCode(); XCTFail() }
+        catch { XCTAssertEqual(error as? SchoolError, .unavailable("用水码没申请到：今日已达上限")) }
+        XCTAssertEqual(card.log.filter { $0 == "POST /bathroom/orderBathroom" }.count, 1)
+    }
+
+    func testDoesNotApplyWhenClosed() async throws {
+        for time in ["2026-12-22 23:50:00", "2026-12-22 00:29:59"] {
+            do { _ = try await signedIn(now: time).waterCode(); XCTFail() }
+            catch { XCTAssertEqual(error as? SchoolError, .unavailable("现在不能申请，用水码的申请和使用时间是 00:30 到 23:50")) }
+        }
+        XCTAssertFalse(card.log.contains("POST /bathroom/orderBathroom"))
     }
 
     func testInputValues() {

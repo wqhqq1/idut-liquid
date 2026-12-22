@@ -10,3 +10,8 @@ struct IDUTShortcuts: AppShortcutsProvider {
         )
     }
 }
+
+/// 快捷指令里出错时，显示和应用里一样的说明。
+extension SchoolError: CustomLocalizedStringResourceConvertible {
+    var localizedStringResource: LocalizedStringResource { "\(message)" }
+}

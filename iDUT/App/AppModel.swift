@@ -65,6 +65,7 @@ final class AppModel {
 
     @ObservationIgnored private let client: SchoolClient
     @ObservationIgnored private var isRestored = false
+    @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private let cache = LocalCache()
     @ObservationIgnored private let shared = SharedStore()
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -95,21 +96,22 @@ final class AppModel {
 
     func start() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
-        if defaults.bool(forKey: Preference.startWaterCode) { try? await showWaterCode() }
-        guard await restoreSession() else { return }
+        if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
+        await restoreSession()
+        guard mode == .signedIn, !hasStarted else { return }
+        hasStarted = true
         await refreshAll()
     }
 
-    /// 从钥匙串恢复登录。只做一次，已经恢复过就返回否。
-    private func restoreSession() async -> Bool {
-        guard mode == .signedIn, !isRestored else { return false }
+    /// 从钥匙串恢复登录，只做一次。小组件的按钮可能比界面先启动应用，所以单独放。
+    private func restoreSession() async {
+        guard mode == .signedIn, !isRestored else { return }
         isRestored = true
         _ = await client.restore()
-        return true
     }
 
     func refreshBalanceFromWidget() async {
-        _ = await restoreSession()
+        await restoreSession()
         await refreshBalance()
     }
 
@@ -242,15 +244,21 @@ final class AppModel {
     }
 
     private func readTrades(from start: Date, to end: Date) async throws -> [CardTrade] {
+        try await throughCard { try await self.client.cardTrades(from: start, to: end) }
+    }
+
+    /// 没能直接进入卡系统时，换网页登录，再做一次。进去以后才出的错不重试。
+    private func throughCard<Value>(_ work: @MainActor () async throws -> Value) async throws -> Value {
         do {
-            return try await client.cardTrades(from: start, to: end)
-        } catch SchoolError.unavailable {
+            return try await work()
+        } catch let error as SchoolError {
+            guard case .unavailable = error, await client.cardPass == nil else { throw error }
             try await enterCardByWeb()
-            return try await client.cardTrades(from: start, to: end)
+            return try await work()
         }
     }
 
-    /// 直接登录卡系统不成时，借网页走一遍，再把登录状态拿回来。
+    /// 借看不见的网页登录卡系统，再把登录状态拿回来。
     private func enterCardByWeb() async throws {
         await prepareWeb()
         let home = try await CardDoor().open()
@@ -343,25 +351,53 @@ final class AppModel {
 
     // MARK: 用水码
 
-    /// 今天已经有码就直接显示，没有才去学校申请，免得浪费每天唯一的一次机会。
-    func showWaterCode() async throws {
+    /// 今天已经有码就直接显示，没有才去学校申请，免得浪费每天唯一的一次机会。返回这次是不是新申请的。
+    @discardableResult
+    func showWaterCode() async throws -> Bool {
+        await restoreSession()
         let now = AppClock.now
-        if let waterCode, waterCode.isValid(at: now) { return try await WaterCodeActivity.show(waterCode) }
-        guard mode != .signedOut else { throw SchoolError.needLogin("登录后才能申请用水码") }
-        guard mode == .signedIn else {
-            let code = DemoData.waterCode(now: now)
-            waterCode = code
-            return try await WaterCodeActivity.show(code)
+        if let waterCode, waterCode.isValid(at: now) {
+            try await WaterCodeActivity.show(waterCode)
+            return false
         }
-        throw SchoolError.unavailable("用水码还在接入，下一版就能用。")
+        switch mode {
+        case .signedOut: throw SchoolError.needLogin("登录后才能申请用水码")
+        case .demo: keep(DemoData.waterCode(now: now))
+        case .signedIn:
+            let result = try await throughCard { try await self.client.waterCode() }
+            keep(result.code)
+            try await WaterCodeActivity.show(result.code)
+            return result.isNew
+        }
+        if let waterCode { try await WaterCodeActivity.show(waterCode) }
+        return true
     }
 
-    /// 应用里的按钮用：出错时弹一句提示。
+    private func keep(_ code: WaterCode) {
+        waterCode = code
+        if mode == .signedIn { cache.save(code, .waterCode, at: AppClock.now) }
+    }
+
+    /// 只看今天有没有码，不申请，也不动灵动岛。读不到就算了，按钮还在。
+    func checkWaterCode() async {
+        guard mode == .signedIn, !isFetchingWaterCode else { return }
+        isFetchingWaterCode = true
+        defer { isFetchingWaterCode = false }
+        guard let code = try? await throughCard({ try await self.client.todaysWaterCode() }), mode == .signedIn, code.isValid(at: AppClock.now) else { return }
+        keep(code)
+    }
+
+    /// 应用里的按钮用：结果和错误都用一句提示说明。
     func requestWaterCode() async {
         guard !isFetchingWaterCode else { return }
         isFetchingWaterCode = true
         defer { isFetchingWaterCode = false }
-        do { try await showWaterCode() } catch { notice = SchoolError.describe(error) }
+        do {
+            let isNew = try await showWaterCode()
+            notice = isNew ? "申请到了，码在灵动岛和锁屏上" : "今天的码已经放到灵动岛"
+            // 学校到点就停水，快到时间时提醒一下。
+            if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "再过 \(minutes) 分钟就停水，注意时间" }
+        } catch { notice = SchoolError.describe(error) }
     }
 
     /// 从小组件和灵动岛点进来。

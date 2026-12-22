@@ -40,7 +40,7 @@ enum HTMLInput {
     }
 }
 
-/// 卡系统：登录、流水。流程和学校网页自己的程序一致。
+/// 卡系统：登录、收发请求和流水。流程和学校网页自己的程序一致。
 extension SchoolClient {
     /// 学校 App 打开玉兰卡时，服务器会按登录凭据预填一张登录表单，网页马上自动提交。这里做同样的两步。
     private func enterCard() async throws -> CardPass {
@@ -66,8 +66,17 @@ extension SchoolClient {
     /// 网页那边已经进了卡系统时，直接用它的通行证。
     func adoptCardPass(home: String) { cardPass = CardPass(home: home) ?? cardPass }
 
-    /// 调用卡系统的接口，返回 `resultData`。通行证过期时重新登录一次。
+    /// 调用卡系统的读取接口，返回 `resultData`。
     func askCard(_ path: String, _ params: [String: String]) async throws -> JSON {
+        let reply = try await replyFromCard(path, params)
+        guard reply["success"].bool == true else {
+            throw SchoolError.unavailable(reply["message"].string ?? "学校的玉兰卡系统没有返回内容，请稍后重试")
+        }
+        return reply["resultData"]
+    }
+
+    /// 返回完整的回应。通行证过期时重新登录一次，过期的请求学校没有受理，所以可以重发。
+    func replyFromCard(_ path: String, _ params: [String: String]) async throws -> JSON {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         var problem = "登录状态失效了，请重新登录"
         for _ in 0..<3 {
@@ -104,10 +113,7 @@ extension SchoolClient {
             if response.status >= 500 { throw SchoolError.unavailable("学校的玉兰卡系统暂时不可用（\(response.status)），请稍后重试") }
             throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录")
         }
-        guard root["success"].bool == true else {
-            throw SchoolError.unavailable(root["message"].string ?? "学校的玉兰卡系统没有返回内容，请稍后重试")
-        }
-        return root["resultData"]
+        return root
     }
 
     /// 一段日期内的流水，新的在前。学校一次最多给 31 天。

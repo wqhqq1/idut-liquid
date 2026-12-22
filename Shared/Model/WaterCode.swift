@@ -21,6 +21,9 @@ struct WaterCode: Codable, Hashable, Sendable {
 
     func isValid(at now: Date) -> Bool { now < expiresAt }
 
+    /// 离失效还有几分钟，不足一分钟算一分钟。
+    func minutesLeft(at now: Date) -> Int { max(1, Int((expiresAt.timeIntervalSince(now) / 60).rounded(.up))) }
+
     /// 按三位或两位分组，对着浴室的机器输入时不容易看错。
     var spaced: String {
         let size = digits.count % 3 == 0 ? 3 : digits.count % 2 == 0 ? 2 : digits.count
