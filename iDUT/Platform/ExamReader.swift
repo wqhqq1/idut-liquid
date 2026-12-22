@@ -8,13 +8,7 @@ import WebKit
 final class ExamReader {
     private let web: WKWebView
 
-    init() {
-        web = WKWebView(frame: CGRect(x: -10_000, y: 0, width: 390, height: 800), configuration: WebSession.configuration())
-        web.customUserAgent = WebAgent.desktop.userAgent
-        web.alpha = 0.01
-        web.isUserInteractionEnabled = false
-        web.accessibilityElementsHidden = true
-    }
+    init() { web = .offscreen(agent: .desktop) }
 
     func read(now: Date) async throws -> ExamBoard {
         // 不在窗口里的网页会被系统降速，所以先挂到窗口上。
@@ -124,6 +118,16 @@ final class ExamReader {
 }
 
 extension WKWebView {
+    /// 看不见的网页，用来替用户走完只有网页能走的步骤。
+    static func offscreen(agent: WebAgent) -> WKWebView {
+        let web = WKWebView(frame: CGRect(x: -10_000, y: 0, width: 390, height: 800), configuration: WebSession.configuration())
+        web.customUserAgent = agent.userAgent
+        web.alpha = 0.01
+        web.isUserInteractionEnabled = false
+        web.accessibilityElementsHidden = true
+        return web
+    }
+
     /// 运行脚本并取回文本。页面正在跳转或脚本没有返回文本时得到 nil。
     func text(from script: String) async -> String? {
         await withCheckedContinuation { continuation in

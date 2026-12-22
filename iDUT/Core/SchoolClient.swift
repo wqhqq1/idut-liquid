@@ -7,7 +7,8 @@ actor SchoolClient {
     private let store: CredentialStore
     private let encryptor: PasswordEncryptor
     private let device: DeviceProfile
-    private let now: @Sendable () -> Date
+    let envelope: CardEnvelope
+    let now: @Sendable () -> Date
 
     private var signer = WhistleSigner()
     private(set) var session: SchoolSession?
@@ -17,20 +18,23 @@ actor SchoolClient {
     private var renewal: Task<Bool, Never>?
     /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
     private var renewalPausedUntil = Date.distantPast
+    /// 卡系统的通行证，只在内存里，过期就重新登录一次。
+    var cardPass: CardPass?
 
-    private static let desktopAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    static let desktopAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
     private static let mobileAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
 
     init(
         transport: HTTPTransport, store: CredentialStore, encryptor: PasswordEncryptor,
-        device: DeviceProfile, now: @escaping @Sendable () -> Date = { Date() }
+        device: DeviceProfile, cardCipher: any CardEnvelope.Cipher, now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.transport = transport
         self.store = store
         self.encryptor = encryptor
         self.device = device
+        envelope = CardEnvelope(cipher: cardCipher)
         self.now = now
     }
 
@@ -45,6 +49,7 @@ actor SchoolClient {
 
     func signOut() {
         session = nil
+        cardPass = nil
         jar.removeAll()
         loginJar.removeAll()
         store.saveSession(nil)
@@ -240,7 +245,7 @@ actor SchoolClient {
     }
 
     /// 用户允许保存密码时，凭据失效后静默重登一次。
-    private func signInAgain() async -> Bool {
+    func signInAgain() async -> Bool {
         guard let saved = store.loadCredentials() else { return false }
         do {
             adopt(try await requestLogin(studentNumber: saved.studentNumber, password: saved.password, captcha: ""))
@@ -304,7 +309,7 @@ actor SchoolClient {
         var slots = TimeSlot.standard
         if let layout = data["timeTableLayoutId"].int ?? data["layoutId"].int,
            let body = JSON.encode(["timeTableLayoutId": layout]),
-           let response = try? await follow(SchoolLinks.academicBase + "/ws/schedule-table/timetable-layout", json: body),
+           let response = try? await follow(SchoolLinks.academicBase + "/ws/schedule-table/timetable-layout", post: .academic(body)),
            response.isSuccess {
             slots = TimetableParser.slots(response.body) ?? slots
         }
@@ -314,7 +319,7 @@ actor SchoolClient {
             "lessonIds": lessonIDs, "studentId": NSNull(), "stdPersonId": person, "weekIndex": NSNull()
         ]
         guard let body = JSON.encode(request) else { throw SchoolError.unavailable("课表数据没读到，请稍后重试") }
-        let datum = try await follow(SchoolLinks.academicBase + "/ws/schedule-table/datum", json: body)
+        let datum = try await follow(SchoolLinks.academicBase + "/ws/schedule-table/datum", post: .academic(body))
         try datum.checkAcademic()
         guard let meetings = TimetableParser.meetings(datum.body, courseData: data, slots: slots) else {
             throw SchoolError.unavailable("课表数据没读到，请稍后重试")
@@ -322,28 +327,38 @@ actor SchoolClient {
         return Timetable(semesterName: info.semesterName, meetings: meetings, slots: slots, firstMonday: firstMonday)
     }
 
+    /// 要提交的内容和它需要的请求头。
+    struct Post {
+        var body: String
+        var headers: [String: String]
+
+        static func academic(_ json: String) -> Post {
+            Post(body: json, headers: [
+                "Content-Type": "application/json;charset=UTF-8", "Origin": "http://jxgl.dlut.edu.cn",
+                "Referer": SchoolLinks.courseTable, "X-Requested-With": "XMLHttpRequest"
+            ])
+        }
+    }
+
     /// 手动跟随跳转，每一跳都收下 Cookie。
-    private func follow(_ address: String, json: String? = nil, agent: String = desktopAgent, extra: [String: String] = [:]) async throws -> HTTPResponse {
+    func follow(
+        _ address: String, post: Post? = nil, agent: String = desktopAgent, extra: [String: String] = [:]
+    ) async throws -> HTTPResponse {
         guard var url = URL(string: address) else { throw SchoolError.unavailable("地址无效") }
-        var body = json
+        var post = post
         for _ in 0..<10 {
             var headers = ["User-Agent": agent, "Accept": "application/json, text/html, */*", "Accept-Language": "zh-CN,zh;q=0.9"]
             headers.merge(extra) { $1 }
+            headers.merge(post?.headers ?? [:]) { $1 }
             headers["Cookie"] = jar.header(for: url, now: now())
-            if body != nil {
-                headers["Content-Type"] = "application/json;charset=UTF-8"
-                headers["Origin"] = "http://jxgl.dlut.edu.cn"
-                headers["Referer"] = SchoolLinks.courseTable
-                headers["X-Requested-With"] = "XMLHttpRequest"
-            }
             let response = try await transport.send(
-                HTTPRequest(url: url, method: body == nil ? "GET" : "POST", headers: headers, body: body)
+                HTTPRequest(url: url, method: post == nil ? "GET" : "POST", headers: headers, body: post?.body)
             )
             for cookie in response.setCookies { jar.store(cookie, now: now()) }
             guard (300..<400).contains(response.status), let location = response.location,
                   let next = URL(string: location, relativeTo: url)?.absoluteURL else { return response }
             url = next
-            body = nil
+            post = nil
         }
         throw SchoolError.unavailable("学校的登录跳转次数过多，请稍后重试")
     }

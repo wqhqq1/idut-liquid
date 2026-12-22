@@ -50,6 +50,7 @@ final class AppModel {
     private(set) var exams = Loadable<ExamBoard>()
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
+    private(set) var trades = Loadable<TradeLog>()
     private(set) var pinned: [String] = []
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
@@ -74,7 +75,8 @@ final class AppModel {
         let store = KeychainStore()
         client = SchoolClient(
             transport: URLSessionTransport(), store: store, encryptor: SchoolEncryptor(),
-            device: DeviceProfile(clientID: clientID, systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model)
+            device: DeviceProfile(clientID: clientID, systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model),
+            cardCipher: CardCipher()
         )
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
@@ -149,6 +151,7 @@ final class AppModel {
         exams = Loadable(value: DemoData.exams(now: now), updatedAt: now)
         balance = Loadable(value: DemoData.balance, updatedAt: now)
         services = Loadable(value: DemoData.services, updatedAt: now)
+        trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
     }
@@ -164,6 +167,7 @@ final class AppModel {
         exams = Loadable()
         balance = Loadable()
         services = Loadable()
+        trades = Loadable()
         pinned = []
         waterCode = nil
         homePath = []
@@ -179,6 +183,7 @@ final class AppModel {
         exams = restore(.exams, as: ExamBoard.self)
         balance = restore(.balance, as: CardBalance.self)
         services = restore(.services, as: [SchoolService].self)
+        trades = restore(.trades, as: TradeLog.self)
         waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
         publish()
@@ -217,6 +222,40 @@ final class AppModel {
     func refreshBalance() async {
         let client = self.client
         await refresh(\.balance, cacheKey: .balance) { try await client.cardBalance() }
+    }
+
+    /// 玉兰卡页面打开或下拉时才读流水，平时不去打扰卡系统。
+    func refreshTrades() async {
+        await refresh(\.trades, cacheKey: .trades) { [self] in
+            let end = AppClock.now, start = TradeLog.start(before: end)
+            return TradeLog(trades: try await readTrades(from: start, to: end), since: start)
+        }
+    }
+
+    /// 接着往前读一段。
+    func loadEarlierTrades() async {
+        guard let log = trades.value, let end = SchoolCalendar.calendar.date(byAdding: .day, value: -1, to: log.since) else { return }
+        await refresh(\.trades, cacheKey: .trades) { [self] in
+            let start = TradeLog.start(before: end)
+            return log.adding(try await readTrades(from: start, to: end), since: start)
+        }
+    }
+
+    private func readTrades(from start: Date, to end: Date) async throws -> [CardTrade] {
+        do {
+            return try await client.cardTrades(from: start, to: end)
+        } catch SchoolError.unavailable {
+            try await enterCardByWeb()
+            return try await client.cardTrades(from: start, to: end)
+        }
+    }
+
+    /// 直接登录卡系统不成时，借网页走一遍，再把登录状态拿回来。
+    private func enterCardByWeb() async throws {
+        await prepareWeb()
+        let home = try await CardDoor().open()
+        await client.absorb(await WebSession.pull())
+        await client.adoptCardPass(home: home)
     }
 
     func refreshServices() async {
@@ -266,7 +305,7 @@ final class AppModel {
 
     var needsSignIn: Bool {
         guard mode == .signedIn else { return false }
-        return [timetable.error, exams.error, balance.error, services.error].contains {
+        return [timetable.error, exams.error, balance.error, services.error, trades.error].contains {
             if case .needLogin = $0 { return true }
             return false
         }

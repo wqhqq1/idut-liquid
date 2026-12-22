@@ -5,7 +5,7 @@ name: 编译与截图
 on:
   push:
     branches: [main]
-    paths: ["iDUT/**", "Shared/**", "Widgets/**", "Config/**", "iDUT.xcodeproj/**", ".github/workflows/preview.yml", "tools/ci/**"]
+    paths: ["iDUT/**", "Shared/**", "Widgets/**", "Config/**", "iDUT.xcodeproj/**", ".github/workflows/preview.yml", "tools/ci/**", "tools/cipher-check/**"]
   workflow_dispatch:
 
 concurrency:
@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: 核对玉兰卡加密
+        run: tools/cipher-check/run.sh
       - name: 打包 ipa
         run: tools/ci/ipa.sh
       - name: 保存结果

@@ -28,6 +28,23 @@ enum DemoData {
         ])
     }
 
+    static func trades(now: Date) -> TradeLog {
+        let calendar = SchoolCalendar.calendar, today = calendar.startOfDay(for: now)
+        let meals: [(String, Int, Int, Int)] = [
+            ("示例食堂一层", 7, 42, -650), ("示例食堂二层", 11, 56, -1480), ("示例食堂一层", 17, 38, -1320), ("学生公寓浴室", 21, 15, -186),
+            ("校园超市", 19, 4, -890), ("示例食堂二层", 12, 10, -1650), ("自助打印", 15, 22, -120), ("清真餐厅", 18, 2, -1780)
+        ]
+        var trades = (0..<30).flatMap { day in
+            (0..<3).map { slot in
+                let meal = meals[(day * 3 + slot * 2 + (slot == 2 ? day : 0)) % meals.count]
+                let minutes = -day * 1440 + meal.1 * 60 + meal.2
+                return CardTrade(merchant: meal.0, cents: meal.3, date: today.addingTimeInterval(Double(minutes) * 60), kind: "消费")
+            }
+        }
+        trades.append(CardTrade(merchant: "网上充值", cents: 20_000, date: today.addingTimeInterval(-1440 * 60 + 20 * 3600 + 540), kind: "充值"))
+        return TradeLog(trades: trades.filter { $0.date <= now }.sorted { $0.date > $1.date }, since: TradeLog.start(before: now))
+    }
+
     private static func zipText(_ start: Date?, _ end: Date?) -> String {
         guard let start, let end else { return "时间待定" }
         return "\(SchoolCalendar.monthDay(start)) \(SchoolCalendar.time(start))-\(SchoolCalendar.time(end))"

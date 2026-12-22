@@ -13,6 +13,9 @@ enum Palette {
     static let warning = dynamic(light: UIColor(red: 0.70, green: 0.33, blue: 0, alpha: 1),
                                  dark: UIColor(red: 1, green: 0.66, blue: 0.25, alpha: 1))
 
+    static let positive = dynamic(light: UIColor(red: 0, green: 0.44, blue: 0.31, alpha: 1),
+                                  dark: UIColor(red: 0.38, green: 0.86, blue: 0.62, alpha: 1))
+
     struct Tint: Hashable {
         var hue: Double
 

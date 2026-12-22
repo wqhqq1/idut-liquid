@@ -121,7 +121,8 @@ final class ClientTests: XCTestCase {
     func make() -> SchoolClient {
         let clock = self.clock
         return SchoolClient(transport: school, store: store, encryptor: FakeEncryptor(),
-                            device: DeviceProfile(clientID: "C", systemVersion: "26.2", model: "iPhone"), now: { clock.now })
+                            device: DeviceProfile(clientID: "C", systemVersion: "26.2", model: "iPhone"),
+                            cardCipher: ReversingCipher(), now: { clock.now })
     }
 
     func testLoginAndTimetable() async throws {

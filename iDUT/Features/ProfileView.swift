@@ -19,14 +19,6 @@ struct ProfileView: View {
                         Button("重新登录") { model.isSigningIn = true }
                     }
                 }
-                Section {
-                    Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
-                    if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
-                } header: {
-                    Text("诊断")
-                } footer: {
-                    Text("会自动进入“洗浴用水码申请”。今天申请过的话，等码显示出来就点“结束记录”，不用再申请。")
-                }
                 Section("显示") {
                     Picker("外观", selection: $appearance) {
                         ForEach(Appearance.allCases) { Text($0.title).tag($0) }
@@ -40,7 +32,16 @@ struct ProfileView: View {
                     updated("课表", model.timetable.updatedAt)
                     updated("考试", model.exams.updatedAt)
                     updated("玉兰卡余额", model.balance.updatedAt)
+                    updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
+                }
+                Section {
+                    Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
+                    if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
+                } header: {
+                    Text("诊断")
+                } footer: {
+                    Text("会自动进入“洗浴用水码申请”。今天申请过的话，等码显示出来就点“结束记录”，不用再申请。")
                 }
                 Section {
                     NavigationLink("关于") { AboutView() }
@@ -50,7 +51,7 @@ struct ProfileView: View {
                         ) {
                             Button(model.mode == .demo ? "退出演示" : "退出并清除本机数据", role: .destructive) { Task { await model.signOut() } }
                         } message: {
-                            Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据和课表缓存都会删除，学校那边的数据不受影响。")
+                            Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表和流水都会删除，学校那边的数据不受影响。")
                         }
                 }
             }

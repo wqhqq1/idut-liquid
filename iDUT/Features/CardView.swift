@@ -14,18 +14,14 @@ struct CardView: View {
                             Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glassProminent).tint(Palette.action)
-                        Button { Task { await model.requestWaterCode() } } label: {
-                            Label(model.isFetchingWaterCode ? "正在读取用水码" : "用水码", systemImage: "shower.fill").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        .disabled(model.isFetchingWaterCode)
                         HStack(spacing: 12) {
                             Button { open("充值", .recharge) } label: {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                             }
-                            Button { open("交易流水", .transactions) } label: {
-                                Label("流水", systemImage: "list.bullet.rectangle").frame(maxWidth: .infinity)
+                            Button { Task { await model.requestWaterCode() } } label: {
+                                Label(model.isFetchingWaterCode ? "正在读取" : "用水码", systemImage: "shower.fill").frame(maxWidth: .infinity)
                             }
+                            .disabled(model.isFetchingWaterCode)
                         }
                         .buttonStyle(.glass)
                     }
@@ -35,17 +31,21 @@ struct CardView: View {
                 if let error = model.balance.error {
                     LoadIssue(error: error) { await model.refreshBalance() }
                 }
-                Text("付款码、充值和流水都在学校的玉兰卡网页里完成，本应用只读取余额。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                TradeList()
             }
             .padding(16)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
         .background(Palette.page)
-        .refreshable { await model.pullToRefresh { await $0.refreshBalance() } }
+        .task { await model.refreshTrades() }
+        .refreshable {
+            await model.pullToRefresh { model in
+                async let balance: Void = model.refreshBalance()
+                await model.refreshTrades()
+                await balance
+            }
+        }
         .navigationTitle("玉兰卡")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
