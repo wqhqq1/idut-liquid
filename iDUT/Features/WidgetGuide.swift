@@ -25,10 +25,11 @@ struct WidgetGuide: View {
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
-                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n想解锁后才看到余额：打开系统“设置”的“面容 ID 与密码”，在“锁定时允许访问”里关掉锁屏小组件。") {
+                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n" + lockHint) {
                         HStack(spacing: 18) {
                             schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                             balance(.accessoryCircular, now).frame(width: 64, height: 64)
+                            LockedBalance(family: .accessoryCircular).frame(width: 64, height: 64)
                             WaterCodeLockButton().frame(width: 64, height: 64)
                         }
                         .padding(18)
@@ -57,6 +58,12 @@ struct WidgetGuide: View {
         }
         .navigationTitle("小组件和灵动岛")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var lockHint: String {
+        Provisioning.hidesLockBalance
+            ? "余额在手机锁着时不显示数字，过了面容才出现，就是下面第三个的样子。"
+            : "这次的签名不带“数据保护”权限，余额不会自己隐藏。想解锁后才看到，可以打开系统“设置”的“面容 ID 与密码”，在“锁定时允许访问”里关掉锁屏小组件。"
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {

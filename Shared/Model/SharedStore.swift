@@ -99,6 +99,19 @@ enum Provisioning {
         return parse(data)?["Entitlements"] as? [String: Any]
     }()
 
+    /// 真正写进签名里的权限。签名工具可能会丢掉描述文件不支持的权限，所以直接看可执行文件末尾的签名。
+    static func signed(in executable: Data) -> [String: Any]? {
+        guard let start = executable.range(of: Data([0xFA, 0xDE, 0x71, 0x71]), options: .backwards)?.lowerBound else { return nil }
+        return parse(executable[start...])
+    }
+
+    /// 锁屏余额能不能在锁着时自己隐藏。
+    static let hidesLockBalance: Bool = {
+        let file = Bundle.main.builtInPlugInsURL?.appendingPathComponent("iDUTLockWidgets.appex/iDUTLockWidgets")
+        guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+        return signed(in: data)?["com.apple.developer.default-data-protection"] as? String == "NSFileProtectionComplete"
+    }()
+
     static var appGroups: [String] { entitlements?["com.apple.security.application-groups"] as? [String] ?? [] }
 
     /// 描述文件是签过名的，中间夹着一段 plist。

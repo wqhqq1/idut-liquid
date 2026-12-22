@@ -426,7 +426,6 @@ final class AppModel {
     /// 今天已经有码就直接显示，没有才去学校申请，免得浪费每天唯一的一次机会。返回这次是不是新申请的。
     @discardableResult
     func showWaterCode() async throws -> Bool {
-        await restoreSession()
         let now = AppClock.now
         await WaterCodeActivity.removeExpired(at: now)
         if let waterCode, waterCode.isValid(at: now) {
@@ -439,6 +438,7 @@ final class AppModel {
             if let closed = bathroom.closedNotice(at: now) { throw SchoolError.unavailable(closed) }
             keep(DemoData.waterCode(now: now))
         case .signedIn:
+            await restoreSession()
             waterCode = nil
             defer { Task { bathroom = await client.bathroom } }
             let result = try await throughCard { try await self.client.waterCode() }

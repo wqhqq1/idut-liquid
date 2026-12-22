@@ -7,8 +7,8 @@ struct WaterCodeButton<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        // 应用在后台读取的这几秒，系统会把内容调淡，看得出按到了。
-        Button(intent: ShowWaterCodeIntent()) { content.invalidatableContent() }
+        // 标签上不能加 invalidatableContent()：加了以后系统不会执行操作，点按会变成打开应用。
+        Button(intent: ShowWaterCodeIntent()) { content }
             .buttonStyle(.plain)
             .accessibilityLabel("用水码，放到灵动岛")
     }

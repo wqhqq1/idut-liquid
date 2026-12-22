@@ -4,7 +4,7 @@ import WidgetKit
 
 /// 玉兰卡余额小组件的内容。卡面由外层铺，系统在着色模式下会自动把它拿掉。
 ///
-/// 金额都标成隐私内容：在系统设置里关掉“锁定时允许访问”的锁屏小组件后，解锁前只显示色块。
+/// 金额都标成隐私内容：签名不带“数据保护”权限时，还可以在系统设置里关掉锁屏小组件的锁定访问，解锁前就只显示色块。
 struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
@@ -136,5 +136,36 @@ private struct RectangularBalance: View {
             Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 手机锁着时锁屏余额的样子。系统会把占位里的字涂成色块，所以要声明保留原样。
+struct LockedBalance: View {
+    var family: WidgetFamily
+
+    var body: some View {
+        content.unredacted().accessibilityElement(children: .ignore).accessibilityLabel("玉兰卡余额，解锁后显示")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch family {
+        case .accessoryInline: Label("余额解锁后显示", systemImage: "creditcard")
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
+                Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
+                Text("解锁后显示").font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        default:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: "creditcard.fill").font(.caption2)
+                    Text("¥••").font(.system(.body, design: .rounded).weight(.semibold)).widgetAccentable()
+                }
+                .padding(4)
+            }
+        }
     }
 }

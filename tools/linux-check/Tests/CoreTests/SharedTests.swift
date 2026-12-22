@@ -88,6 +88,17 @@ final class SharedTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self).contains("482913"))
     }
 
+    func testReadsEntitlementsFromTheSignature() {
+        func blob(_ value: String) -> Data {
+            let plist = Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>com.apple.developer.default-data-protection</key><string>\(value)</string></dict></plist>".utf8)
+            return Data([0xFA, 0xDE, 0x71, 0x71, 0, 0, 0, UInt8(plist.count % 256)]) + plist
+        }
+        let code = Data((0..<4096).map { UInt8($0 % 251) })
+        let signed = Provisioning.signed(in: code + blob("NSFileProtectionNone") + code + blob("NSFileProtectionComplete") + code)
+        XCTAssertEqual(signed?["com.apple.developer.default-data-protection"] as? String, "NSFileProtectionComplete")
+        XCTAssertNil(Provisioning.signed(in: code))
+    }
+
     func testWaterCode() {
         let code = WaterCode(digits: "482913", issuedAt: now)
         XCTAssertEqual(code.spaced, "482 913")

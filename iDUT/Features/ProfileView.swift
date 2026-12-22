@@ -36,6 +36,7 @@ struct ProfileView: View {
                     updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
                     if model.mode == .signedIn { WidgetReadStatus() }
+                    LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : "这次的签名不支持隐藏")
                 }
                 Section {
                     Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCardPages() } }
