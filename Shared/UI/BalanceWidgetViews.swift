@@ -3,19 +3,21 @@ import SwiftUI
 import WidgetKit
 
 /// 玉兰卡余额小组件的内容。卡面由外层铺，系统在着色模式下会自动把它拿掉。
+///
+/// 金额都标成隐私内容：在系统设置里关掉“锁定时允许访问”的锁屏小组件后，解锁前只显示色块。
 struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
     var spending: DaySpending?
-    var water = WaterCodeStatus.available
+    var waterNotice: String?
     var now: Date
     var family: WidgetFamily
 
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated, water: water)
-            case .accessoryInline: Label("余额 ¥\(balance.amount)" + (spentAmount.map { " · 今日 \($0)" } ?? ""), systemImage: "creditcard")
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated, waterNotice: waterNotice)
+            case .accessoryInline: Label("余额 ¥\(balance.amount)" + (spentAmount.map { " · 今日 \($0)" } ?? ""), systemImage: "creditcard").privacySensitive()
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
             default: SmallBalance(balance: balance, spent: spent, updated: updated)
@@ -62,8 +64,8 @@ private struct SmallBalance: View {
                 RefreshButton()
             }
             Spacer(minLength: 0)
-            BalanceText(amount: balance.amount, size: 32).widgetAccentable()
-            Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            BalanceText(amount: balance.amount, size: 32).widgetAccentable().privacySensitive()
+            Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
             Text(updated).font(.caption2).opacity(0.85)
         }
         .foregroundStyle(.white)
@@ -75,14 +77,14 @@ private struct MediumBalance: View {
     var balance: CardBalance
     var spent: String
     var updated: String
-    var water: WaterCodeStatus
+    var waterNotice: String?
 
     var body: some View {
         HStack(spacing: 16) {
             SmallBalance(balance: balance, spent: spent, updated: updated)
             VStack(spacing: 8) {
                 Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode") }
-                WaterCodeAction(status: water) { tile(water.title, "shower.fill") }
+                WaterCodeButton { tile(waterNotice ?? "用水码", "shower.fill") }
             }
             .frame(width: 118)
         }
@@ -92,7 +94,6 @@ private struct MediumBalance: View {
     private func tile(_ title: String, _ symbol: String) -> some View {
         Label(title, systemImage: symbol)
             .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
@@ -115,6 +116,7 @@ private struct CircularBalance: View {
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .widgetAccentable()
+                    .privacySensitive()
             }
             .padding(4)
         }
@@ -130,8 +132,8 @@ private struct RectangularBalance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
-            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
-            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable().privacySensitive()
+            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

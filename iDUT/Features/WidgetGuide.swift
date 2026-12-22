@@ -25,12 +25,11 @@ struct WidgetGuide: View {
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
-                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。") {
+                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n想解锁后才看到余额：打开系统“设置”的“面容 ID 与密码”，在“锁定时允许访问”里关掉锁屏小组件。") {
                         HStack(spacing: 18) {
                             schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                             balance(.accessoryCircular, now).frame(width: 64, height: 64)
-                            WaterCodeWidgetContent(status: water(now), family: .accessoryCircular).frame(width: 64, height: 64)
-                            WaterCodeWidgetContent(status: water(now), family: .accessoryRectangular).frame(width: 130, height: 64)
+                            WaterCodeLockButton().frame(width: 64, height: 64)
                         }
                         .padding(18)
                         .frame(maxWidth: .infinity)
@@ -65,11 +64,7 @@ struct WidgetGuide: View {
     }
 
     private func balance(_ family: WidgetFamily, _ now: Date) -> some View {
-        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, water: water(now), now: now, family: family)
-    }
-
-    private func water(_ now: Date) -> WaterCodeStatus {
-        WaterCodeStatus(WidgetSnapshot(waterCode: model.waterCode, bathroom: model.bathroom), at: now)
+        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, now: now, family: family)
     }
 
     private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {

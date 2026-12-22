@@ -16,7 +16,7 @@ struct BalanceWidget: Widget {
         var balance: CardBalance?
         var readAt: Date?
         var spending: DaySpending?
-        var water = WaterCodeStatus.available
+        var waterNotice: String?
     }
 
     struct Provider: TimelineProvider {
@@ -29,11 +29,12 @@ struct BalanceWidget: Widget {
             completion(entry.balance == nil && context.isPreview ? placeholder(in: context) : entry)
         }
 
-        /// 半小时后请系统再来要一次。零点和浴室开放、停用时也换一次，昨天的支出不能留到今天。
+        /// 半小时后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
             Task {
                 let snapshot = await BalanceFeed.shared.latest(), now = Date.now
-                let dates = [now] + WaterCodeStatus.changes(snapshot, after: now)
+                let changes = [WaterCode.endOfDay(now), snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
+                let dates = [now] + changes.sorted()
                 completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(now + WidgetSnapshot.refreshInterval)))
             }
         }
@@ -41,7 +42,7 @@ struct BalanceWidget: Widget {
         private func entry(_ snapshot: WidgetSnapshot?, at date: Date = .now) -> Entry {
             Entry(
                 date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending,
-                water: WaterCodeStatus(snapshot, at: date)
+                waterNotice: snapshot?.waterNotice?.text(at: date)
             )
         }
     }
@@ -52,7 +53,7 @@ private struct BalanceEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, water: entry.water, now: entry.date, family: family)
+        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, waterNotice: entry.waterNotice, now: entry.date, family: family)
             .containerBackground(for: .widget) { MagnoliaArt() }
             .widgetURL(AppLink.card.url)
     }

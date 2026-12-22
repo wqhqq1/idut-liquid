@@ -76,21 +76,16 @@ final class SharedTests: XCTestCase {
         XCTAssertEqual(try? JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8)).balance?.amount, "3.00")
     }
 
-    func testWaterButtonFollowsTheDay() {
-        func at(_ day: Int, _ hour: Int, _ minute: Int) -> Date { Fixture.date(2026, 12, day, hour, minute) }
-        let code = WaterCode(digits: "482913", issuedAt: at(23, 21, 0), expiresAt: at(23, 23, 50))
-        let snapshot = WidgetSnapshot(waterCode: code, bathroom: .usual)
-        XCTAssertEqual(WaterCodeStatus(nil, at: at(23, 0, 19)), .closed(until: "00:30"))
-        XCTAssertFalse(WaterCodeStatus(nil, at: at(23, 0, 19)).canPress)
-        XCTAssertEqual(WaterCodeStatus(nil, at: at(23, 0, 30)), .available)
-        XCTAssertEqual(WaterCodeStatus(snapshot, at: at(23, 21, 5)).title, "482 913")
-        XCTAssertEqual(WaterCodeStatus(snapshot, at: at(23, 23, 50)), .closed(until: "00:30"))
-        XCTAssertEqual(WaterCodeStatus(snapshot, at: at(24, 8, 0)), .available, "昨天的码不能留到今天")
-        XCTAssertEqual(WaterCodeStatus.changes(snapshot, after: at(23, 21, 5)), [at(23, 23, 50), at(24, 0, 0), at(24, 0, 30), at(24, 23, 50)])
-        let failed = WidgetSnapshot(waterFailedAt: at(23, 12, 0))
-        XCTAssertEqual(WaterCodeStatus(failed, at: at(23, 12, 5)), .failed)
-        XCTAssertEqual(WaterCodeStatus(failed, at: at(23, 12, 10)), .available)
-        XCTAssertEqual(WaterCodeStatus.changes(failed, after: at(23, 12, 0)).first, at(23, 12, 10))
+    func testWaterNoticeGoesAwayByItself() throws {
+        let notice = WaterNotice(text: "00:30 开放", at: now)
+        XCTAssertNil(notice.text(at: now.addingTimeInterval(-1)))
+        XCTAssertEqual(notice.text(at: now), "00:30 开放")
+        XCTAssertEqual(notice.text(at: now.addingTimeInterval(59)), "00:30 开放")
+        XCTAssertNil(notice.text(at: notice.endsAt))
+        // 上一版的文件里还留着用水码，读进来再写出去就没有了。
+        let old = #"{"isDemo":false,"waterCode":{"digits":"482913","issuedAt":0,"expiresAt":1}}"#
+        let snapshot = try JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8))
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self).contains("482913"))
     }
 
     func testWaterCode() {

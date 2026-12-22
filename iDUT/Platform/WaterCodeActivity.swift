@@ -6,6 +6,8 @@ import Foundation
 enum WaterCodeActivity {
     static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    static var isShowing: Bool { Activity<WaterCodeAttributes>.activities.contains { $0.activityState == .active } }
+
     static func show(_ code: WaterCode) async throws {
         guard isEnabled else {
             throw SchoolError.unavailable("实时活动没有打开。可以在系统“设置”的 i大工 里打开，再试一次。")

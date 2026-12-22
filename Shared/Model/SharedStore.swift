@@ -1,15 +1,13 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表、余额、当天支出的合计和当天的用水码，不含姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额和当天支出的合计，不含用水码、姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
     var balanceReadAt: Date?
     var spending: DaySpending?
     var isDemo = false
-    var waterCode: WaterCode?
-    var waterFailedAt: Date?
-    var bathroom: Bathroom?
+    var waterNotice: WaterNotice?
     /// 小组件上一次自己去读的时间，和没读全时的原因。
     var autoReadAt: Date?
     var autoReadProblem: String?

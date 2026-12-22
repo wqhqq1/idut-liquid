@@ -58,7 +58,7 @@ final class AppModel {
     private var quickActionIDs = QuickAction.usual
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
-    private var waterFailedAt: Date?
+    private var waterNotice: WaterNotice?
     private(set) var isFetchingWaterCode = false
     /// 浴室的开放时间，读到学校给的之前先按平时的来。
     private(set) var bathroom = Bathroom.usual
@@ -190,7 +190,7 @@ final class AppModel {
         rangedTrades = Loadable()
         pinned = []
         waterCode = nil
-        waterFailedAt = nil
+        waterNotice = nil
         homePath = []
         tab = .home
     }
@@ -210,12 +210,11 @@ final class AppModel {
         publish()
     }
 
-    /// 把课表、余额、当天支出和用水码交给小组件。
+    /// 把课表、余额和当天支出交给小组件。
     private func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, isDemo: mode == .demo,
-            waterCode: waterCode, waterFailedAt: waterFailedAt, bathroom: bathroom
+            spending: trades.value?.spending, isDemo: mode == .demo, waterNotice: waterNotice
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
         if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
@@ -453,20 +452,26 @@ final class AppModel {
 
     private func keep(_ code: WaterCode) {
         waterCode = code
-        waterFailedAt = nil
         if mode == .signedIn { cache.save(code, .waterCode, at: AppClock.now) }
-        publish()
     }
 
-    /// 小组件和控制中心的按钮用。没有界面可以弹提示，没成功就写在小组件上。
+    /// 小组件和控制中心的按钮用。没有界面可以弹提示，没成功就在按钮上写一会儿原因。
     func showWaterCodeFromWidget() async throws {
         do {
             try await showWaterCode()
+            waterNotice = nil
+            publish()
         } catch {
-            waterFailedAt = AppClock.now
+            waterNotice = WaterNotice(text: shortReason(), at: .now)
             publish()
             throw error
         }
+    }
+
+    private func shortReason() -> String {
+        if mode == .signedOut { return "请先登录" }
+        if bathroom.closedNotice(at: AppClock.now) != nil { return "\(bathroom.opensAt) 开放" }
+        return WaterCodeActivity.isEnabled ? "没成功" : "实时活动没开"
     }
 
     /// 只看今天有没有码，不申请，也不动灵动岛。读不到就算了，按钮还在。
@@ -477,7 +482,7 @@ final class AppModel {
         let found = try? await throughCard { try await self.client.todaysWaterCode() }
         guard mode == .signedIn else { return }
         bathroom = await client.bathroom
-        if let found, found.isValid(at: AppClock.now) { keep(found) } else { publish() }
+        if let found, found.isValid(at: AppClock.now) { keep(found) }
     }
 
     /// 应用里的按钮用：结果和错误都用一句提示说明。
@@ -501,8 +506,8 @@ final class AppModel {
         case .timetable: run(.timetable)
         case .card: run(.card)
         case .payCode: run(.payCode)
-        // 已经有码时只是来看一眼，不再动灵动岛。
-        case .waterCode: waterCode?.isValid(at: AppClock.now) == true ? run(.card) : run(.waterCode)
+        // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
+        case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         case nil: break
         }
     }
