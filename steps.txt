@@ -1,0 +1,24 @@
+14:00:25 启动 8AE78EEB-4FA1-45F8-B224-9DD122CDDA18
+14:00:25 启动 2897D55B-D852-4AE1-B583-58719982232E
+14:03:34 已启动 8AE78EEB-4FA1-45F8-B224-9DD122CDDA18
+14:03:40 已启动 2897D55B-D852-4AE1-B583-58719982232E
+14:06:51 已安装 2897D55B-D852-4AE1-B583-58719982232E
+14:06:51 已安装 8AE78EEB-4FA1-45F8-B224-9DD122CDDA18
+14:08:04 01-welcome
+14:08:18 21-ipad-home
+14:08:21 02-home
+14:08:26 22-ipad-timetable
+14:08:28 03-home-dark
+14:08:33 23-ipad-services-dark
+14:08:38 04-timetable
+14:08:43 24-ipad-welcome
+14:08:45 05-timetable-dark
+14:08:51 25-ipad-signin-keypad
+14:08:52 06-services
+14:08:58 07-exams
+14:09:05 08-card
+14:09:11 09-profile
+14:09:17 10-search
+14:09:23 13-signin-keypad
+14:09:34 11-home-large-text
+14:09:57 12-timetable-large-text
