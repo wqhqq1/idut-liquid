@@ -12,6 +12,7 @@ enum Preference {
     static let startTab = "startTab"
     static let startPage = "startPage"
     static let startSignIn = "startSignIn"
+    static let startWaterCode = "startWaterCode"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

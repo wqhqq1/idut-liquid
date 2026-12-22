@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import UIKit
+import WidgetKit
 
 enum AppTab: String, Hashable {
     case home, timetable, services, profile, search
@@ -8,7 +9,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card
+    case exams, card, widgets
 }
 
 /// 一份会从学校刷新的内容。刷新失败时旧内容还在，只多一句说明。
@@ -50,6 +51,9 @@ final class AppModel {
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
     private(set) var pinned: [String] = []
+    /// 今天的洗浴用水码。
+    private(set) var waterCode: WaterCode?
+    private(set) var isFetchingWaterCode = false
 
     var tab = AppTab.home
     var homePath: [HomePage] = []
@@ -61,6 +65,7 @@ final class AppModel {
     @ObservationIgnored private let client: SchoolClient
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private let cache = LocalCache()
+    @ObservationIgnored private let shared = SharedStore()
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init() {
@@ -87,10 +92,23 @@ final class AppModel {
     // MARK: 登录状态
 
     func start() async {
-        guard mode == .signedIn, !isRestored else { return }
+        await WaterCodeActivity.removeExpired(at: AppClock.now)
+        if defaults.bool(forKey: Preference.startWaterCode) { try? await showWaterCode() }
+        guard await restoreSession() else { return }
+        await refreshAll()
+    }
+
+    /// 从钥匙串恢复登录。只做一次，已经恢复过就返回否。
+    private func restoreSession() async -> Bool {
+        guard mode == .signedIn, !isRestored else { return false }
         isRestored = true
         _ = await client.restore()
-        await refreshAll()
+        return true
+    }
+
+    func refreshBalanceFromWidget() async {
+        _ = await restoreSession()
+        await refreshBalance()
     }
 
     func signIn(studentNumber: String, password: String, captcha: String, remember: Bool) async throws {
@@ -113,10 +131,13 @@ final class AppModel {
             cache.clear()
             WebSession.reset()
             PageRecorder.discard()
+            shared.clear()
             defaults.removeObject(forKey: Preference.pinned)
         }
+        await WaterCodeActivity.end()
         resetContent()
         mode = .signedOut
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func enterDemo() {
@@ -129,6 +150,7 @@ final class AppModel {
         balance = Loadable(value: DemoData.balance, updatedAt: now)
         services = Loadable(value: DemoData.services, updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
+        publish()
     }
 
     private func apply(_ session: SchoolSession) {
@@ -143,6 +165,7 @@ final class AppModel {
         balance = Loadable()
         services = Loadable()
         pinned = []
+        waterCode = nil
         homePath = []
         tab = .home
     }
@@ -156,6 +179,17 @@ final class AppModel {
         exams = restore(.exams, as: ExamBoard.self)
         balance = restore(.balance, as: CardBalance.self)
         services = restore(.services, as: [SchoolService].self)
+        waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
+        if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
+        publish()
+    }
+
+    /// 把课表和余额交给小组件。
+    private func publish() {
+        let snapshot = WidgetSnapshot(
+            timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt, isDemo: mode == .demo
+        )
+        if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     // MARK: 刷新
@@ -221,6 +255,7 @@ final class AppModel {
             let now = AppClock.now
             self[keyPath: path] = Loadable(value: value, updatedAt: now)
             cache.save(value, cacheKey, at: now)
+            publish()
         } catch {
             self[keyPath: path].isLoading = false
             if !(error is CancellationError) {
@@ -267,6 +302,45 @@ final class AppModel {
         if mode == .signedIn { defaults.set(ids, forKey: Preference.pinned) }
     }
 
+    // MARK: 用水码
+
+    /// 今天已经有码就直接显示，没有才去学校申请，免得浪费每天唯一的一次机会。
+    func showWaterCode() async throws {
+        let now = AppClock.now
+        if let waterCode, waterCode.isValid(at: now) { return try await WaterCodeActivity.show(waterCode) }
+        guard mode != .signedOut else { throw SchoolError.needLogin("登录后才能申请用水码") }
+        guard mode == .signedIn else {
+            let code = DemoData.waterCode(now: now)
+            waterCode = code
+            return try await WaterCodeActivity.show(code)
+        }
+        throw SchoolError.unavailable("用水码还在接入，下一版就能用。")
+    }
+
+    /// 应用里的按钮用：出错时弹一句提示。
+    func requestWaterCode() async {
+        guard !isFetchingWaterCode else { return }
+        isFetchingWaterCode = true
+        defer { isFetchingWaterCode = false }
+        do { try await showWaterCode() } catch { notice = SchoolError.describe(error) }
+    }
+
+    /// 从小组件和灵动岛点进来。
+    func follow(_ url: URL) {
+        guard let link = AppLink(url), mode != .signedOut else { return }
+        switch link {
+        case .timetable: tab = .timetable
+        case .card, .waterCode, .payCode:
+            tab = .home
+            homePath = [.card]
+        }
+        switch link {
+        case .payCode: openPage("付款码", SchoolLinks.cardHome, cardPage: .payCode)
+        case .waterCode where waterCode?.isValid(at: AppClock.now) != true: Task { await requestWaterCode() }
+        default: break
+        }
+    }
+
     // MARK: 打开网页
 
     func open(_ service: SchoolService) {
@@ -298,7 +372,7 @@ final class AppModel {
         let session = await client.session
         let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
             .compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
-        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: PageRecorder(secrets: secrets))
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: .waterCode, recorder: PageRecorder(secrets: secrets))
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

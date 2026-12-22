@@ -1,0 +1,87 @@
+import Foundation
+
+/// 小组件要显示的内容。只有课表和余额，不含姓名、学号和任何凭据。
+struct WidgetSnapshot: Codable, Equatable, Sendable {
+    var timetable: Timetable?
+    var balance: CardBalance?
+    var balanceReadAt: Date?
+    var isDemo = false
+}
+
+/// 应用和小组件共用的一小块存储。
+///
+/// 自己签名安装时，签名工具可能会改共享容器的名字，所以不写死，而是从签名里找真正拿到的那个。
+/// 有些签名会让几个应用共用同一个容器，所以文件名带上本应用的标识。
+struct SharedStore: Sendable {
+    static let groupID = "group.local.idut.liquid"
+
+    private let file: URL?
+
+    init(folder: URL? = SharedStore.container) {
+        file = folder?.appendingPathComponent("local.idut.widget.json")
+    }
+
+    /// 签名不支持共享容器时为空，小组件会提示原因。
+    var isAvailable: Bool { file != nil }
+
+    func load() -> WidgetSnapshot? {
+        guard let file, let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
+
+    /// 返回内容有没有变，没变就不用刷新小组件。
+    @discardableResult
+    func save(_ snapshot: WidgetSnapshot) -> Bool {
+        guard let file, snapshot != load(), let data = try? JSONEncoder().encode(snapshot) else { return false }
+        #if os(iOS)
+        // 锁屏时小组件也要能读，所以只要求开机后解锁过一次。
+        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try? data.write(to: file, options: .atomic)
+        #endif
+        return true
+    }
+
+    func clear() { if let file { try? FileManager.default.removeItem(at: file) } }
+
+    #if os(iOS)
+    static let container: URL? = {
+        for id in candidates {
+            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) { return url }
+        }
+        return nil
+    }()
+    #else
+    static let container: URL? = nil
+    #endif
+
+    private static var candidates: [String] {
+        let renamed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        return pick(renamed + Provisioning.appGroups) + [groupID]
+    }
+
+    /// 应用和小组件要挑中同一个，所以排好序，名字里带本应用的优先。
+    static func pick(_ groups: [String]) -> [String] {
+        Set(groups).sorted { left, right in
+            let ours = (left.contains("idut"), right.contains("idut"))
+            return ours.0 == ours.1 ? left < right : ours.0
+        }
+    }
+}
+
+/// 安装包里的描述文件，记录了签名实际给了哪些权限。
+enum Provisioning {
+    static let entitlements: [String: Any]? = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url) else { return nil }
+        return parse(data)?["Entitlements"] as? [String: Any]
+    }()
+
+    static var appGroups: [String] { entitlements?["com.apple.security.application-groups"] as? [String] ?? [] }
+
+    /// 描述文件是签过名的，中间夹着一段 plist。
+    static func parse(_ data: Data) -> [String: Any]? {
+        guard let start = data.range(of: Data("<plist".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) else { return nil }
+        return try? PropertyListSerialization.propertyList(from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any]
+    }
+}

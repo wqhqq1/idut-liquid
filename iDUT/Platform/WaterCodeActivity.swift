@@ -1,0 +1,31 @@
+import ActivityKit
+import Foundation
+
+/// 用水码在灵动岛、锁屏和 Apple Watch 上的显示。同一时间只留一个。
+@MainActor
+enum WaterCodeActivity {
+    static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    static func show(_ code: WaterCode) async throws {
+        guard isEnabled else {
+            throw SchoolError.unavailable("实时活动没有打开。可以在系统“设置”的 i大工 里打开，再试一次。")
+        }
+        let content = ActivityContent(state: WaterCodeAttributes.ContentState(code: code), staleDate: code.expiresAt)
+        if let running = Activity<WaterCodeAttributes>.activities.first(where: { $0.activityState == .active }) {
+            await running.update(content)
+        } else {
+            _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
+        }
+    }
+
+    static func end() async {
+        for activity in Activity<WaterCodeAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    /// 码过期后把还挂着的收掉。
+    static func removeExpired(at now: Date) async {
+        for activity in Activity<WaterCodeAttributes>.activities where !activity.content.state.code.isValid(at: now) {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+}

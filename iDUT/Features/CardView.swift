@@ -7,12 +7,18 @@ struct CardView: View {
         ScrollView {
             VStack(spacing: 20) {
                 MagnoliaCard()
+                if let code = model.waterCode { WaterCodePanel(code: code) }
                 GlassEffectContainer(spacing: 12) {
                     VStack(spacing: 12) {
                         Button { open("付款码", .payCode) } label: {
                             Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glassProminent).tint(Palette.action)
+                        Button { Task { await model.requestWaterCode() } } label: {
+                            Label(model.isFetchingWaterCode ? "正在读取用水码" : "用水码", systemImage: "shower.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
+                        .disabled(model.isFetchingWaterCode)
                         HStack(spacing: 12) {
                             Button { open("充值", .recharge) } label: {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
@@ -53,20 +59,34 @@ struct CardView: View {
     }
 }
 
+/// 今天的用水码。上岛以后这里也一直看得到。
+private struct WaterCodePanel: View {
+    var code: WaterCode
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            if code.isValid(at: AppClock.adjust(context.date)) {
+                HStack(alignment: .center, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("洗浴用水码", systemImage: "shower.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
+                        WaterCodeDigits(code: code, size: 38)
+                        Text(code.validityText).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .card()
+            }
+        }
+    }
+}
+
 /// 一张画着白玉兰的卡面，图案是代码画的。
 private struct MagnoliaCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            LinearGradient(
-                colors: [Color(red: 0.16, green: 0.33, blue: 0.45), Color(red: 0.36, green: 0.29, blue: 0.47)],
-                startPoint: .topLeading, endPoint: .bottomTrailing
-            )
-            Canvas { graphics, size in
-                magnolia(&graphics, center: CGPoint(x: size.width * 0.84, y: size.height * 0.42), radius: size.height * 0.46)
-                magnolia(&graphics, center: CGPoint(x: size.width * 0.58, y: size.height * 1.02), radius: size.height * 0.27)
-            }
+            MagnoliaArt()
             VStack(alignment: .leading, spacing: 4) {
                 Text("玉兰卡").font(.headline)
                 Spacer()
@@ -83,31 +103,5 @@ private struct MagnoliaCard: View {
         .aspectRatio(1.586, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-
-    /// 六片花瓣加花心。
-    private func magnolia(_ graphics: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
-        for index in 0..<6 {
-            var petal = Path()
-            petal.move(to: .zero)
-            petal.addCurve(
-                to: CGPoint(x: 0, y: -radius),
-                control1: CGPoint(x: -radius * 0.52, y: -radius * 0.28), control2: CGPoint(x: -radius * 0.42, y: -radius * 0.86)
-            )
-            petal.addCurve(
-                to: .zero,
-                control1: CGPoint(x: radius * 0.42, y: -radius * 0.86), control2: CGPoint(x: radius * 0.52, y: -radius * 0.28)
-            )
-            let turn = CGAffineTransform(translationX: center.x, y: center.y).rotated(by: Double(index) * .pi / 3 + 0.35)
-            graphics.fill(petal.applying(turn), with: .radialGradient(
-                Gradient(colors: [Color(red: 0.98, green: 0.86, blue: 0.90).opacity(0.5), .white.opacity(0.28)]),
-                center: center, startRadius: 0, endRadius: radius
-            ))
-        }
-        let core = radius * 0.13
-        graphics.fill(
-            Path(ellipseIn: CGRect(x: center.x - core, y: center.y - core, width: core * 2, height: core * 2)),
-            with: .color(Color(red: 0.96, green: 0.85, blue: 0.55).opacity(0.8))
-        )
     }
 }

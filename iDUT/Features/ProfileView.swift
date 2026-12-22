@@ -25,7 +25,7 @@ struct ProfileView: View {
                 } header: {
                     Text("诊断")
                 } footer: {
-                    Text("会打开玉兰卡首页。1. 先点“查询流水”，往下翻一翻，再返回。\n2. 进“洗浴服务”，先看一眼，再申请用水码。\n3. 码出来后返回，重新进一次，最后点“结束记录”。")
+                    Text("会自动进入“洗浴用水码申请”。今天申请过的话，等码显示出来就点“结束记录”，不用再申请。")
                 }
                 Section("显示") {
                     Picker("外观", selection: $appearance) {
@@ -34,6 +34,7 @@ struct ProfileView: View {
                     Toggle("课表总是显示周末", isOn: $showWeekend)
                     Toggle("课表用列表显示", isOn: $asList)
                     NavigationLink("首页常用服务") { PinEditor() }
+                    NavigationLink("小组件和灵动岛") { WidgetGuide() }
                 }
                 Section("内容更新时间") {
                     updated("课表", model.timetable.updatedAt)

@@ -1,0 +1,126 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+/// 玉兰卡余额小组件的内容。卡面由外层铺，系统在着色模式下会自动把它拿掉。
+struct BalanceWidgetContent: View {
+    var balance: CardBalance?
+    var readAt: Date?
+    var now: Date
+    var family: WidgetFamily
+
+    var body: some View {
+        if let balance {
+            switch family {
+            case .systemMedium: MediumBalance(balance: balance, updated: updated)
+            case .accessoryInline: Label("余额 ¥\(balance.amount)", systemImage: "creditcard")
+            case .accessoryCircular: CircularBalance(balance: balance)
+            case .accessoryRectangular: RectangularBalance(balance: balance, updated: updated)
+            default: SmallBalance(balance: balance, updated: updated)
+            }
+        } else {
+            WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
+                .foregroundStyle(family == .systemSmall || family == .systemMedium ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        }
+    }
+
+    private var updated: String {
+        guard let readAt else { return "" }
+        let day = SchoolCalendar.days(from: readAt, to: now) == 0 ? "" : SchoolCalendar.monthDay(readAt) + " "
+        return "\(day)\(SchoolCalendar.time(readAt)) 更新"
+    }
+}
+
+private struct RefreshButton: View {
+    var body: some View {
+        Button(intent: RefreshBalanceIntent()) {
+            Image(systemName: "arrow.clockwise")
+                .font(.footnote.weight(.semibold))
+                .frame(width: 30, height: 30)
+                .background(.white.opacity(0.18), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("刷新余额")
+    }
+}
+
+private struct SmallBalance: View {
+    var balance: CardBalance
+    var updated: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top) {
+                Text("玉兰卡").font(.subheadline.weight(.semibold))
+                Spacer()
+                RefreshButton()
+            }
+            Spacer(minLength: 0)
+            BalanceText(amount: balance.amount, size: 32).widgetAccentable()
+            Text(updated).font(.caption2).opacity(0.85)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct MediumBalance: View {
+    var balance: CardBalance
+    var updated: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            SmallBalance(balance: balance, updated: updated)
+            VStack(spacing: 8) {
+                shortcut("付款码", "qrcode", AppLink.payCode)
+                shortcut("用水码", "shower.fill", AppLink.waterCode)
+            }
+            .frame(width: 118)
+        }
+        .foregroundStyle(.white)
+    }
+
+    private func shortcut(_ title: String, _ symbol: String, _ link: AppLink) -> some View {
+        Link(destination: link.url) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.black.opacity(0.26), in: .rect(cornerRadius: 14, style: .continuous))
+        }
+    }
+}
+
+private struct CircularBalance: View {
+    var balance: CardBalance
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: "creditcard.fill").font(.caption2)
+                Text("¥\(balance.amount.split(separator: ".").first.map(String.init) ?? balance.amount)")
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(1)
+                    .widgetAccentable()
+            }
+            .padding(4)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("玉兰卡余额 \(balance.amount) 元")
+    }
+}
+
+private struct RectangularBalance: View {
+    var balance: CardBalance
+    var updated: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
+            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
+            Text(updated).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

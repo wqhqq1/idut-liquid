@@ -1,11 +1,6 @@
 import Foundation
 
-struct CardBalance: Codable, Equatable, Sendable {
-    /// 只含数字的金额文本，例如 86.50。
-    var amount: String
-    /// 学校给的更新时间，可能没有。
-    var reportedAt: String?
-
+extension CardBalance {
     /// 解析玉兰卡接口。移植自 my-dut（GPL-3.0）的 data/CardRepository.kt。
     static func parse(_ text: String) -> CardBalance? {
         guard let root = JSON(text: text), (root["errcode"].int ?? 0) == 0 else { return nil }

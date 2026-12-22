@@ -1,0 +1,88 @@
+import SwiftUI
+import WidgetKit
+
+/// 小组件的样子和添加方法。预览用的就是小组件自己的界面，数据也是真的。
+struct WidgetGuide: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let now = AppClock.adjust(context.date)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    if !SharedStore().isAvailable {
+                        Label("这次安装的签名不支持共享数据，小组件读不到课表和余额。灵动岛不受影响。", systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.warning)
+                            .card()
+                    }
+                    section("课表", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。") {
+                        HStack(spacing: 14) {
+                            tile(.systemSmall) { schedule(.systemSmall, now) }
+                            tile(.systemSmall, art: true) { balance(.systemSmall, now) }
+                        }
+                        tile(.systemMedium) { schedule(.systemMedium, now) }
+                        tile(.systemMedium, art: true) { balance(.systemMedium, now) }
+                        tile(.systemLarge) { schedule(.systemLarge, now) }
+                    }
+                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。") {
+                        HStack(spacing: 18) {
+                            schedule(.accessoryCircular, now).frame(width: 64, height: 64)
+                            balance(.accessoryCircular, now).frame(width: 64, height: 64)
+                            schedule(.accessoryRectangular, now).frame(width: 160, height: 64)
+                        }
+                        .padding(18)
+                        .frame(maxWidth: .infinity)
+                        .foregroundStyle(.white)
+                        .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
+                        .environment(\.colorScheme, .dark)
+                    }
+                    section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用右边这种大字布局。") {
+                        let code = model.waterCode ?? WaterCode(digits: "000000", issuedAt: now)
+                        WaterCodeBanner(code: code)
+                            .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
+                        WaterCodeCompactCard(code: code)
+                            .frame(width: 176, height: 84)
+                            .background(.black, in: .rect(cornerRadius: 20, style: .continuous))
+                            .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.18)) }
+                            .environment(\.colorScheme, .dark)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: 420)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Palette.page)
+        }
+        .navigationTitle("小组件和灵动岛")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {
+        ScheduleWidgetContent(table: model.timetable.value, now: now, family: family)
+    }
+
+    private func balance(_ family: WidgetFamily, _ now: Date) -> some View {
+        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, now: now, family: family)
+    }
+
+    private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(hint).font(.footnote).foregroundStyle(.secondary)
+            }
+            content()
+        }
+    }
+
+    private func tile<Content: View>(_ family: WidgetFamily, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(16)
+            .frame(height: family == .systemLarge ? 376 : 170)
+            .frame(maxWidth: .infinity)
+            .background { if art { MagnoliaArt() } else { Palette.card } }
+            .clipShape(.rect(cornerRadius: 26, style: .continuous))
+    }
+}

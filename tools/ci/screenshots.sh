@@ -51,6 +51,12 @@ phone_shots() {
   shot "$phone" 09-profile 09:20 -demo YES -startTab profile
   shot "$phone" 10-search 09:20 -demo YES -startTab search
   shot "$phone" 13-signin 17:30 -startSignIn YES
+  shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
+  shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
+  shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
+  # 切到别的应用，看灵动岛收起时的样子。
+  sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
+  sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
   sim 20 ui "$phone" content_size accessibility-large
   shot "$phone" 11-home-large-text 09:20 -demo YES
   shot "$phone" 12-timetable-large-text 09:20 -demo YES -startTab timetable
@@ -63,6 +69,7 @@ pad_shots() {
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30
   shot "$pad" 25-ipad-signin 17:30 -startSignIn YES
+  shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
 }
 
 case "$1" in

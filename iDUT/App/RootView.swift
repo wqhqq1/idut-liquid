@@ -17,6 +17,7 @@ struct RootView: View {
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
+        .onOpenURL { model.follow($0) }
     }
 }
 

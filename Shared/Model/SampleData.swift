@@ -1,0 +1,38 @@
+import Foundation
+
+/// 演示模式和小组件预览用的示例。全部是编的，不对应任何真实的课程安排或余额。
+enum SampleData {
+    static let balance = CardBalance(amount: "128.60", reportedAt: nil)
+    static let week = 17
+
+    static func timetable(now: Date) -> Timetable {
+        let early = Array(1...16), all = Array(1...18), late = Array(9...18)
+        let odd = all.filter { $0 % 2 == 1 }, even = all.filter { $0 % 2 == 0 }
+        func course(_ name: String, _ day: Int, _ start: Int, _ end: Int, _ room: String, _ teacher: String, _ weeks: [Int]) -> CourseMeeting {
+            CourseMeeting(name: name, weekday: day, startUnit: start, endUnit: end, room: room, teachers: teacher, weeks: weeks)
+        }
+        return Timetable(
+            semesterName: "演示学期",
+            meetings: [
+                course("工科数学分析", 1, 1, 2, "示例楼 A201", "林老师", all),
+                course("大学物理", 1, 3, 4, "示例楼 B105", "周老师", all),
+                course("工程图学", 1, 5, 6, "示例楼 C312", "顾老师", all),
+                course("大学英语", 2, 1, 2, "示例楼 A408", "许老师", all),
+                course("线性代数", 2, 3, 4, "示例楼 A203", "沈老师", all),
+                course("大学物理实验", 2, 5, 7, "实验楼 306", "周老师", odd),
+                course("程序设计基础", 2, 9, 10, "机房 402", "韩老师", all),
+                course("工科数学分析", 3, 1, 2, "示例楼 A201", "林老师", all),
+                course("工程力学", 3, 3, 4, "示例楼 B207", "陆老师", late),
+                course("体育", 3, 7, 8, "体育馆", "贺老师", early),
+                course("大学物理", 4, 1, 2, "示例楼 B105", "周老师", all),
+                course("批判性阅读与写作", 4, 5, 6, "示例楼 D110", "许老师", all),
+                course("程序设计实验", 4, 7, 8, "机房 402", "韩老师", even),
+                course("线性代数", 5, 1, 2, "示例楼 A203", "沈老师", odd),
+                course("工程图学", 5, 3, 4, "示例楼 C312", "顾老师", all),
+                course("工程力学", 5, 5, 6, "示例楼 B207", "陆老师", late)
+            ],
+            slots: TimeSlot.standard,
+            firstMonday: SchoolCalendar.firstMonday(currentWeek: week, now: now)
+        )
+    }
+}

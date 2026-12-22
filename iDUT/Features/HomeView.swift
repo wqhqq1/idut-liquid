@@ -31,6 +31,7 @@ struct HomeView: View {
                 switch page {
                 case .exams: ExamsView()
                 case .card: CardView()
+                case .widgets: WidgetGuide()
                 }
             }
         }
@@ -135,6 +136,8 @@ private struct HomeHeader: View {
                     Button("付款码", systemImage: "qrcode") {
                         model.openPage("付款码", SchoolLinks.cardHome, cardPage: .payCode)
                     }
+                    Button("用水码", systemImage: "shower.fill") { Task { await model.requestWaterCode() } }
+                        .disabled(model.isFetchingWaterCode)
                     Button("成绩", systemImage: "chart.bar.fill") {
                         model.openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
                     }
@@ -306,23 +309,6 @@ private struct BalanceTile: View {
         guard let date = model.balance.updatedAt else { return "" }
         return SchoolCalendar.days(from: date, to: now) == 0
             ? "\(SchoolCalendar.time(date)) 更新" : "\(SchoolCalendar.monthDay(date))更新"
-    }
-}
-
-struct BalanceText: View {
-    var amount: String
-    var size: CGFloat
-    @ScaledMetric(relativeTo: .title) private var scale: CGFloat = 1
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text("¥").font(.system(size: size * 0.6 * scale, weight: .semibold, design: .rounded))
-            Text(amount).font(.system(size: size * scale, weight: .bold, design: .rounded)).monospacedDigit()
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .contentTransition(.numericText())
-        .accessibilityElement(children: .combine)
     }
 }
 

@@ -1,0 +1,44 @@
+import AppIntents
+
+/// 小组件和灵动岛上的按钮最后都由应用自己来做，这样登录凭据不用离开应用的钥匙串。
+///
+/// 这几个操作声明成 `LiveActivityIntent`，系统会在后台启动应用来执行，而不是在小组件里执行。
+@MainActor
+enum AppHooks {
+    static var refreshBalance: (() async -> Void)?
+    static var showWaterCode: (() async throws -> Void)?
+    static var endWaterCode: (() async -> Void)?
+}
+
+struct RefreshBalanceIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "刷新玉兰卡余额"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.refreshBalance?()
+        return .result()
+    }
+}
+
+struct ShowWaterCodeIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "洗浴用水码"
+    static let description = IntentDescription("读取今天的用水码并放到灵动岛。今天还没申请过时会先申请。")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await AppHooks.showWaterCode?()
+        return .result()
+    }
+}
+
+struct EndWaterCodeIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "收起用水码"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.endWaterCode?()
+        return .result()
+    }
+}

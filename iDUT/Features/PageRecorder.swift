@@ -9,6 +9,8 @@ final class PageRecorder: NSObject {
     private var trace: PageTrace
     private let started = Date()
     private var saved = 0
+    private var seen: Set<String> = []
+    private let envelope = CardEnvelope(cipher: CardCipher())
 
     init(secrets: [String]) {
         trace = PageTrace(secrets: secrets)
@@ -25,6 +27,14 @@ final class PageRecorder: NSObject {
     }
 
     func note(_ kind: String, _ text: String, isCode: Bool = false) {
+        var text = text
+        if kind.hasSuffix("程序") || kind == "页面内容" {
+            // 同一个程序和同一张页面只记一次，记录才装得下关键的部分。
+            let mark = kind == "外部程序" ? String(text.prefix { $0 != "\n" }) : text
+            guard seen.insert(kind + mark).inserted else { return }
+        } else if let start = text.range(of: "{\"datajson\""), let plain = envelope.openBody(String(text[start.lowerBound...])) {
+            text = text[..<start.lowerBound] + "（解开后）" + plain
+        }
         trace.add(kind, at: Date().timeIntervalSince(started), text, isCode: isCode)
         save()
     }
@@ -97,7 +107,7 @@ final class PageRecorder: NSObject {
         xhr.addEventListener('loadend', function() {
           var text = '';
           try { text = xhr.responseType === '' || xhr.responseType === 'text' ? xhr.responseText : xhr.responseType === 'json' ? JSON.stringify(xhr.response) : '（' + xhr.responseType + '）'; } catch (e) {}
-          send('回应', xhr.status + ' ' + info.url + '\\n' + cut(text, 16000));
+          send('回应', xhr.status + ' ' + info.url + '\\n' + cut(text, 200000));
           later();
         });
         return push.apply(this, arguments);
@@ -151,7 +161,7 @@ final class PageRecorder: NSObject {
           read[id] = true;
           if (!node.src) { send('页内程序', cut(node.textContent.trim(), 60000), true); return; }
           var name = node.src.split('?')[0];
-          if (new URL(node.src).hostname !== location.hostname || /jquery|vue|zepto|swiper|weui|layer|mui|echarts|bootstrap|vconsole|moment|qrcode|\\.min\\.js/i.test(name)) { send('外部程序', name); return; }
+          if (new URL(node.src).hostname !== location.hostname || /jquery|vue|zepto|swiper|weui|layer|mui|echarts|bootstrap|vconsole|moment|qrcode|jsencrypt|crypto|encryption|dkyw|whistle|weixin|\\/wp-|wxhide|i18n|mhdialog|pinyin|select2|\\.min\\.js/i.test(name)) { send('外部程序', name); return; }
           if (!plainFetch) { send('外部程序', name); return; }
           plainFetch(node.src).then(function(r) { return r.text(); }).then(function(text) { send('外部程序', name + '\\n' + cut(text, 60000), true); }).catch(function() { send('外部程序', name + '（读取失败）'); });
         });
