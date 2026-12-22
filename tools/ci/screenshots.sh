@@ -81,7 +81,8 @@ pad_shots() {
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30
   shot "$pad" 25-ipad-signin 17:30 -startSignIn YES
-  shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
+  WAIT=14 shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
+  WAIT=9 shot "$pad" 28-ipad-recharge 09:20 -demo YES -startSheet recharge
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
 }
 

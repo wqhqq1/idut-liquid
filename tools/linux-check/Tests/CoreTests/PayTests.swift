@@ -39,6 +39,7 @@ final class PayTests: XCTestCase {
         XCTAssertTrue(paid.isUsed && paid.isPaid)
         XCTAssertEqual(PayOutcome.parse(JSON(["status": "2", "message": "余额不足"])), PayOutcome(isUsed: true, isPaid: false, message: "余额不足"))
         XCTAssertFalse(PayOutcome.parse(JSON(nil)).isUsed)
+        XCTAssertFalse(PayOutcome.parse(JSON(["status": "2", "message": "支付处理中"])).isUsed)
     }
 
     func testPayCodeEntersAgainWhenPassExpires() async throws {

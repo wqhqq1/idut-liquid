@@ -28,10 +28,12 @@ struct PayOutcome: Equatable, Sendable {
     /// 学校给的说明，原样显示。
     var message: String
 
+    private static let undecided = ["未使用", "支付中", "处理中", "查询中", "等待"]
+
     /// 没刷时学校返回状态 5 和“付款码未使用”。其余状态的含义没有公开，以文字为准。
     static func parse(_ result: JSON) -> PayOutcome {
         let message = result["message"].string ?? ""
-        let waiting = result["status"].string == "5" || message.isEmpty || message.contains("未使用")
+        let waiting = result["status"].string == "5" || message.isEmpty || undecided.contains(where: message.contains)
         return PayOutcome(isUsed: !waiting, isPaid: !waiting && message.contains("成功"), message: message)
     }
 }

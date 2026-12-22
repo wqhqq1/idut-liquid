@@ -39,6 +39,7 @@ struct PayCodeView: View {
             }
         }
         .presentationDetents([.large])
+        .overlay(alignment: .top) { NoticeBanner() }
         .fullScreenCover(item: $web) { WebPageView(route: $0) }
         .task(id: Round(number: round, isActive: scenePhase == .active && web == nil)) { await run() }
         .onAppear { screen.brighten() }

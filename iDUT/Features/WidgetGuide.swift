@@ -22,13 +22,13 @@ struct WidgetGuide: View {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
                         }
-                        tile(.systemMedium) { schedule(.systemMedium, now) }
-                        tile(.systemMedium, art: true) { balance(.systemMedium, now) }
-                        tile(.systemLarge) { schedule(.systemLarge, now) }
                         HStack(spacing: 14) {
                             tile(.systemSmall) { sports(.systemSmall, now) }
                             Text(sportsHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        tile(.systemMedium) { schedule(.systemMedium, now) }
+                        tile(.systemMedium, art: true) { balance(.systemMedium, now) }
+                        tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
                     section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n" + lockHint) {
                         HStack(spacing: 8) {

@@ -58,6 +58,7 @@ struct RechargeView: View {
             }
         }
         .presentationDetents([.large])
+        .overlay(alignment: .top) { NoticeBanner() }
         .animation(.smooth(duration: 0.3), value: step)
         .task { await load() }
         .fullScreenCover(item: $web, onDismiss: afterWeb) { WebPageView(route: $0) }
