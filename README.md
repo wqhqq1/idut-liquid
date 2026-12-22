@@ -5,7 +5,7 @@
 ## 编译和安装
 
 - **在 Mac 上：** 用 Xcode 26 打开 `iDUT.xcodeproj`，选好自己的开发团队，直接运行到手机或 iPad 上。
-- **用 ipa：** 每次推送代码后，GitHub 会打一个未签名的 `iDUT-unsigned.ipa`，在运行页面的附件里。安装前要用自己的 Apple ID 签名。
+- **用 ipa：** 每次推送代码后，GitHub 会打一个未签名的 `iDUT-unsigned.ipa`，放在 `build-ipa` 分支的 `ipa` 文件夹里。安装前要用自己的 Apple ID 签名。
 
 第一次打开可以先选“先看看演示”，不用登录就能看所有页面。模拟器截图在 `previews-phone` 和 `previews-pad` 两个分支里。
 

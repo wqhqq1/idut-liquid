@@ -91,11 +91,12 @@ private struct HomeHeader: View {
     /// 状态栏和导航栏的高度，海面从它们下面开始铺。
     var topInset: CGFloat
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            SeaScene(phase: DayPhase(now), horizon: 0.75, sunX: 0.6)
+            SeaScene(phase: DayPhase(now), horizon: 0.75, sunX: sizeClass == .regular ? 0.82 : 0.6)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(greeting)

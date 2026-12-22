@@ -184,6 +184,8 @@ private struct WeekGrid: View {
                         .frame(height: 0.5)
                         .offset(y: metrics.top(slot.index))
                 }
+                // 线画在课程下面，圆点画在上面，这样不会划掉课程里的字。
+                NowLine(table: table, week: week, days: days, column: column, metrics: metrics)
                 ForEach(table.meetings(inWeek: week).filter { $0.weekday <= days }) { meeting in
                     Button { select(meeting) } label: {
                         CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: column > 92)
@@ -192,7 +194,7 @@ private struct WeekGrid: View {
                     .frame(width: column - 4, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
                     .offset(x: CGFloat(meeting.weekday - 1) * column + 2, y: metrics.top(meeting.startUnit) + 2)
                 }
-                NowLine(table: table, week: week, days: days, column: column, metrics: metrics)
+                NowLine(table: table, week: week, days: days, column: column, metrics: metrics, onlyDot: true)
             }
         }
         .frame(height: metrics.total)
@@ -232,6 +234,7 @@ private struct NowLine: View {
     var days: Int
     var column: CGFloat
     var metrics: GridMetrics
+    var onlyDot = false
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -242,7 +245,7 @@ private struct NowLine: View {
                let y = metrics.offset(minute: (parts.hour ?? 0) * 60 + (parts.minute ?? 0)) {
                 HStack(spacing: 0) {
                     Circle().frame(width: 7, height: 7)
-                    Rectangle().frame(height: 1.5)
+                    Rectangle().frame(height: 1.5).opacity(onlyDot ? 0 : 1)
                 }
                 .foregroundStyle(.red)
                 .frame(width: column)

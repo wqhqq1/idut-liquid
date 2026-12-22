@@ -31,8 +31,8 @@ prepare() { # 设备
   note "等待开机"
   sim 600 bootstatus "$1" -b > /dev/null; note "已开机"
   # 刚开机时系统还在整理数据，安装会很慢，也可能要多试一次。
-  sim 400 install "$1" "$app" || { note "重新安装"; sim 400 install "$1" "$app"; }
-  sim 30 get_app_container "$1" "$bundle" > /dev/null || { echo "应用没装上" | tee -a out/problems.txt; exit 1; }
+  sim 400 install "$1" "$app" || { note "重新安装"; sim 400 install "$1" "$app"; } ||
+    { echo "应用没装上" | tee -a out/problems.txt; exit 1; }
   note "已安装"
   # 先开一次再截图，跳过第一次启动的慢。
   sim 180 launch "$1" "$bundle" -demo YES > /dev/null; sleep 20

@@ -44,9 +44,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: 打包 ipa
         run: tools/ci/ipa.sh
-      - uses: actions/upload-artifact@v4
+      - name: 保存结果
         if: always()
-        with:
-          name: ipa
-          path: out/ipa/
-          retention-days: 14
+        run: tools/ci/publish.sh build-ipa
+        env:
+          GH_TOKEN: ${{ github.token }}

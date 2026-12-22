@@ -92,7 +92,8 @@ private struct BarState {
         let place = session.meeting.room ?? "地点未公布"
         if session.start <= now {
             let left = max(1, Int((session.end.timeIntervalSince(now) / 60).rounded(.up)))
-            self.init(title: name, detail: "正在上课 · \(place)", trailing: "还有 \(left) 分钟", compact: "\(name) · 还有 \(left) 分钟")
+            let remaining = left > 60 ? "\(SchoolCalendar.time(session.end)) 下课" : "还有 \(left) 分钟"
+            self.init(title: name, detail: "正在上课 · \(place)", trailing: remaining, compact: "\(name) · \(remaining)")
             progress = now.timeIntervalSince(session.start) / max(1, session.end.timeIntervalSince(session.start))
             return
         }
