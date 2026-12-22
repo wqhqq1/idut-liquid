@@ -1,7 +1,7 @@
 import Foundation
 
 /// 学校浴室的编号和开放时间。
-struct Bathroom: Equatable, Sendable {
+struct Bathroom: Codable, Equatable, Sendable {
     /// 还没从学校读到时用的，时间是学校页面上写的。
     static let usual = Bathroom(code: "")
 

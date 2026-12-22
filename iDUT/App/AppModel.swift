@@ -9,7 +9,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, widgets
+    case exams, card, widgets, shortcuts
 }
 
 /// 一份会从学校刷新的内容。刷新失败时旧内容还在，只多一句说明。
@@ -55,8 +55,10 @@ final class AppModel {
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
     private(set) var pinned: [String] = []
+    private var quickActionIDs = QuickAction.usual
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
+    private var waterFailedAt: Date?
     private(set) var isFetchingWaterCode = false
     /// 浴室的开放时间，读到学校给的之前先按平时的来。
     private(set) var bathroom = Bathroom.usual
@@ -85,6 +87,7 @@ final class AppModel {
             cardCipher: CardCipher()
         )
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
+        quickActionIDs = defaults.stringArray(forKey: Preference.quickActions) ?? QuickAction.usual
         if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
         if let page = defaults.string(forKey: Preference.startPage).flatMap(HomePage.init) { homePath = [page] }
         isSigningIn = defaults.bool(forKey: Preference.startSignIn)
@@ -103,6 +106,7 @@ final class AppModel {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
         if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
         await restoreSession()
+        updateIconMenu()
         guard mode == .signedIn, !hasStarted else { return }
         hasStarted = true
         await refreshAll()
@@ -127,6 +131,7 @@ final class AppModel {
         if mode == .demo { resetContent() }
         apply(session)
         isSigningIn = false
+        updateIconMenu()
         Task { await refreshAll() }
     }
 
@@ -142,10 +147,13 @@ final class AppModel {
             PageRecorder.discard()
             shared.clear()
             defaults.removeObject(forKey: Preference.pinned)
+            defaults.removeObject(forKey: Preference.quickActions)
+            quickActionIDs = QuickAction.usual
         }
         await WaterCodeActivity.end()
         resetContent()
         mode = .signedOut
+        updateIconMenu()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
@@ -182,6 +190,7 @@ final class AppModel {
         rangedTrades = Loadable()
         pinned = []
         waterCode = nil
+        waterFailedAt = nil
         homePath = []
         tab = .home
     }
@@ -201,11 +210,12 @@ final class AppModel {
         publish()
     }
 
-    /// 把课表、余额和当天支出交给小组件。
+    /// 把课表、余额、当天支出和用水码交给小组件。
     private func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, isDemo: mode == .demo
+            spending: trades.value?.spending, isDemo: mode == .demo,
+            waterCode: waterCode, waterFailedAt: waterFailedAt, bathroom: bathroom
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
         if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
@@ -443,7 +453,20 @@ final class AppModel {
 
     private func keep(_ code: WaterCode) {
         waterCode = code
+        waterFailedAt = nil
         if mode == .signedIn { cache.save(code, .waterCode, at: AppClock.now) }
+        publish()
+    }
+
+    /// 小组件和控制中心的按钮用。没有界面可以弹提示，没成功就写在小组件上。
+    func showWaterCodeFromWidget() async throws {
+        do {
+            try await showWaterCode()
+        } catch {
+            waterFailedAt = AppClock.now
+            publish()
+            throw error
+        }
     }
 
     /// 只看今天有没有码，不申请，也不动灵动岛。读不到就算了，按钮还在。
@@ -454,7 +477,7 @@ final class AppModel {
         let found = try? await throughCard { try await self.client.todaysWaterCode() }
         guard mode == .signedIn else { return }
         bathroom = await client.bathroom
-        if let found, found.isValid(at: AppClock.now) { keep(found) }
+        if let found, found.isValid(at: AppClock.now) { keep(found) } else { publish() }
     }
 
     /// 应用里的按钮用：结果和错误都用一句提示说明。
@@ -470,19 +493,84 @@ final class AppModel {
         } catch { notice = SchoolError.describe(error) }
     }
 
+    // MARK: 快速进入
+
     /// 从小组件和灵动岛点进来。
     func follow(_ url: URL) {
-        guard let link = AppLink(url), mode != .signedOut else { return }
-        switch link {
-        case .timetable: tab = .timetable
-        case .card, .waterCode, .payCode:
-            tab = .home
-            homePath = [.card]
+        switch AppLink(url) {
+        case .timetable: run(.timetable)
+        case .card: run(.card)
+        case .payCode: run(.payCode)
+        // 已经有码时只是来看一眼，不再动灵动岛。
+        case .waterCode: waterCode?.isValid(at: AppClock.now) == true ? run(.card) : run(.waterCode)
+        case nil: break
         }
-        switch link {
+    }
+
+    func run(_ action: AppAction) {
+        guard mode != .signedOut else { return }
+        func show(_ page: HomePage) { (tab, homePath) = (.home, [page]) }
+        switch action {
+        case .timetable: tab = .timetable
+        case .card: show(.card)
+        case .exams: show(.exams)
         case .payCode: openPage("付款码", SchoolLinks.cardHome, cardPage: .payCode)
-        case .waterCode where waterCode?.isValid(at: AppClock.now) != true: Task { await requestWaterCode() }
-        default: break
+        case .recharge: openPage("充值", SchoolLinks.cardHome, cardPage: .recharge)
+        case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
+        case .map: openPage("校园地图", SchoolLinks.campusMap)
+        case .network: openPage("网络自助", SchoolLinks.networkHelp)
+        case .waterCode:
+            show(.card)
+            Task { await requestWaterCode() }
+        }
+    }
+
+    /// 从长按图标的菜单点进来。
+    func run(_ id: String) {
+        guard mode != .signedOut, let action = availableQuickActions.first(where: { $0.id == id }) else { return }
+        switch action.target {
+        case .app(let action): run(action)
+        case .service(let service): open(service)
+        }
+    }
+
+    var availableQuickActions: [QuickAction] {
+        AppAction.allCases.map { QuickAction(target: .app($0)) } + (services.value ?? []).map { QuickAction(target: .service($0)) }
+    }
+
+    var quickActions: [QuickAction] {
+        let all = availableQuickActions
+        return quickActionIDs.compactMap { id in all.first { $0.id == id } }
+    }
+
+    func toggleQuickAction(_ action: QuickAction) {
+        if quickActionIDs.contains(action.id) {
+            setQuickActions(quickActionIDs.filter { $0 != action.id })
+        } else if quickActions.count >= QuickAction.limit {
+            notice = "菜单最多放 \(QuickAction.limit) 个，先移出一个再加"
+        } else {
+            setQuickActions(quickActions.map(\.id) + [action.id])
+        }
+    }
+
+    func moveQuickActions(from source: IndexSet, to destination: Int) {
+        var ids = quickActions.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        setQuickActions(ids)
+    }
+
+    private func setQuickActions(_ ids: [String]) {
+        quickActionIDs = ids
+        if mode == .signedIn { defaults.set(ids, forKey: Preference.quickActions) }
+        updateIconMenu()
+    }
+
+    private func updateIconMenu() {
+        UIApplication.shared.shortcutItems = mode == .signedOut ? [] : quickActions.map { action in
+            UIApplicationShortcutItem(
+                type: action.id, localizedTitle: action.title, localizedSubtitle: nil,
+                icon: UIApplicationShortcutIcon(systemImageName: action.symbol)
+            )
         }
     }
 

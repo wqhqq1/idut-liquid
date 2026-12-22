@@ -7,13 +7,14 @@ struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
     var spending: DaySpending?
+    var water = WaterCodeStatus.available
     var now: Date
     var family: WidgetFamily
 
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated)
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated, water: water)
             case .accessoryInline: Label("余额 ¥\(balance.amount)" + (spentAmount.map { " · 今日 \($0)" } ?? ""), systemImage: "creditcard")
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
@@ -74,26 +75,30 @@ private struct MediumBalance: View {
     var balance: CardBalance
     var spent: String
     var updated: String
+    var water: WaterCodeStatus
 
     var body: some View {
         HStack(spacing: 16) {
             SmallBalance(balance: balance, spent: spent, updated: updated)
             VStack(spacing: 8) {
-                shortcut("付款码", "qrcode", AppLink.payCode)
-                shortcut("用水码", "shower.fill", AppLink.waterCode)
+                Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode") }
+                WaterCodeAction(status: water) { tile(water.title, "shower.fill") }
             }
             .frame(width: 118)
         }
         .foregroundStyle(.white)
     }
 
-    private func shortcut(_ title: String, _ symbol: String, _ link: AppLink) -> some View {
-        Link(destination: link.url) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black.opacity(0.26), in: .rect(cornerRadius: 14, style: .continuous))
-        }
+    private func tile(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black.opacity(0.26), in: .rect(cornerRadius: 14, style: .continuous))
+            .contentShape(.rect)
     }
 }
 

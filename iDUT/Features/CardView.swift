@@ -12,17 +12,10 @@ struct CardView: View {
                     if isOpen { withAnimation(.spring(duration: 0.44, bounce: 0)) { proxy.scrollTo(TradeList.panel) } }
                 }
                 .task {
-                    // 自动截图和录屏用。
-                    guard let start = UserDefaults.standard.string(forKey: Preference.startTradeFilter) else { return }
+                    // 自动截图用。
+                    guard UserDefaults.standard.string(forKey: Preference.startTradeFilter) != nil else { return }
                     try? await Task.sleep(for: .seconds(1))
-                    if start == "animate" {
-                        try? await Task.sleep(for: .seconds(3))
-                        isFiltering = true
-                        try? await Task.sleep(for: .seconds(2))
-                        isFiltering = false
-                    } else {
-                        proxy.scrollTo(TradeList.anchor, anchor: .top)
-                    }
+                    proxy.scrollTo(TradeList.anchor, anchor: .top)
                 }
         }
     }

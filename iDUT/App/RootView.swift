@@ -19,6 +19,11 @@ struct RootView: View {
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
         .onOpenURL { model.follow($0) }
+        .onChange(of: QuickActionRelay.shared.pending, initial: true) { _, id in
+            guard let id else { return }
+            QuickActionRelay.shared.pending = nil
+            model.run(id)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refreshMoneyIfStale() } }
         }

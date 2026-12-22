@@ -3,6 +3,7 @@ import UIKit
 
 @main
 struct IDUTApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: AppModel
     @AppStorage(Preference.appearance) private var appearance = Appearance.system
 
@@ -11,7 +12,7 @@ struct IDUTApp: App {
         _model = State(initialValue: model)
         // 小组件和灵动岛的按钮会让系统在后台启动应用，这时没有界面，只跑下面这几件事。
         AppHooks.refreshBalance = { await model.refreshBalanceFromWidget() }
-        AppHooks.showWaterCode = { _ = try await model.showWaterCode() }
+        AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.endWaterCode = { await WaterCodeActivity.end() }
     }
 

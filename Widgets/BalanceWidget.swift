@@ -7,7 +7,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("余额和当天支出，大约半小时自动更新一次。中号还能直接打开付款码和用水码。")
+        .description("余额和当天支出，大约半小时自动更新一次。中号还有付款码和用水码按钮。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 
@@ -16,6 +16,7 @@ struct BalanceWidget: Widget {
         var balance: CardBalance?
         var readAt: Date?
         var spending: DaySpending?
+        var water = WaterCodeStatus.available
     }
 
     struct Provider: TimelineProvider {
@@ -28,18 +29,20 @@ struct BalanceWidget: Widget {
             completion(entry.balance == nil && context.isPreview ? placeholder(in: context) : entry)
         }
 
-        /// 半小时后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
+        /// 半小时后请系统再来要一次。零点和浴室开放、停用时也换一次，昨天的支出不能留到今天。
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
             Task {
-                let entry = entry(await BalanceFeed.shared.latest())
-                var tomorrow = entry
-                tomorrow.date = WaterCode.endOfDay(entry.date)
-                completion(Timeline(entries: [entry, tomorrow], policy: .after(.now + WidgetSnapshot.refreshInterval)))
+                let snapshot = await BalanceFeed.shared.latest(), now = Date.now
+                let dates = [now] + WaterCodeStatus.changes(snapshot, after: now)
+                completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(now + WidgetSnapshot.refreshInterval)))
             }
         }
 
-        private func entry(_ snapshot: WidgetSnapshot?) -> Entry {
-            Entry(date: .now, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending)
+        private func entry(_ snapshot: WidgetSnapshot?, at date: Date = .now) -> Entry {
+            Entry(
+                date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending,
+                water: WaterCodeStatus(snapshot, at: date)
+            )
         }
     }
 }
@@ -49,7 +52,7 @@ private struct BalanceEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, now: entry.date, family: family)
+        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, water: entry.water, now: entry.date, family: family)
             .containerBackground(for: .widget) { MagnoliaArt() }
             .widgetURL(AppLink.card.url)
     }

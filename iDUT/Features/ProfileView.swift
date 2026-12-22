@@ -26,6 +26,7 @@ struct ProfileView: View {
                     Toggle("课表总是显示周末", isOn: $showWeekend)
                     Toggle("课表用列表显示", isOn: $asList)
                     NavigationLink("首页常用服务") { PinEditor() }
+                    NavigationLink("长按图标的菜单") { QuickActionEditor() }
                     NavigationLink("小组件和灵动岛") { WidgetGuide() }
                 }
                 Section("内容更新时间") {

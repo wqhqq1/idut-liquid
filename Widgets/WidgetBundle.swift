@@ -6,6 +6,7 @@ struct IDUTWidgets: WidgetBundle {
     var body: some Widget {
         ScheduleWidget()
         BalanceWidget()
+        WaterCodeWidget()
         WaterCodeLiveActivity()
         WaterCodeControl()
     }

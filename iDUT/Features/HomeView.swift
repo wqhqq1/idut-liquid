@@ -32,6 +32,7 @@ struct HomeView: View {
                 case .exams: ExamsView()
                 case .card: CardView()
                 case .widgets: WidgetGuide()
+                case .shortcuts: QuickActionEditor()
                 }
             }
         }
@@ -133,19 +134,11 @@ private struct HomeHeader: View {
         GlassEffectContainer(spacing: 10) {
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
-                    Button("付款码", systemImage: "qrcode") {
-                        model.openPage("付款码", SchoolLinks.cardHome, cardPage: .payCode)
-                    }
-                    Button("用水码", systemImage: "shower.fill") { Task { await model.requestWaterCode() } }
-                        .disabled(model.isFetchingWaterCode)
-                    Button("成绩", systemImage: "chart.bar.fill") {
-                        model.openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
-                    }
-                    Button("校园地图", systemImage: "map.fill") {
-                        model.openPage("校园地图", SchoolLinks.campusMap)
-                    }
-                    Button("网费", systemImage: "wifi") {
-                        model.openPage("网络自助", SchoolLinks.networkHelp)
+                    ForEach([AppAction.payCode, .waterCode, .grades, .map, .network], id: \.self) { action in
+                        Button(action.title, systemImage: action.symbol) {
+                            if action == .waterCode { Task { await model.requestWaterCode() } } else { model.run(action) }
+                        }
+                        .disabled(action == .waterCode && model.isFetchingWaterCode)
                     }
                 }
                 // 海面上的蓝字看不清，换成随玻璃明暗变化的黑白字。
