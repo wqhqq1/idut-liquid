@@ -233,6 +233,26 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(single.title(now: now), "2025年12月5日"); XCTAssertEqual(single.pieces, [single])
     }
 
+    func testCommonPeriods() {
+        func text(_ period: TradePeriod, _ now: String) -> String {
+            let range = period.range(now: day(now))
+            return CardTrade.dayText(range.start) + " " + CardTrade.dayText(range.end)
+        }
+        // 12 月 23 日是周三。
+        let now = "2026-12-23 00:12:00"
+        XCTAssertEqual(TradePeriod.allCases.map { text($0, now) }, [
+            "2026-12-23 2026-12-23", "2026-12-21 2026-12-23", "2026-12-14 2026-12-20",
+            "2026-12-01 2026-12-23", "2026-11-01 2026-11-30", "2026-09-24 2026-12-23"
+        ])
+        // 周日、跨年和月末。
+        XCTAssertEqual(text(.thisWeek, "2026-12-27 23:59:00"), "2026-12-21 2026-12-27")
+        XCTAssertEqual(text(.lastWeek, "2027-01-04 08:00:00"), "2026-12-28 2027-01-03")
+        XCTAssertEqual(text(.lastMonth, "2027-01-01 00:00:00"), "2026-12-01 2026-12-31")
+        XCTAssertEqual(text(.lastMonth, "2027-03-31 12:00:00"), "2027-02-01 2027-02-28")
+        XCTAssertEqual(TradePeriod.lastWeek.range(now: day(now)).title(now: day(now)), "上周")
+        XCTAssertTrue(TradePeriod.allCases.allSatisfy { $0.range(now: day(now)).pieces.allSatisfy { $0.dayCount <= 31 } })
+    }
+
     func testSpendingBelongsToTheDayItWasRead() {
         let trades = CardTrade.parse(JSON([
             ["txamt": "-6.5", "txdate": "2026-12-22 07:42:00"], ["txamt": "-14.8", "txdate": "2026-12-22 11:56:00"],

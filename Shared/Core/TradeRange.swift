@@ -1,14 +1,50 @@
 import Foundation
 
+/// 常用时间段。一周从周一算起，还没过完的算到今天。
+enum TradePeriod: CaseIterable, Sendable {
+    case today, thisWeek, lastWeek, thisMonth, lastMonth, threeMonths
+
+    var title: String {
+        switch self {
+        case .today: "今天"
+        case .thisWeek: "本周"
+        case .lastWeek: "上周"
+        case .thisMonth: "本月"
+        case .lastMonth: "上月"
+        case .threeMonths: "近三月"
+        }
+    }
+
+    func range(now: Date) -> TradeRange {
+        let calendar = SchoolCalendar.calendar, monday = SchoolCalendar.monday(of: now)
+        let month = calendar.dateInterval(of: .month, for: now)?.start ?? now
+        func shift(_ date: Date, _ component: Calendar.Component, _ value: Int) -> Date {
+            calendar.date(byAdding: component, value: value, to: date) ?? date
+        }
+        let (start, end) = switch self {
+        case .today: (now, now)
+        case .thisWeek: (monday, now)
+        case .lastWeek: (shift(monday, .day, -7), shift(monday, .day, -1))
+        case .thisMonth: (month, now)
+        case .lastMonth: (shift(month, .month, -1), shift(month, .day, -1))
+        case .threeMonths: (shift(shift(now, .month, -3), .day, 1), now)
+        }
+        return TradeRange(from: start, to: end, period: self)
+    }
+}
+
 /// 筛选流水用的起止日期，两头都算在内。
 struct TradeRange: Equatable, Sendable {
     static let longestDays = 366
 
     let start: Date
     let end: Date
+    /// 从常用时间段里选的才有，显示时用它的名字。
+    let period: TradePeriod?
 
     /// 起止填反了也没关系。
-    init(from first: Date, to second: Date) {
+    init(from first: Date, to second: Date, period: TradePeriod? = nil) {
+        self.period = period
         let calendar = SchoolCalendar.calendar
         start = calendar.startOfDay(for: min(first, second))
         end = calendar.startOfDay(for: max(first, second))
@@ -31,7 +67,8 @@ struct TradeRange: Equatable, Sendable {
     }
 
     func title(now: Date) -> String {
-        start == end ? Self.day(start, now: now) : "\(Self.day(start, now: now))至\(Self.day(end, now: now))"
+        if let period { return period.title }
+        return start == end ? Self.day(start, now: now) : "\(Self.day(start, now: now))至\(Self.day(end, now: now))"
     }
 
     private static func day(_ date: Date, now: Date) -> String {

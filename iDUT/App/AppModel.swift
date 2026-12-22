@@ -162,7 +162,7 @@ final class AppModel {
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
         if defaults.string(forKey: Preference.startTradeFilter) == "range" {
-            Task { await showTrades(in: TradeRange(from: now.addingTimeInterval(-6 * 86_400), to: now)) }
+            Task { await showTrades(in: TradePeriod.lastWeek.range(now: now)) }
         }
     }
 

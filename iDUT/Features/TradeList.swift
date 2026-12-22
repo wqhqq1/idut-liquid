@@ -92,7 +92,7 @@ struct TradeFilter: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var buttonSize = CGSize(width: 88, height: 44)
-    @State private var panelSize = CGSize(width: 330, height: 210)
+    @State private var panelSize = CGSize(width: 330, height: 310)
 
     var body: some View {
         let size = isOpen ? panelSize : buttonSize
@@ -143,6 +143,19 @@ private struct TradeRangePanel: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(TradePeriod.allCases, id: \.self) { period in
+                    let isChosen = range?.period == period
+                    Button { apply(period.range(now: AppClock.now)) } label: {
+                        Text(period.title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 24)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(isChosen ? Palette.accent : Color.primary)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+            Divider()
             // 开始选得比结束晚时，另一头跟着走。
             DatePicker("开始日期", selection: $start, in: ...AppClock.now, displayedComponents: .date)
                 .onChange(of: start) { if end < start { end = start } }
@@ -157,8 +170,7 @@ private struct TradeRangePanel: View {
                 }
                 .buttonStyle(.bordered)
                 Button {
-                    isOpen = false
-                    Task { await model.showTrades(in: TradeRange(from: start, to: end)) }
+                    apply(TradeRange(from: start, to: end))
                 } label: {
                     Text("筛选").frame(maxWidth: .infinity)
                 }
@@ -179,6 +191,11 @@ private struct TradeRangePanel: View {
             start = range?.start ?? SchoolCalendar.calendar.date(byAdding: .day, value: -6, to: now) ?? now
             end = range?.end ?? now
         }
+    }
+
+    private func apply(_ range: TradeRange) {
+        isOpen = false
+        Task { await model.showTrades(in: range) }
     }
 }
 
