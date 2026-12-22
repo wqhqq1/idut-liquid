@@ -139,16 +139,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ServiceCategory.of(service("智慧学工", "")), .office)
     }
 
-    func testKeyPadCoversEveryPrintableCharacter() {
-        let keys = [KeyLayout.Page.lower, .upper, .symbols].flatMap { KeyLayout.rows($0).flatMap { $0 } }
-        for code in UInt8(0x21)...0x7E {
-            XCTAssertTrue(keys.contains(String(UnicodeScalar(code))), "缺少 \(UnicodeScalar(code))")
-        }
-        for page in [KeyLayout.Page.lower, .upper, .symbols] {
-            for row in KeyLayout.rows(page) { XCTAssertEqual(Set(row).count, row.count) }
-        }
-    }
-
     func testDemoDataIsConsistent() {
         let now = Fixture.date(2026, 12, 22, 9, 20)
         let table = DemoData.timetable(now: now)

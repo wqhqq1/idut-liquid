@@ -4,5 +4,6 @@
 DerivedData/
 xcuserdata/
 build/
+build-device/
 tools/linux-check/Sources/Core
 out/

@@ -2,17 +2,18 @@
 
 大连理工大学的非官方校园客户端，用 SwiftUI 写成，界面用的是系统自带的液态玻璃。需要 iOS 26 或 iPadOS 26 以上。只给自己用，与学校没有隶属关系。
 
-## 在 iPad 上运行
+## 编译和安装
 
-1. 在 App Store 装好 Swift Playground（4.7 或更新）。
-2. 在“文件”里点一下压缩包解压，再点开里面的 `iDUT.swiftpm`。
-3. 点运行按钮。第一次可以先选“先看看演示”，不用登录就能看所有页面。
+- **在 Mac 上：** 用 Xcode 26 打开 `iDUT.xcodeproj`，选好自己的开发团队，直接运行到手机或 iPad 上。
+- **用 ipa：** 每次推送代码后，GitHub 会打一个未签名的 `iDUT-unsigned.ipa`，在运行页面的附件里。安装前要用自己的 Apple ID 签名。
+
+第一次打开可以先选“先看看演示”，不用登录就能看所有页面。模拟器截图在 `previews-phone` 和 `previews-pad` 两个分支里。
 
 ## 现在有什么
 
 - **原生页面：** 登录、首页、课表、考试安排、玉兰卡余额、学校服务列表、搜索。
 - **网页：** 付款码、充值、流水、成绩和其他学校服务，在应用里打开，登录状态会自动带过去。
-- **还没有：** 桌面小组件、校园跑实时活动、网页里的扫码和定位。前两项 Swift Playground 做不了，等转成 ipa 再加。
+- **还没有：** 桌面小组件、校园跑实时活动、网页里的扫码和定位。
 
 ## 账号安全
 
@@ -24,11 +25,11 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| `iDUT.swiftpm/App` | 入口、标签栏、全局状态 |
-| `iDUT.swiftpm/Core` | 登录、签名、课表等逻辑，不依赖界面，可以单独测试 |
-| `iDUT.swiftpm/Platform` | 钥匙串、网络、网页会话 |
-| `iDUT.swiftpm/Design` | 颜色、海面背景、通用组件 |
-| `iDUT.swiftpm/Features` | 各个页面 |
+| `iDUT/App` | 入口、标签栏、全局状态 |
+| `iDUT/Core` | 登录、签名、课表等逻辑，不依赖界面，可以单独测试 |
+| `iDUT/Platform` | 钥匙串、网络、网页会话 |
+| `iDUT/Design` | 颜色、海面背景、通用组件 |
+| `iDUT/Features` | 各个页面 |
 | `tools/linux-check` | 在 Linux 上编译并测试 `Core` |
 | `tools/ui-check` | 在 Linux 上对整个应用做类型检查 |
 

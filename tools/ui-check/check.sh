@@ -4,13 +4,13 @@
 set -e
 here=$(cd "$(dirname "$0")" && pwd); out=/tmp/ui-check; mkdir -p $out/mod $out/src
 flags="-swift-version 5 -parse-as-library -I $out/mod"
-for m in UIKit WebKit Security GameController SwiftUI; do
+for m in UIKit WebKit Security SwiftUI; do
   if [ "$here/stubs/$m.swift" -nt "$out/mod/$m.swiftmodule" ]; then
     swiftc $flags -emit-module -module-name $m -emit-module-path $out/mod/$m.swiftmodule "$here/stubs/$m.swift" 2>&1 | grep -E "error" || true
   fi
 done
 swiftc $flags -emit-module -module-name CryptoKit -emit-module-path $out/mod/CryptoKit.swiftmodule "$here/../linux-check/Sources/CryptoKit/Shim.swift"
-rm -rf $out/src/*; cp -r "$here"/../../iDUT.swiftpm/{App,Core,Platform,Design,Features} $out/src/
+rm -rf $out/src/*; cp -r "$here"/../../iDUT/{App,Core,Platform,Design,Features} $out/src/
 # Linux 没有 Swift 与 CoreFoundation 的自动桥接，也没有文件保护选项，检查前换成等价写法。
 sed -i -E 's/ as CFDictionary/.cf/g; s/ as CFData/.cf/g; s/(kSec[A-Za-z]+) as String/\1.s/g; s/\(encrypted as Data\)/encrypted.d/' $out/src/Platform/KeychainStore.swift
 sed -i 's/, .completeFileProtection//' $out/src/Platform/LocalCache.swift

@@ -1,11 +1,11 @@
-# 用 Xcode 26 编译 Playground 工程，再在模拟器里逐页截图。
+# 用 Xcode 26 编译，再在手机和 iPad 模拟器里逐页截图，并打一个未签名的 ipa。
 # 只在应用代码或脚本有变化时才跑。
 name: 编译与截图
 
 on:
   push:
     branches: [main]
-    paths: ["iDUT.swiftpm/**", ".github/workflows/preview.yml", "tools/ci/**"]
+    paths: ["iDUT/**", "Config/**", "iDUT.xcodeproj/**", ".github/workflows/preview.yml", "tools/ci/**"]
   workflow_dispatch:
 
 concurrency:
@@ -16,27 +16,37 @@ permissions:
   contents: write
 
 jobs:
-  preview:
+  screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, pad]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
+      - name: 模拟器开机
+        run: tools/ci/screenshots.sh boot-${{ matrix.device }}
       - name: 编译
         run: tools/ci/build.sh
-
       - name: 截图
-        run: tools/ci/screenshots.sh
-
+        run: tools/ci/screenshots.sh ${{ matrix.device }}
       - name: 保存结果
         if: always()
-        run: tools/ci/publish.sh
+        run: tools/ci/publish.sh previews-${{ matrix.device }}
         env:
           GH_TOKEN: ${{ github.token }}
 
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 打包 ipa
+        run: tools/ci/ipa.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: 截图
-          path: out/
+          name: ipa
+          path: out/ipa/
           retention-days: 14

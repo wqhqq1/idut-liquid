@@ -1,5 +1,5 @@
 // swift-tools-version: 5.9
-// 只在 Linux 上检查 Core 目录：真编译，并跑测试。应用本身用 iDUT.swiftpm。
+// 只在 Linux 上检查 Core 目录：真编译，并跑测试。应用本身用 iDUT.xcodeproj。
 import PackageDescription
 
 let package = Package(

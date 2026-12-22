@@ -1,4 +1,3 @@
-import GameController
 import SwiftUI
 import UIKit
 
@@ -57,10 +56,6 @@ struct SignInView: View {
     @State private var isWorking = false
     @State private var problem: String?
     @FocusState private var focus: Field?
-    /// 用应用自带的键盘输入。Swift Playground 里系统键盘出不来，只能这样打字。
-    @State private var usesKeyPad = UserDefaults.standard.bool(forKey: Preference.keyPad)
-    @State private var keyPadField = Field.number
-    @State private var systemKeyboardShown = false
 
     private enum Field { case number, password, captcha }
 
@@ -72,16 +67,23 @@ struct SignInView: View {
         NavigationStack {
             Form {
                 Section {
-                    if usesKeyPad { keyPadRows } else { fields }
+                    TextField("学号", text: $studentNumber)
+                        .textContentType(.username)
+                        .keyboardType(.asciiCapable)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .number)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
+                    SecureField("统一认证密码", text: $password)
+                        .textContentType(.password)
+                        .focused($focus, equals: .password)
+                        .submitLabel(needsCaptcha ? .next : .go)
+                        .onSubmit { needsCaptcha ? (focus = .captcha) : submit() }
                     if needsCaptcha { captchaRow }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let problem {
-                            Label(problem, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
-                        }
-                        Button(usesKeyPad ? "改用系统键盘" : "打不出字？用自带键盘") { switchKeyboard() }
-                            .font(.footnote)
-                            .buttonStyle(.borderless)
+                    if let problem {
+                        Label(problem, systemImage: "exclamationmark.circle.fill").foregroundStyle(.red)
                     }
                 }
                 Section {
@@ -112,112 +114,20 @@ struct SignInView: View {
                     Button("取消", systemImage: "xmark") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if usesKeyPad {
-                    KeyPad(text: keyPadText, doneTitle: isLastField ? "登录" : "下一项") {
-                        if isLastField { submit() } else { keyPadField = next(after: keyPadField) }
-                    }
-                    .disabled(isWorking)
-                }
-            }
-            .task { await watchSystemKeyboard() }
-            .task { await openKeyboard() }
+            .onAppear { focus = .number }
         }
         .interactiveDismissDisabled(isWorking)
     }
 
-    @ViewBuilder
-    private var fields: some View {
-        TextField("学号", text: $studentNumber)
-            .textContentType(.username)
-            .keyboardType(.asciiCapable)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .focused($focus, equals: .number)
-            .submitLabel(.next)
-            .onSubmit { focus = .password }
-        SecureField("统一认证密码", text: $password)
-            .textContentType(.password)
-            .focused($focus, equals: .password)
-            .submitLabel(needsCaptcha ? .next : .go)
-            .onSubmit { needsCaptcha ? (focus = .captcha) : submit() }
-    }
-
-    // MARK: 自带键盘
-
-    @ViewBuilder
-    private var keyPadRows: some View {
-        keyPadRow(.number, "学号", studentNumber)
-        keyPadRow(.password, "统一认证密码", String(repeating: "•", count: password.count))
-    }
-
-    private func keyPadRow(_ field: Field, _ title: String, _ shown: String) -> some View {
-        Button { keyPadField = field } label: {
-            HStack(spacing: 2) {
-                Text(shown.isEmpty ? title : shown)
-                    .foregroundStyle(shown.isEmpty ? Color.secondary : Color.primary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                if keyPadField == field {
-                    Capsule().fill(Palette.accent).frame(width: 2, height: 20)
-                }
-                Spacer(minLength: 0)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(field == .password ? "已输入\(password.count)位" : shown)
-        .accessibilityAddTraits(keyPadField == field ? .isSelected : [])
-    }
-
-    private var keyPadText: Binding<String> {
-        switch keyPadField {
-        case .number: $studentNumber
-        case .password: $password
-        case .captcha: $captcha
-        }
-    }
-
-    private var isLastField: Bool { keyPadField == (needsCaptcha ? .captcha : .password) }
-
-    private func next(after field: Field) -> Field { field == .number ? .password : .captcha }
-
-    private func switchKeyboard() {
-        usesKeyPad.toggle()
-        focus = usesKeyPad ? nil : .number
-    }
-
-    private func watchSystemKeyboard() async {
-        for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
-            systemKeyboardShown = true
-        }
-    }
-
-    /// 先叫系统键盘。一秒多还没出来，又没接外接键盘，就换成自带键盘。
-    private func openKeyboard() async {
-        guard !usesKeyPad else { return }
-        try? await Task.sleep(for: .milliseconds(400))
-        focus = .number
-        try? await Task.sleep(for: .milliseconds(1400))
-        guard !Task.isCancelled, !systemKeyboardShown, GCKeyboard.coalesced == nil, studentNumber.isEmpty else { return }
-        usesKeyPad = true
-        focus = nil
-    }
-
     private var captchaRow: some View {
         HStack {
-            if usesKeyPad {
-                keyPadRow(.captcha, "图片验证码", captcha)
-            } else {
-                TextField("图片验证码", text: $captcha)
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .focused($focus, equals: .captcha)
-                    .submitLabel(.go)
-                    .onSubmit(submit)
-            }
+            TextField("图片验证码", text: $captcha)
+                .keyboardType(.asciiCapable)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focus, equals: .captcha)
+                .submitLabel(.go)
+                .onSubmit(submit)
             Button { Task { await reloadCaptcha() } } label: {
                 if let captchaImage {
                     Image(uiImage: captchaImage).resizable().scaledToFit().frame(height: 40).clipShape(.rect(cornerRadius: 6))
@@ -248,7 +158,7 @@ struct SignInView: View {
                 captcha = ""
                 captchaImage = Self.decode(image)
                 if captchaImage == nil { await reloadCaptcha() }
-                if usesKeyPad { keyPadField = .captcha } else { focus = .captcha }
+                focus = .captcha
             } catch {
                 problem = SchoolError.describe(error)
                 captcha = ""

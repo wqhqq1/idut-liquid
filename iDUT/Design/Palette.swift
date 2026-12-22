@@ -8,7 +8,6 @@ enum Palette {
     static let page = Color(uiColor: .systemGroupedBackground)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let warning = Color(uiColor: .systemOrange)
-    static let key = Color(uiColor: .systemGray3)
 
     struct Tint: Hashable {
         var hue: Double
