@@ -1,0 +1,53 @@
+import SwiftUI
+
+/// 设置项的存储名。启动参数里写同名的值可以临时覆盖，自动截图就是这样切换页面的。
+enum Preference {
+    static let appearance = "appearance"
+    static let showWeekend = "showWeekend"
+    static let timetableAsList = "timetableAsList"
+    static let pinned = "pinnedServices"
+    static let clientID = "clientID"
+    static let demo = "demo"
+    static let demoNow = "demoNow"
+    static let startTab = "startTab"
+    static let startPage = "startPage"
+}
+
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: "跟随系统"
+        case .light: "浅色"
+        case .dark: "深色"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+/// 应用里的“现在”。演示和截图时可以固定到某个时间，平时就是系统时间。
+enum AppClock {
+    private static let offset: TimeInterval = {
+        guard let text = UserDefaults.standard.string(forKey: Preference.demoNow) else { return 0 }
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = SchoolCalendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter.date(from: text)?.timeIntervalSinceNow ?? 0
+    }()
+
+    static var now: Date { adjust(Date()) }
+
+    static func adjust(_ date: Date) -> Date { date.addingTimeInterval(offset) }
+}

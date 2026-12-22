@@ -1,0 +1,262 @@
+import Observation
+import UIKit
+import WebKit
+
+/// 一个网页的状态和学校网页需要的配合。
+/// 容器接口（Whistle）和玉兰卡二次跳转的做法移植自 my-dut（GPL-3.0）的 ui/IosWebView.kt。
+@MainActor
+@Observable
+final class WebPageController: NSObject {
+    private(set) var isLoading = false
+    private(set) var hasContent = false
+    private(set) var progress = 0.0
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var url: URL?
+    private(set) var problem: String?
+    private(set) var agent: WebAgent
+    var notice: String?
+
+    @ObservationIgnored let web: WKWebView
+    @ObservationIgnored private let route: WebRoute
+    @ObservationIgnored private var observers: [NSKeyValueObservation] = []
+    @ObservationIgnored private var searchesCardPage: Bool
+    @ObservationIgnored private var address: String
+
+    init(route: WebRoute) {
+        self.route = route
+        agent = route.agent
+        address = route.url
+        searchesCardPage = route.cardPage != nil
+        let configuration = WebSession.configuration()
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.containerScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        )
+        web = WKWebView(frame: .zero, configuration: configuration)
+        super.init()
+        configuration.userContentController.add(MessageRelay(self), name: "idutWhistle")
+        web.customUserAgent = agent.userAgent
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = true
+        observers = [
+            web.observe(\.isLoading) { [weak self] _, _ in Task { @MainActor in self?.sync() } },
+            web.observe(\.estimatedProgress) { [weak self] _, _ in Task { @MainActor in self?.sync() } },
+            web.observe(\.canGoBack) { [weak self] _, _ in Task { @MainActor in self?.sync() } },
+            web.observe(\.canGoForward) { [weak self] _, _ in Task { @MainActor in self?.sync() } },
+            web.observe(\.url) { [weak self] _, _ in Task { @MainActor in self?.sync() } }
+        ]
+    }
+
+    private func sync() {
+        isLoading = web.isLoading
+        progress = web.estimatedProgress
+        canGoBack = web.canGoBack
+        canGoForward = web.canGoForward
+        url = web.url
+    }
+
+    func start(_ address: String) {
+        guard web.url == nil else { return }
+        self.address = address
+        guard let url = URL(string: address) else {
+            problem = "学校给的网页地址不对，暂时打不开。"
+            return
+        }
+        web.load(URLRequest(url: url))
+    }
+
+    func reload() {
+        problem = nil
+        if web.url == nil { start(address) } else { web.reload() }
+    }
+
+    func goBack() { web.goBack() }
+    func goForward() { web.goForward() }
+
+    func switchAgent() {
+        agent = agent == .desktop ? .campus : .desktop
+        web.customUserAgent = agent.userAgent
+        web.reload()
+    }
+
+    func close() {
+        web.stopLoading()
+        observers = []
+        web.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    // MARK: 玉兰卡子页面
+
+    /// 充值、付款码这些页面的地址里带有临时参数，只能从卡系统首页里找到真实入口再跳过去。
+    private func findCardPage() async {
+        guard searchesCardPage, let target = route.cardPage?.rawValue, web.url?.host == "card.m.dlut.edu.cn" else { return }
+        searchesCardPage = false
+        for _ in 0..<8 {
+            if let found = await web.text(from: Self.linkScript(target)), let url = URL(string: found), url.scheme?.hasPrefix("http") == true {
+                web.load(URLRequest(url: url))
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard web.url?.host == "card.m.dlut.edu.cn" else { return }
+        }
+        notice = "没找到“\(route.title)”的入口，请在玉兰卡首页里点"
+    }
+
+    private static func linkScript(_ target: String) -> String {
+        """
+        (function() {
+          function hit(root) {
+            try {
+              var nodes = root.querySelectorAll('a[href], [data-url], [data-href], [onclick]');
+              for (var i = 0; i < nodes.length; i++) {
+                var n = nodes[i];
+                var raw = n.href || n.getAttribute('data-url') || n.getAttribute('data-href') || n.getAttribute('onclick') || '';
+                var m = raw.match(/[^"'\\s<>()]*\(target)[^"'\\s<>()]*/);
+                if (m && m[0]) return new URL(m[0], location.href).href;
+              }
+              var html = ((root.documentElement || root).innerHTML || '').replace(/&amp;/g, '&');
+              var found = html.match(/[^"'\\s<>()]*\(target)[^"'\\s<>()]*/);
+              if (found && found[0]) return new URL(found[0], location.href).href;
+            } catch (e) {}
+            return '';
+          }
+          var direct = hit(document);
+          if (direct) return direct;
+          var frames = document.querySelectorAll('iframe');
+          for (var j = 0; j < frames.length; j++) {
+            try { var nested = hit(frames[j].contentDocument); if (nested) return nested; } catch (e) {}
+          }
+          return '';
+        })();
+        """
+    }
+
+    // MARK: 学校 App 的网页接口
+
+    /// 玉兰卡网页会调用学校 App 提供的接口，这里接住常用的几个，其余明确告诉网页不支持。
+    private static let containerScript = """
+    (function() {
+      if (location.hostname !== 'card.m.dlut.edu.cn' || window.__idutWhistle) return;
+      window.__idutWhistle = true;
+      var proxy = {
+        issueCommand: function(id, name, paras) {
+          var text = typeof paras === 'string' ? paras : JSON.stringify(paras == null ? {} : paras);
+          window.webkit.messageHandlers.idutWhistle.postMessage(JSON.stringify({id: String(id), name: String(name), paras: text}));
+        },
+        configApp: function() { return true; },
+        debugOut: function() {}
+      };
+      window.__nativeWhistleProxy = proxy;
+      window.JSNativeProxy = proxy;
+    })();
+    """
+
+    fileprivate func handleContainer(_ body: String) {
+        guard let command = JSON(text: body), let id = command["id"].string, let name = command["name"].string else { return }
+        let params = command["paras"].string.flatMap { JSON(text: $0) }
+        let supported: Set<String> = ["checkJsApi", "getVersion", "notifyUser"]
+        switch name {
+        case "getVersion":
+            reply(id, ["whistle_version": WebAgent.containerVersion, "version": WebAgent.containerVersion])
+        case "checkJsApi":
+            let names = params?["jsApiList"].array?.compactMap(\.string)
+                ?? params?["jsApiList"].string?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
+            reply(id, ["checkResult": Dictionary(names.map { ($0, supported.contains($0)) }, uniquingKeysWith: { $1 })])
+        case "notifyUser":
+            if let text = params?["toast"].string { notice = text }
+            reply(id, [:])
+        default:
+            send("__onCommandFailCallback", id, ["message": "当前版本暂不支持"])
+        }
+    }
+
+    private func reply(_ id: String, _ payload: [String: Any]) { send("__onCommandSuccessCallback", id, payload) }
+
+    private func send(_ callback: String, _ id: String, _ payload: [String: Any]) {
+        guard let text = JSON.encode(payload), let arguments = JSON.encode([id, text]) else { return }
+        web.evaluateJavaScript("window.Whistle && Whistle.\(callback) && Whistle.\(callback).apply(Whistle, \(arguments));", completionHandler: nil)
+    }
+}
+
+/// WebKit 会一直强引用消息接收者，中间隔一层才能正常释放。
+private final class MessageRelay: NSObject, WKScriptMessageHandler {
+    weak var owner: WebPageController?
+    init(_ owner: WebPageController) { self.owner = owner }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let body = message.body as? String { owner?.handleContainer(body) }
+    }
+}
+
+extension WebPageController: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        let inside: Set<String> = ["http", "https", "about", "data", "blob", "javascript"]
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(), !inside.contains(scheme) else {
+            return decisionHandler(.allow)
+        }
+        // 支付宝、微信这类链接交给系统打开对应的应用。
+        decisionHandler(.cancel)
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            if !opened { self?.notice = "没有能打开这个链接的应用" }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
+        problem = nil
+        hasContent = true
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
+        web.evaluateJavaScript("window.Whistle && Whistle.__onReady && Whistle.__onReady();", completionHandler: nil)
+        Task { await findCardPage() }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {
+        // 点了停止，或网页自己换了地址，都不算失败。
+        let code = (error as NSError).code
+        guard code != NSURLErrorCancelled, code != 102 else { return }
+        problem = "学校网页没有响应。有些服务只能在校园网里打开，可以连上校园网再试。"
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
+}
+
+extension WebPageController: WKUIDelegate {
+    /// 网页想开新窗口时，直接在当前页打开。
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if navigationAction.targetFrame == nil { webView.load(navigationAction.request) }
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable () -> Void
+    ) {
+        present(message, actions: [("好", .default, { completionHandler() })], fallback: { completionHandler() })
+    }
+
+    func webView(
+        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+    ) {
+        present(message, actions: [("取消", .cancel, { completionHandler(false) }), ("确定", .default, { completionHandler(true) })],
+                fallback: { completionHandler(false) })
+    }
+
+    private func present(_ message: String, actions: [(String, UIAlertAction.Style, () -> Void)], fallback: () -> Void) {
+        // 不显示提示框也必须回应，否则 WebKit 会让应用崩溃。
+        guard let host = UIApplication.shared.topController else { return fallback() }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        for (title, style, action) in actions {
+            alert.addAction(UIAlertAction(title: title, style: style) { _ in action() })
+        }
+        host.present(alert, animated: true)
+    }
+}

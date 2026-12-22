@@ -1,0 +1,303 @@
+import Observation
+import SwiftUI
+import UIKit
+
+enum AppTab: String, Hashable {
+    case home, timetable, services, profile, search
+}
+
+/// 首页上可以推进去的页面。
+enum HomePage: String, Hashable {
+    case exams, card
+}
+
+/// 一份会从学校刷新的内容。刷新失败时旧内容还在，只多一句说明。
+struct Loadable<Value> {
+    var value: Value?
+    var updatedAt: Date?
+    var isLoading = false
+    var error: SchoolError?
+
+    var isFirstLoad: Bool { value == nil && isLoading }
+}
+
+struct WebRoute: Identifiable, Equatable {
+    let id = UUID()
+    var title: String
+    var url: String
+    /// 学校服务要在打开的那一刻带上最新的令牌。
+    var service: SchoolService?
+    var agent = WebAgent.campus
+    /// 只对玉兰卡有用：登录卡系统后再跳到的页面。
+    var cardPage: SchoolLinks.CardPage?
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    enum Mode { case signedOut, demo, signedIn }
+
+    private(set) var mode = Mode.signedOut
+    private(set) var name = ""
+    private(set) var studentNumber = ""
+
+    private(set) var timetable = Loadable<Timetable>()
+    private(set) var exams = Loadable<ExamBoard>()
+    private(set) var balance = Loadable<CardBalance>()
+    private(set) var services = Loadable<[SchoolService]>()
+    private(set) var pinned: [String] = []
+
+    var tab = AppTab.home
+    var homePath: [HomePage] = []
+    var web: WebRoute?
+    var isSigningIn = false
+    /// 一句短提示，几秒后自动消失。
+    var notice: String?
+
+    @ObservationIgnored private let client: SchoolClient
+    @ObservationIgnored private var isRestored = false
+    @ObservationIgnored private let cache = LocalCache()
+    @ObservationIgnored private let defaults = UserDefaults.standard
+
+    init() {
+        let clientID = defaults.string(forKey: Preference.clientID) ?? UUID().uuidString
+        defaults.set(clientID, forKey: Preference.clientID)
+        let store = KeychainStore()
+        client = SchoolClient(
+            transport: URLSessionTransport(), store: store, encryptor: SchoolEncryptor(),
+            device: DeviceProfile(clientID: clientID, systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model)
+        )
+        pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
+        if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
+        if let page = defaults.string(forKey: Preference.startPage).flatMap(HomePage.init) { homePath = [page] }
+        if defaults.bool(forKey: Preference.demo) {
+            enterDemo()
+        } else if let session = store.loadSession() {
+            // 先用上次的内容把界面铺好，再联网刷新，这样不会闪一下欢迎页。
+            apply(session)
+            loadCache()
+        }
+    }
+
+    // MARK: 登录状态
+
+    func start() async {
+        guard mode == .signedIn, !isRestored else { return }
+        isRestored = true
+        _ = await client.restore()
+        await refreshAll()
+    }
+
+    func signIn(studentNumber: String, password: String, captcha: String, remember: Bool) async throws {
+        let session = try await client.login(
+            studentNumber: studentNumber, password: password, captcha: captcha, remember: remember
+        )
+        if mode == .demo { resetContent() }
+        apply(session)
+        isSigningIn = false
+        Task { await refreshAll() }
+    }
+
+    func captchaImage(studentNumber: String) async -> String? {
+        await client.captchaImage(studentNumber: studentNumber)
+    }
+
+    func signOut() async {
+        if mode == .signedIn {
+            await client.signOut()
+            cache.clear()
+            WebSession.reset()
+            defaults.removeObject(forKey: Preference.pinned)
+        }
+        resetContent()
+        mode = .signedOut
+    }
+
+    func enterDemo() {
+        let now = AppClock.now
+        mode = .demo
+        name = DemoData.name
+        studentNumber = DemoData.studentNumber
+        timetable = Loadable(value: DemoData.timetable(now: now), updatedAt: now)
+        exams = Loadable(value: DemoData.exams(now: now), updatedAt: now)
+        balance = Loadable(value: DemoData.balance, updatedAt: now)
+        services = Loadable(value: DemoData.services, updatedAt: now)
+        pinned = Array(DemoData.services.prefix(8).map(\.id))
+    }
+
+    private func apply(_ session: SchoolSession) {
+        mode = .signedIn
+        name = session.name ?? "同学"
+        studentNumber = session.studentNumber
+    }
+
+    private func resetContent() {
+        timetable = Loadable()
+        exams = Loadable()
+        balance = Loadable()
+        services = Loadable()
+        pinned = []
+        homePath = []
+        tab = .home
+    }
+
+    private func loadCache() {
+        func restore<Value: Codable>(_ key: LocalCache.Key, as type: Value.Type) -> Loadable<Value> {
+            guard let entry = cache.load(key, as: type) else { return Loadable() }
+            return Loadable(value: entry.value, updatedAt: entry.savedAt)
+        }
+        timetable = restore(.timetable, as: Timetable.self)
+        exams = restore(.exams, as: ExamBoard.self)
+        balance = restore(.balance, as: CardBalance.self)
+        services = restore(.services, as: [SchoolService].self)
+    }
+
+    // MARK: 刷新
+
+    /// 下拉刷新用。界面更新时系统可能取消下拉手势的任务，放进独立任务里就不会半途而废。
+    func pullToRefresh(_ work: @escaping @MainActor (AppModel) async -> Void) async {
+        await Task { await work(self) }.value
+    }
+
+    func refreshAll() async {
+        guard mode == .signedIn else { return }
+        async let card: Void = refreshBalance()
+        async let list: Void = refreshServices()
+        // 课表和考试共用教务登录，先后进行，避免同时续票。
+        await refreshTimetable()
+        await refreshExams()
+        _ = await (card, list)
+    }
+
+    func refreshTimetable() async {
+        let client = self.client
+        await refresh(\.timetable, cacheKey: .timetable) { try await client.timetable() }
+    }
+
+    func refreshBalance() async {
+        let client = self.client
+        await refresh(\.balance, cacheKey: .balance) { try await client.cardBalance() }
+    }
+
+    func refreshServices() async {
+        let client = self.client
+        await refresh(\.services, cacheKey: .services) { try await client.services() }
+        // 第一次拿到服务列表时，挑几个常用的放到首页；之后由用户自己改。
+        if defaults.stringArray(forKey: Preference.pinned) == nil, let list = services.value, mode == .signedIn {
+            setPinned(DefaultPins.pick(from: list))
+        }
+    }
+
+    func refreshExams() async {
+        await refresh(\.exams, cacheKey: .exams) { [self] in
+            await prepareWeb()
+            do {
+                return try await ExamReader().read(now: AppClock.now)
+            } catch SchoolError.needLogin(let message) {
+                guard await client.forceRenewal() else { throw SchoolError.needLogin(message) }
+                await WebSession.push(await client.webCookies())
+                return try await ExamReader().read(now: AppClock.now)
+            }
+        }
+    }
+
+    private func refresh<Value: Codable>(
+        _ path: ReferenceWritableKeyPath<AppModel, Loadable<Value>>, cacheKey: LocalCache.Key,
+        load: @MainActor () async throws -> Value
+    ) async {
+        guard mode == .signedIn, !self[keyPath: path].isLoading else { return }
+        self[keyPath: path].isLoading = true
+        self[keyPath: path].error = nil
+        do {
+            let value = try await load()
+            // 等待期间可能已经退出登录，这时丢弃结果。
+            guard mode == .signedIn else { return }
+            let now = AppClock.now
+            self[keyPath: path] = Loadable(value: value, updatedAt: now)
+            cache.save(value, cacheKey, at: now)
+        } catch {
+            self[keyPath: path].isLoading = false
+            if !(error is CancellationError) {
+                self[keyPath: path].error = error as? SchoolError ?? .unavailable(SchoolError.describe(error))
+            }
+        }
+    }
+
+    var needsSignIn: Bool {
+        guard mode == .signedIn else { return false }
+        return [timetable.error, exams.error, balance.error, services.error].contains {
+            if case .needLogin = $0 { return true }
+            return false
+        }
+    }
+
+    // MARK: 常用服务
+
+    var pinnedServices: [SchoolService] {
+        let all = services.value ?? []
+        return pinned.compactMap { id in all.first { $0.id == id } }
+    }
+
+    static let pinLimit = 8
+
+    func togglePin(_ service: SchoolService) {
+        if pinned.contains(service.id) {
+            setPinned(pinned.filter { $0 != service.id })
+        } else if pinned.count >= Self.pinLimit {
+            notice = "首页最多放 \(Self.pinLimit) 个，先移出一个再加"
+        } else {
+            setPinned(pinned + [service.id])
+        }
+    }
+
+    func movePins(from source: IndexSet, to destination: Int) {
+        var ids = pinnedServices.map(\.id)
+        ids.move(fromOffsets: source, toOffset: destination)
+        setPinned(ids)
+    }
+
+    private func setPinned(_ ids: [String]) {
+        pinned = ids
+        if mode == .signedIn { defaults.set(ids, forKey: Preference.pinned) }
+    }
+
+    // MARK: 打开网页
+
+    func open(_ service: SchoolService) {
+        guard mode == .signedIn else {
+            notice = "演示模式不打开学校网页，登录后可用"
+            return
+        }
+        guard service.canOpen else {
+            notice = "学校没有给“\(service.name)”提供网页，暂时打不开"
+            return
+        }
+        web = WebRoute(title: service.name, url: service.url, service: service)
+    }
+
+    func openPage(_ title: String, _ url: String, agent: WebAgent = .campus, cardPage: SchoolLinks.CardPage? = nil) {
+        guard mode == .signedIn else {
+            notice = "演示模式不打开学校网页，登录后可用"
+            return
+        }
+        web = WebRoute(title: title, url: url, agent: agent, cardPage: cardPage)
+    }
+
+    /// 网页加载前调用：续期登录状态，再交给网页。
+    func prepareWeb() async {
+        await client.prepareForWeb()
+        await WebSession.push(await client.webCookies())
+    }
+
+    /// 准备好登录状态，返回真正要打开的地址。
+    func address(for route: WebRoute) async -> String {
+        await prepareWeb()
+        guard let service = route.service else { return route.url }
+        return service.signedURL(verify: await client.session?.verify)
+    }
+
+    /// 网页关闭后调用：网页里新产生的登录状态给原生请求接着用。
+    func finishWeb() async {
+        await client.absorb(await WebSession.pull())
+    }
+}

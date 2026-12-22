@@ -1,0 +1,462 @@
+import Foundation
+
+/// 学校接口的统一入口：登录、续期、课表、余额、服务列表。
+/// 登录与续期流程移植自 my-dut（GPL-3.0）的 WhistleAuth.kt、SessionRefresher.kt、WhistleHttp.kt。
+actor SchoolClient {
+    private let transport: HTTPTransport
+    private let store: CredentialStore
+    private let encryptor: PasswordEncryptor
+    private let device: DeviceProfile
+    private let now: @Sendable () -> Date
+
+    private var signer = WhistleSigner()
+    private(set) var session: SchoolSession?
+    private var jar = CookieJar()
+    /// 验证码和登录请求要落在同一个服务器会话里。
+    private var loginJar = CookieJar()
+    private var renewal: Task<Bool, Never>?
+    /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
+    private var renewalPausedUntil = Date.distantPast
+
+    private static let desktopAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    private static let mobileAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+        + "(KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36"
+
+    init(
+        transport: HTTPTransport, store: CredentialStore, encryptor: PasswordEncryptor,
+        device: DeviceProfile, now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        self.transport = transport
+        self.store = store
+        self.encryptor = encryptor
+        self.device = device
+        self.now = now
+    }
+
+    // MARK: 会话
+
+    /// 启动时从钥匙串恢复。
+    func restore() -> SchoolSession? {
+        session = store.loadSession()
+        rebuildCookies()
+        return session
+    }
+
+    func signOut() {
+        session = nil
+        jar.removeAll()
+        loginJar.removeAll()
+        store.saveSession(nil)
+        store.saveCredentials(nil)
+    }
+
+    private func adopt(_ session: SchoolSession) {
+        self.session = session
+        renewalPausedUntil = .distantPast
+        store.saveSession(session)
+        rebuildCookies()
+    }
+
+    private func rebuildCookies() {
+        guard let session else { return }
+        let fresh = session.cookies(now: now())
+        for name in Set(fresh.map(\.name)) { jar.removeAll(named: name) }
+        for cookie in fresh { jar.store(cookie, now: now()) }
+    }
+
+    func webCookies() -> [StoredCookie] { jar.cookies }
+
+    /// 网页里新产生的登录状态同步回来，原生请求就能接着用。
+    func absorb(_ cookies: [StoredCookie]) {
+        for cookie in cookies where cookie.domain == "dlut.edu.cn" || cookie.domain.hasSuffix(".dlut.edu.cn") {
+            jar.store(cookie, now: now())
+        }
+    }
+
+    // MARK: 登录
+
+    func login(studentNumber: String, password: String, captcha: String = "", remember: Bool) async throws -> SchoolSession {
+        let session = try await requestLogin(studentNumber: studentNumber, password: password, captcha: captcha)
+        adopt(session)
+        store.saveCredentials(remember ? Credentials(studentNumber: studentNumber, password: password) : nil)
+        return session
+    }
+
+    private func requestLogin(studentNumber: String, password: String, captcha: String) async throws -> SchoolSession {
+        guard let encrypted = try? encryptor.encrypt(password) else {
+            throw SchoolError.unavailable("密码加密失败，请重启应用后再试")
+        }
+        let query = FormEncoding.query([
+            ("m", "user"), ("a", "userLoginCas"), ("school", "dlut"),
+            ("student_number", studentNumber), ("password", encrypted),
+            ("client_id", device.clientID), ("device_type", "android"), ("app_version", "3.3.12"),
+            ("uid", "0"), ("platform", "android"), ("city_id", "10"), ("equipment_type", "phone"),
+            ("os_version", device.systemVersion), ("phone_type", device.model), ("stu_identity", ""),
+            ("verfiy_image_code", captcha), ("identity", "")
+        ])
+        guard let url = URL(string: SchoolLinks.api + "?" + query) else {
+            throw SchoolError.unavailable("登录请求没有生成，请检查学号")
+        }
+        var headers = ["User-Agent": "Android/\(device.systemVersion)", "Accept": "application/json"]
+        headers["Cookie"] = loginJar.header(for: url, now: now())
+        headers.merge(signer.headers(for: query, now: now())) { $1 }
+
+        let response = try await transport.send(HTTPRequest(url: url, headers: headers))
+        for cookie in response.setCookies { loginJar.store(cookie, now: now()) }
+        guard let root = JSON(text: response.body), root.object != nil else {
+            throw SchoolError.unavailable("学校服务器返回了看不懂的内容（\(response.status)），请稍后再试")
+        }
+        signer.calibrate(with: root)
+
+        let code = root["errcode"].int ?? root["status"].int ?? -1
+        guard code == 0 else { throw loginError(code, root) }
+
+        let data = root["data"]
+        let info = data["my_info"].object != nil ? data["my_info"] : data
+        guard let skey = info["skey"].string else {
+            throw SchoolError.unavailable("登录成功了，但学校没有返回登录凭据，请稍后再试")
+        }
+        loginJar.removeAll()
+        let current = now()
+        let tickets = data["tgtinfo"].array.flatMap { $0.isEmpty ? nil : data["tgtinfo"].raw }.flatMap(JSON.encode)
+        return SchoolSession(
+            skey: skey,
+            skeySavedAt: current,
+            skeyHours: data["expires_skey"].int ?? info["expires_skey"].int ?? 7,
+            verify: data["verify"].string ?? info["verify"].string,
+            tickets: tickets,
+            ticketsSavedAt: tickets == nil ? nil : current,
+            renewToken: data["pword"].string ?? info["pword"].string,
+            name: info["name"].string,
+            studentNumber: info["student_number"].string ?? studentNumber,
+            identity: info["identity"].string,
+            userID: info["user_id"].string
+        )
+    }
+
+    private func loginError(_ code: Int, _ root: JSON) -> SchoolError {
+        // 只有 60061 才是要验证码；密码错误时服务器也会顺手带一张图。
+        if code == 60061 { return .captchaRequired(root["data"]["image"].string ?? "") }
+        if let message = root["errmsg"].string { return .rejected(message) }
+        switch code {
+        case 94003, 401: return .rejected("学号或密码不对，请重新输入")
+        case 404: return .unavailable("学校服务器暂时不可用，请稍后再试")
+        default: return .rejected("登录失败（错误码 \(code)）")
+        }
+    }
+
+    /// 换一张验证码，返回 Base64 图片。
+    func captchaImage(studentNumber: String) async -> String? {
+        let body = FormEncoding.query([
+            ("verfiy_image_code", ""), ("type", "1"), ("student_number", studentNumber), ("school", "dlut"),
+            ("device_type", "android"), ("platform", "android"), ("uid", "0"), ("city_id", "10")
+        ])
+        guard let url = URL(string: SchoolLinks.api + "?m=user&a=checkVerifyImageCode") else { return nil }
+        var headers = [
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "User-Agent": "okhttp/4.12.0", "Accept": "application/json"
+        ]
+        headers["Cookie"] = loginJar.header(for: url, now: now())
+        headers.merge(signer.headers(for: body, now: now())) { $1 }
+        guard let response = try? await transport.send(HTTPRequest(url: url, method: "POST", headers: headers, body: body))
+        else { return nil }
+        for cookie in response.setCookies { loginJar.store(cookie, now: now()) }
+        return JSON(text: response.body)?["data"]["image"].string
+    }
+
+    // MARK: 续期
+
+    private func commonParams(_ session: SchoolSession) -> [(String, String)] {
+        var params = [
+            ("school", "dlut"), ("device_type", "android"), ("platform", "android"), ("uid", session.userID ?? "0"),
+            ("city_id", "10"), ("app_version", "3.3.12"), ("equipment_type", "phone"),
+            ("os_version", device.systemVersion), ("phone_type", device.model), ("stu_identity", "")
+        ]
+        params.append(("student_number", session.studentNumber))
+        if let identity = session.identity { params.append(("identity", identity)) }
+        if let verify = session.verify { params.append(("verify", verify)) }
+        return params
+    }
+
+    private func signedCall(_ params: [(String, String)]) async throws -> JSON? {
+        guard let session else { throw SchoolError.needLogin("请先登录") }
+        let taken = Set(params.map(\.0))
+        let query = FormEncoding.query(params + commonParams(session).filter { !taken.contains($0.0) })
+        guard let url = URL(string: SchoolLinks.api + "?" + query) else { return nil }
+        var headers = ["User-Agent": "Android/\(device.systemVersion)", "Accept": "application/json, text/plain, */*"]
+        headers["Cookie"] = jar.header(for: url, now: now())
+        headers.merge(signer.headers(for: query, now: now())) { $1 }
+        let response = try await transport.send(HTTPRequest(url: url, headers: headers))
+        let root = JSON(text: response.body)
+        signer.calibrate(with: root)
+        return response.isSuccess ? root : nil
+    }
+
+    /// skey 用到一半就换新的。换不到时继续用旧的，由后面的请求判断是否失效。
+    func renewKeyIfNeeded() async {
+        guard let session, session.skeyRefreshDue(at: now()) else { return }
+        guard let root = try? await signedCall([("m", "statistics"), ("a", "getSkeyInfo")]),
+              root["ret"].int == 0, let skey = root["data"]["skey"].string, var updated = self.session
+        else { return }
+        updated.skey = skey
+        updated.skeySavedAt = now()
+        if let hours = root["data"]["expires_skey"].int, hours > 0 { updated.skeyHours = hours }
+        adopt(updated)
+    }
+
+    /// 保证统一认证票据可用。返回 false 表示只能重新登录。
+    private func renewTickets(force: Bool) async -> Bool {
+        guard let session else { return false }
+        if !force {
+            if !session.ticketRefreshDue(at: now()) { return true }
+            if now() < renewalPausedUntil { return false }
+        }
+        if let renewal { return await renewal.value }
+        let task = Task { await performRenewal() }
+        renewal = task
+        let result = await task.value
+        renewal = nil
+        renewalPausedUntil = result ? .distantPast : now().addingTimeInterval(300)
+        return result
+    }
+
+    private func performRenewal() async -> Bool {
+        if let session, let tickets = session.tickets, let token = session.renewToken,
+           let root = try? await signedCall([
+               ("m", "user"), ("a", "checkCasService"), ("tgtinfo", tickets), ("pword", token),
+               ("student_number", session.studentNumber)
+           ]),
+           root["ret"].int == 0, root["data"]["code"].int != 401,
+           let list = root["data"]["tgtinfo"].array, !list.isEmpty,
+           let raw = root["data"]["tgtinfo"].raw, let encoded = JSON.encode(raw), var updated = self.session {
+            updated.tickets = encoded
+            updated.ticketsSavedAt = now()
+            if let token = root["data"]["pword"].string { updated.renewToken = token }
+            adopt(updated)
+            return true
+        }
+        return await signInAgain()
+    }
+
+    /// 用户允许保存密码时，凭据失效后静默重登一次。
+    private func signInAgain() async -> Bool {
+        guard let saved = store.loadCredentials() else { return false }
+        do {
+            adopt(try await requestLogin(studentNumber: saved.studentNumber, password: saved.password, captcha: ""))
+            return true
+        } catch SchoolError.rejected {
+            // 密码已经不对了（比如改过密码），删掉它，避免反复试错把账号锁住。
+            store.saveCredentials(nil)
+            return false
+        } catch {
+            return false
+        }
+    }
+
+    /// 打开学校网页或读教务数据前调用。续不上时旧票据可能还有效，所以不报错。
+    func prepareForWeb() async {
+        await renewKeyIfNeeded()
+        _ = await renewTickets(force: false)
+    }
+
+    func forceRenewal() async -> Bool { await renewTickets(force: true) }
+
+    // MARK: 课表
+
+    func timetable() async throws -> Timetable {
+        guard session != nil else { throw SchoolError.needLogin("请先登录") }
+        await prepareForWeb()
+        do {
+            return try await loadTimetable()
+        } catch SchoolError.needLogin(let message) {
+            guard await renewTickets(force: true) else { throw SchoolError.needLogin(message) }
+            return try await loadTimetable()
+        }
+    }
+
+    private func loadTimetable() async throws -> Timetable {
+        var page = try await follow(SchoolLinks.courseTable)
+        if page.isLoginPage {
+            _ = try await follow(SchoolLinks.academicLogin)
+            page = try await follow(SchoolLinks.courseTable)
+        }
+        try page.checkAcademic()
+        guard let info = TimetableParser.page(page.body) else {
+            throw SchoolError.unavailable("教务系统的课表页面变了，暂时读不出来，可以先用网页版")
+        }
+
+        let dataPage = try await follow(
+            "\(SchoolLinks.courseTable)/get-data?bizTypeId=\(info.businessType)&semesterId=\(FormEncoding.encode(info.semesterID))"
+        )
+        try dataPage.checkAcademic()
+        guard let data = TimetableParser.courseData(dataPage.body), let lessonIDs = data["lessonIds"].raw as? [Any] else {
+            throw SchoolError.unavailable("课表数据没读到，请稍后重试")
+        }
+        let current = now()
+        let firstMonday = data["currentWeek"].int.flatMap { week in
+            week > 0 ? SchoolCalendar.firstMonday(currentWeek: week, now: current) : nil
+        }
+        guard !lessonIDs.isEmpty else {
+            return Timetable(semesterName: info.semesterName, meetings: [], slots: TimeSlot.standard, firstMonday: firstMonday)
+        }
+
+        var slots = TimeSlot.standard
+        if let layout = data["timeTableLayoutId"].int ?? data["layoutId"].int,
+           let body = JSON.encode(["timeTableLayoutId": layout]),
+           let response = try? await follow(SchoolLinks.academicBase + "/ws/schedule-table/timetable-layout", json: body),
+           response.isSuccess {
+            slots = TimetableParser.slots(response.body) ?? slots
+        }
+
+        let person: Any = info.studentPersonID.flatMap { Int($0) } ?? NSNull()
+        let request: [String: Any] = [
+            "lessonIds": lessonIDs, "studentId": NSNull(), "stdPersonId": person, "weekIndex": NSNull()
+        ]
+        guard let body = JSON.encode(request) else { throw SchoolError.unavailable("课表数据没读到，请稍后重试") }
+        let datum = try await follow(SchoolLinks.academicBase + "/ws/schedule-table/datum", json: body)
+        try datum.checkAcademic()
+        guard let meetings = TimetableParser.meetings(datum.body, courseData: data, slots: slots) else {
+            throw SchoolError.unavailable("课表数据没读到，请稍后重试")
+        }
+        return Timetable(semesterName: info.semesterName, meetings: meetings, slots: slots, firstMonday: firstMonday)
+    }
+
+    /// 手动跟随跳转，每一跳都收下 Cookie。
+    private func follow(_ address: String, json: String? = nil, agent: String = desktopAgent, extra: [String: String] = [:]) async throws -> HTTPResponse {
+        guard var url = URL(string: address) else { throw SchoolError.unavailable("地址无效") }
+        var body = json
+        for _ in 0..<10 {
+            var headers = ["User-Agent": agent, "Accept": "application/json, text/html, */*", "Accept-Language": "zh-CN,zh;q=0.9"]
+            headers.merge(extra) { $1 }
+            headers["Cookie"] = jar.header(for: url, now: now())
+            if body != nil {
+                headers["Content-Type"] = "application/json;charset=UTF-8"
+                headers["Origin"] = "http://jxgl.dlut.edu.cn"
+                headers["Referer"] = SchoolLinks.courseTable
+                headers["X-Requested-With"] = "XMLHttpRequest"
+            }
+            let response = try await transport.send(
+                HTTPRequest(url: url, method: body == nil ? "GET" : "POST", headers: headers, body: body)
+            )
+            for cookie in response.setCookies { jar.store(cookie, now: now()) }
+            guard (300..<400).contains(response.status), let location = response.location,
+                  let next = URL(string: location, relativeTo: url)?.absoluteURL else { return response }
+            url = next
+            body = nil
+        }
+        throw SchoolError.unavailable("学校的登录跳转次数过多，请稍后重试")
+    }
+
+    // MARK: 玉兰卡
+
+    func cardBalance() async throws -> CardBalance {
+        guard session != nil else { throw SchoolError.needLogin("请先登录") }
+        await renewKeyIfNeeded()
+        do {
+            return try await requestBalance()
+        } catch SchoolError.needLogin(let message) {
+            guard await signInAgain() else { throw SchoolError.needLogin(message) }
+            return try await requestBalance()
+        }
+    }
+
+    private func requestBalance() async throws -> CardBalance {
+        var address = SchoolLinks.cardBalance
+        if let verify = session?.verify { address += "?verify=" + FormEncoding.encode(verify) }
+        let response = try await follow(address, agent: Self.mobileAgent, extra: ["Referer": "https://card.m.dlut.edu.cn/"])
+        if response.isSuccess {
+            if let balance = CardBalance.parse(response.body) { return balance }
+            // 令牌失效时这个接口也返回 200，只是带一个错误码。
+            if let code = JSON(text: response.body)?["errcode"].int, code != 0 {
+                throw SchoolError.needLogin("登录状态失效了，请重新登录")
+            }
+        }
+        throw SchoolError.unavailable("余额没读到，可能是学校接口暂时不可用，可以先打开网页版玉兰卡")
+    }
+
+    // MARK: 服务列表
+
+    func services() async throws -> [SchoolService] {
+        guard session != nil else { throw SchoolError.needLogin("请先登录") }
+        await renewKeyIfNeeded()
+        do {
+            return try await loadServices()
+        } catch SchoolError.needLogin(let message) {
+            guard await signInAgain() else { throw SchoolError.needLogin(message) }
+            return try await loadServices()
+        }
+    }
+
+    private static let pageSize = 45
+
+    private func loadServices() async throws -> [SchoolService] {
+        // 学校偶尔会改筛选参数，依次尝试几种写法。
+        let variants = [
+            "list_type=opening&type=popularity&category=all", "list_type=opening&type=time&category=all",
+            "list_type=opening", "list_type=all&type=popularity&category=all"
+        ]
+        for variant in variants {
+            var services: [SchoolService] = []
+            var offset = 0
+            for _ in 0..<10 {
+                guard let page = try await servicePage(variant, offset: offset), !page.services.isEmpty else { break }
+                let known = Set(services.map(\.id))
+                let fresh = page.services.filter { !known.contains($0.id) }
+                if fresh.isEmpty { break }
+                services += fresh
+                offset += Self.pageSize
+                if page.services.count < Self.pageSize { break }
+                if let total = page.total, total > 0, offset >= total { break }
+            }
+            if !services.isEmpty { return services }
+        }
+        throw SchoolError.unavailable("学校这次没有返回服务列表，请稍后重试")
+    }
+
+    private func servicePage(_ variant: String, offset: Int) async throws -> (services: [SchoolService], total: Int?)? {
+        guard let session else { throw SchoolError.needLogin("请先登录") }
+        var params: [(String, String)] = []
+        if let verify = session.verify { params.append(("verify", verify)) }
+        params += [("school", "dlut"), ("device_type", "android"), ("platform", "android"), ("uid", "0"), ("app_version", "3.3.12")]
+        if let userID = session.userID { params.append(("aid", userID)) }
+        params += [
+            ("city_id", "10"), ("identity", session.identity ?? "student"), ("stu_identity", ""),
+            ("student_number", session.studentNumber)
+        ]
+        let query = "m=app&a=opening&offset=\(offset)&limit=\(Self.pageSize)&\(variant)&" + FormEncoding.query(params)
+        guard let url = URL(string: SchoolLinks.api + "?" + query) else { return nil }
+        var headers = [
+            "Accept": "application/json", "User-Agent": "Android/\(device.systemVersion)",
+            "Cookie": "whistlekey=\(session.skey)", "trideskey": session.skey
+        ]
+        headers.merge(signer.headers(for: query, now: now())) { $1 }
+        let response = try await transport.send(HTTPRequest(url: url, headers: headers))
+        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
+        guard response.isSuccess, let root = JSON(text: response.body) else {
+            throw SchoolError.unavailable("服务列表暂时拉取不到，请稍后重试")
+        }
+        signer.calibrate(with: root)
+        let code = root["errcode"].int ?? 0
+        if code == 10000 || code == 10001 || (root["errmsg"].string ?? "").lowercased().contains("verify") {
+            throw SchoolError.needLogin("登录状态失效了，请重新登录")
+        }
+        guard code == 0, (root["ret"].int ?? 0) == 0 else { return nil }
+        return SchoolService.parsePage(root)
+    }
+}
+
+private extension HTTPResponse {
+    var isLoginPage: Bool {
+        let address = url.absoluteString
+        return address.contains("sso.dlut.edu.cn") || address.contains("/student/login")
+            || body.contains("<title>统一身份认证") || body.contains("统一身份认证平台") || body.contains("<title>登入页面")
+    }
+
+    func checkAcademic() throws {
+        if isLoginPage || status == 401 || status == 403 {
+            throw SchoolError.needLogin("教务系统的登录状态失效了，请重新登录")
+        }
+        if status >= 400 { throw SchoolError.unavailable("教务系统暂时不可用（\(status)），请稍后重试") }
+    }
+}

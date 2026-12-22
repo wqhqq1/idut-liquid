@@ -1,0 +1,334 @@
+import SwiftUI
+
+struct TimetableView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(Preference.timetableAsList) private var prefersList = false
+    @AppStorage(Preference.showWeekend) private var showWeekend = false
+    @State private var week: Int?
+    @State private var selected: CourseMeeting?
+
+    /// 辅助功能的大字号在七列格子里放不下，自动改用列表。
+    private var asList: Bool { prefersList || typeSize.isAccessibilitySize }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let table = model.timetable.value {
+                    schedule(table)
+                } else if model.timetable.isLoading {
+                    ProgressView("正在读取课表").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentUnavailableView {
+                        Label("课表还没读到", systemImage: "calendar.badge.exclamationmark")
+                    } description: {
+                        Text(model.timetable.error?.message ?? "点下面的按钮再试一次")
+                    } actions: {
+                        Button("重新读取") { Task { await model.refreshTimetable() } }.buttonStyle(.glassProminent)
+                        Button("打开网页版") { openWebVersion() }.buttonStyle(.glass)
+                    }
+                }
+            }
+            .background(Palette.page)
+        }
+        .sheet(item: $selected) { CourseDetail(meeting: $0) }
+    }
+
+    private func schedule(_ table: Timetable) -> some View {
+        let now = AppClock.now
+        let current = table.week(on: now)
+        let shown = week ?? current ?? 1
+        let days = showWeekend || table.meetings(inWeek: shown).contains { $0.weekday > 5 } ? 7 : 5
+        return Group {
+            if asList {
+                WeekList(table: table, week: shown, now: now, select: { selected = $0 })
+            } else {
+                WeekPager(table: table, days: days, week: $week, initial: shown, select: { selected = $0 })
+                    .safeAreaBar(edge: .top, spacing: 0) {
+                        WeekdayHeader(table: table, week: shown, days: days, now: now)
+                    }
+            }
+        }
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            if let current, current != shown {
+                Button("回到本周", systemImage: "arrow.uturn.backward") { go(to: current) }
+                    .buttonStyle(.glassProminent)
+                    .padding(16)
+                    .transition(.scale(scale: 0.95).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: shown == current)
+        .navigationTitle("第 \(shown) 周")
+        .navigationSubtitle(range(table, shown))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu {
+            Picker("选择周次", selection: Binding(get: { shown }, set: { go(to: $0) })) {
+                ForEach(1...table.weekCount, id: \.self) { number in
+                    Text(number == current ? "第 \(number) 周（本周）" : "第 \(number) 周").tag(number)
+                }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu("显示方式", systemImage: "ellipsis") {
+                    Toggle("列表显示", systemImage: "list.bullet", isOn: $prefersList)
+                    Toggle("总是显示周末", systemImage: "calendar", isOn: $showWeekend)
+                    Divider()
+                    Button("重新读取", systemImage: "arrow.clockwise") { Task { await model.refreshTimetable() } }
+                    Button("打开网页版", systemImage: "safari") { openWebVersion() }
+                }
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("上一周", systemImage: "chevron.left") { go(to: shown - 1) }.disabled(shown <= 1)
+                Button("下一周", systemImage: "chevron.right") { go(to: shown + 1) }.disabled(shown >= table.weekCount)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: shown)
+    }
+
+    private func go(to target: Int) {
+        withAnimation(.smooth(duration: 0.3)) { week = target }
+    }
+
+    private func openWebVersion() {
+        model.openPage("课表", SchoolLinks.courseTable, agent: .desktop)
+    }
+
+    private func range(_ table: Timetable, _ week: Int) -> String {
+        guard let start = table.date(week: week, weekday: 1), let end = table.date(week: week, weekday: 7) else {
+            return table.semesterName ?? ""
+        }
+        return "\(SchoolCalendar.monthDay(start)) – \(SchoolCalendar.monthDay(end))"
+    }
+}
+
+// MARK: 周视图
+
+private struct WeekPager: View {
+    var table: Timetable
+    var days: Int
+    @Binding var week: Int?
+    var initial: Int
+    var select: (CourseMeeting) -> Void
+
+    @ScaledMetric(relativeTo: .caption) private var unit: CGFloat = 62
+
+    /// 第一次显示就停在 `initial` 这一周，不用等出现后再滚过去。
+    private var position: Binding<Int?> {
+        Binding(get: { week ?? initial }, set: { if let value = $0 { week = value } })
+    }
+
+    var body: some View {
+        let metrics = GridMetrics(slots: table.slots, unit: unit)
+        ScrollView(.vertical) {
+            HStack(alignment: .top, spacing: 0) {
+                TimeRail(metrics: metrics)
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 0) {
+                        ForEach(1...table.weekCount, id: \.self) { number in
+                            WeekGrid(table: table, week: number, days: days, metrics: metrics, select: select)
+                                .containerRelativeFrame(.horizontal)
+                                .id(number)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: position)
+                .scrollIndicators(.hidden)
+                .frame(height: metrics.total)
+            }
+            .padding(.vertical, 8)
+            .padding(.trailing, 6)
+        }
+    }
+}
+
+private struct TimeRail: View {
+    var metrics: GridMetrics
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(metrics.slots, id: \.index) { slot in
+                VStack(spacing: 2) {
+                    Text("\(slot.index)").font(.footnote.weight(.semibold))
+                    Text(slot.startText).font(.caption2).foregroundStyle(.secondary)
+                    Text(slot.endText).font(.caption2).foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .frame(width: GridMetrics.rail, height: metrics.unit)
+                .offset(y: metrics.top(slot.index))
+            }
+        }
+        .frame(width: GridMetrics.rail, height: metrics.total, alignment: .topLeading)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct WeekGrid: View {
+    var table: Timetable
+    var week: Int
+    var days: Int
+    var metrics: GridMetrics
+    var select: (CourseMeeting) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let column = proxy.size.width / CGFloat(days)
+            ZStack(alignment: .topLeading) {
+                ForEach(metrics.slots, id: \.index) { slot in
+                    Rectangle()
+                        .fill(Color(uiColor: .separator).opacity(0.35))
+                        .frame(height: 0.5)
+                        .offset(y: metrics.top(slot.index))
+                }
+                ForEach(table.meetings(inWeek: week).filter { $0.weekday <= days }) { meeting in
+                    Button { select(meeting) } label: {
+                        CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: column > 92)
+                    }
+                    .buttonStyle(PressScale())
+                    .frame(width: column - 4, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
+                    .offset(x: CGFloat(meeting.weekday - 1) * column + 2, y: metrics.top(meeting.startUnit) + 2)
+                }
+                NowLine(table: table, week: week, days: days, column: column, metrics: metrics)
+            }
+        }
+        .frame(height: metrics.total)
+    }
+}
+
+private struct CourseBlock: View {
+    var meeting: CourseMeeting
+    var tint: Palette.Tint
+    var roomy: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(meeting.name)
+                .font((roomy ? Font.subheadline : .caption).weight(.semibold))
+                .lineLimit(roomy ? 3 : 4)
+            if let room = meeting.room {
+                Text(room).font(roomy ? .caption : .caption2).lineLimit(3).opacity(0.85)
+            }
+            Spacer(minLength: 0)
+        }
+        .multilineTextAlignment(.leading)
+        .minimumScaleFactor(0.8)
+        .foregroundStyle(tint.text)
+        .padding(roomy ? 9 : 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(tint.fill, in: .rect(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(SchoolCalendar.weekdayName(meeting.weekday))，\(meeting.unitsText)，\(meeting.name)，\(meeting.room ?? "")")
+    }
+}
+
+/// 今天这一列里的当前时刻。
+private struct NowLine: View {
+    var table: Timetable
+    var week: Int
+    var days: Int
+    var column: CGFloat
+    var metrics: GridMetrics
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let now = AppClock.adjust(context.date)
+            let weekday = SchoolCalendar.weekday(of: now)
+            let parts = SchoolCalendar.calendar.dateComponents([.hour, .minute], from: now)
+            if table.week(on: now) == week, weekday <= days,
+               let y = metrics.offset(minute: (parts.hour ?? 0) * 60 + (parts.minute ?? 0)) {
+                HStack(spacing: 0) {
+                    Circle().frame(width: 7, height: 7)
+                    Rectangle().frame(height: 1.5)
+                }
+                .foregroundStyle(.red)
+                .frame(width: column)
+                .offset(x: CGFloat(weekday - 1) * column, y: y - 3.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+private struct WeekdayHeader: View {
+    var table: Timetable
+    var week: Int
+    var days: Int
+    var now: Date
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: GridMetrics.rail, height: 1)
+            ForEach(1...days, id: \.self) { weekday in
+                let date = table.date(week: week, weekday: weekday)
+                let isToday = date.map { SchoolCalendar.days(from: $0, to: now) == 0 } ?? false
+                VStack(spacing: 3) {
+                    Text(SchoolCalendar.weekdayName(weekday)).font(.caption).foregroundStyle(isToday ? AnyShapeStyle(Palette.accent) : AnyShapeStyle(.secondary))
+                    if let date {
+                        Text("\(SchoolCalendar.calendar.component(.day, from: date))")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(isToday ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                            .frame(width: 28, height: 28)
+                            .background(isToday ? AnyShapeStyle(Color(red: 0.043, green: 0.373, blue: 0.745)) : AnyShapeStyle(.clear), in: .circle)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.trailing, 6)
+        .padding(.bottom, 6)
+    }
+}
+
+// MARK: 列表视图
+
+private struct WeekList: View {
+    var table: Timetable
+    var week: Int
+    var now: Date
+    var select: (CourseMeeting) -> Void
+
+    var body: some View {
+        let meetings = table.meetings(inWeek: week)
+        List {
+            ForEach(1...7, id: \.self) { weekday in
+                let today = meetings.filter { $0.weekday == weekday }
+                if !today.isEmpty {
+                    Section {
+                        ForEach(today) { meeting in
+                            Button { select(meeting) } label: { row(meeting) }.foregroundStyle(.primary)
+                        }
+                    } header: {
+                        Text(title(weekday))
+                    }
+                }
+            }
+        }
+        .overlay {
+            if meetings.isEmpty { ContentUnavailableView("这一周没有课", systemImage: "sun.max") }
+        }
+    }
+
+    private func title(_ weekday: Int) -> String {
+        let name = SchoolCalendar.weekdayName(weekday)
+        guard let date = table.date(week: week, weekday: weekday) else { return name }
+        return "\(name) \(SchoolCalendar.monthDay(date))" + (SchoolCalendar.days(from: date, to: now) == 0 ? "（今天）" : "")
+    }
+
+    private func row(_ meeting: CourseMeeting) -> some View {
+        HStack(spacing: 12) {
+            Capsule().fill(table.tint(for: meeting.name).solid).frame(width: 4)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(meeting.name).font(.body.weight(.semibold))
+                Text("\(table.timeText(for: meeting)) · \(meeting.room ?? "地点未公布")").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}

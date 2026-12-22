@@ -1,0 +1,42 @@
+# 用 Xcode 26 编译 Playground 工程，再在模拟器里逐页截图。
+# 私有仓库的 macOS 时间按 10 倍计费，所以只在应用代码有变化时才跑。
+name: 编译与截图
+
+on:
+  push:
+    branches: [main]
+    paths: ["iDUT.swiftpm/**", ".github/workflows/preview.yml", "tools/ci/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        run: tools/ci/build.sh
+
+      - name: 截图
+        run: tools/ci/screenshots.sh
+
+      - name: 保存结果
+        if: always()
+        run: tools/ci/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 截图
+          path: out/
+          retention-days: 14
