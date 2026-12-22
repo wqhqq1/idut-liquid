@@ -103,6 +103,7 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(RechargeResult.parse(waiting), .pending("支付订单查询中"))
         XCTAssertEqual(RechargeResult.parse("<p>充值成功</p>"), .paid)
         XCTAssertEqual(RechargeResult.parse(""), .pending(nil))
+        XCTAssertEqual(RechargeResult.parse("<p>支付订单查询中</p><p>支付成功后请返回</p>"), .pending(nil))
     }
 
     func testAlipayReturnsToThisApp() {

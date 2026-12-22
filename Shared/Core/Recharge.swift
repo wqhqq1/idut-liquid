@@ -83,7 +83,9 @@ enum RechargeResult: Equatable, Sendable {
 
     static func parse(_ page: String) -> RechargeResult {
         let text = HTMLTag.plainText(page)
-        if ["支付成功", "充值成功", "交易成功"].contains(where: text.contains) { return .paid }
+        // 网页上可能写着“支付成功后请返回”之类的提示，所以同时有失败或查询中的字样时不算。
+        let isUndecided = ["失败", "查询中", "处理中", "未支付", "未付款", "等待"].contains(where: text.contains)
+        if !isUndecided, ["支付成功", "充值成功", "交易成功"].contains(where: text.contains) { return .paid }
         let reason = text.range(of: "失败原因：").map { text[$0.upperBound...].split(separator: " ").first.map(String.init) } ?? nil
         return .pending(reason)
     }
