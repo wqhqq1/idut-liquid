@@ -59,10 +59,10 @@ private struct ExamCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                Label(time, systemImage: "clock")
-                Label(exam.place ?? "地点待定", systemImage: "mappin.and.ellipse")
-                if let seat = exam.seat { Label("座位 \(seat)", systemImage: "chair") }
-                if let note = [exam.kind, exam.status, exam.remark].compactMap({ $0 }).first { Label(note, systemImage: "info.circle") }
+                FactLine(time, "clock")
+                FactLine(exam.place ?? "地点待定", "mappin.and.ellipse")
+                if let seat = exam.seat { FactLine("座位 \(seat)", "chair") }
+                if let note = [exam.kind, exam.status, exam.remark].compactMap({ $0 }).first { FactLine(note, "info.circle") }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -75,5 +75,23 @@ private struct ExamCard: View {
         guard let start = exam.start else { return exam.timeText }
         let day = "\(SchoolCalendar.monthDay(start)) \(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: start)))"
         return "\(day) \(SchoolCalendar.time(start))" + (exam.end.map { " – \(SchoolCalendar.time($0))" } ?? "")
+    }
+}
+
+/// 图标占同样的宽度，几行文字才能对齐。
+private struct FactLine: View {
+    var text: String
+    var symbol: String
+
+    init(_ text: String, _ symbol: String) {
+        self.text = text
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).frame(minWidth: 22).accessibilityHidden(true)
+            Text(text)
+        }
     }
 }

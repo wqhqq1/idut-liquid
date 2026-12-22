@@ -216,6 +216,8 @@ struct SessionRow: View {
     var tint: Palette.Tint
     var now: Date
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var isPast: Bool { session.end <= now }
     private var isCurrent: Bool { session.start <= now && now < session.end }
 
@@ -236,7 +238,8 @@ struct SessionRow: View {
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 4)
-            if isCurrent {
+            // 特大字号时课程名更要紧，“上课中”由底部的课程条来说。
+            if isCurrent && !typeSize.isAccessibilitySize {
                 Text("上课中")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(tint.text)

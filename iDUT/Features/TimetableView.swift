@@ -248,7 +248,7 @@ private struct NowLine: View {
                     Rectangle().frame(height: 1.5).opacity(onlyDot ? 0 : 1)
                 }
                 .foregroundStyle(.red)
-                .frame(width: column)
+                .frame(width: column - 4, alignment: .leading)
                 .offset(x: CGFloat(weekday - 1) * column, y: y - 3.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
