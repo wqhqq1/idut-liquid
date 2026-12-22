@@ -10,6 +10,8 @@ extension Palette {
 /// 锁屏上的样子。
 struct WaterCodeBanner: View {
     var code: WaterCode
+    /// 过了停用时间。应用在后台时没法把它收掉，只能先标明。
+    var isExpired = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -17,14 +19,14 @@ struct WaterCodeBanner: View {
                 Image(systemName: "shower.fill").foregroundStyle(Palette.water)
                 Text("洗浴用水码").font(.subheadline.weight(.semibold))
                 Spacer()
-                Text(code.validityText).font(.caption).foregroundStyle(.white.opacity(0.75))
+                Text(isExpired ? "已停用" : code.validityText).font(.caption).foregroundStyle(.white.opacity(0.75))
             }
             HStack(alignment: .center) {
-                WaterCodeDigits(code: code, size: 46)
+                WaterCodeDigits(code: code, size: 46).opacity(isExpired ? 0.4 : 1)
                 Spacer(minLength: 12)
                 DoneButton()
             }
-            Text("按“确认”后输入，再按“确认”暂停，按“取消”结束")
+            Text(isExpired ? "这个码不能再用了" : "按“确认”后输入，再按“确认”暂停，按“取消”结束")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.75))
         }
@@ -36,6 +38,7 @@ struct WaterCodeBanner: View {
 /// Apple Watch 智能叠放和 CarPlay 用的小尺寸。只留码，尽量大。
 struct WaterCodeCompactCard: View {
     var code: WaterCode
+    var isExpired = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -43,10 +46,11 @@ struct WaterCodeCompactCard: View {
                 Image(systemName: "shower.fill").foregroundStyle(Palette.water)
                 Text("用水码").fontWeight(.semibold)
                 Spacer(minLength: 0)
-                Text(code.validityText).foregroundStyle(.secondary)
+                Text(isExpired ? "已停用" : code.validityText).foregroundStyle(.secondary)
             }
             .font(.caption2)
             WaterCodeDigits(code: code, size: 34)
+                .opacity(isExpired ? 0.4 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         }
         .padding(.horizontal, 12)
@@ -57,10 +61,11 @@ struct WaterCodeCompactCard: View {
 /// 灵动岛展开后的主体。
 struct WaterCodeIslandBody: View {
     var code: WaterCode
+    var isExpired = false
 
     var body: some View {
         HStack(alignment: .center) {
-            WaterCodeDigits(code: code, size: 42).foregroundStyle(.white)
+            WaterCodeDigits(code: code, size: 42).foregroundStyle(.white).opacity(isExpired ? 0.4 : 1)
             Spacer(minLength: 12)
             DoneButton()
         }

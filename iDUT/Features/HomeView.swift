@@ -292,6 +292,7 @@ private struct BalanceTile: View {
                 Spacer(minLength: 4)
                 if let balance = model.balance.value {
                     BalanceText(amount: balance.amount, size: 30)
+                    Text("今日支出 " + spent).font(.subheadline.weight(.medium)).monospacedDigit()
                     Text(updated).font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text(model.balance.isLoading ? "读取中" : "没读到").font(.title3.weight(.semibold))
@@ -302,6 +303,11 @@ private struct BalanceTile: View {
             .card()
         }
         .buttonStyle(PressScale())
+    }
+
+    private var spent: String {
+        if let amount = model.trades.value?.spending?.amount(on: now) { return amount }
+        return model.trades.isLoading ? "读取中" : model.trades.error == nil ? "待更新" : "没读到"
     }
 
     private var updated: String {

@@ -20,6 +20,9 @@ actor SchoolClient {
     private var renewalPausedUntil = Date.distantPast
     /// 卡系统的通行证，只在内存里，过期就重新登录一次。
     var cardPass: CardPass?
+    var cardEntry: Task<CardPass, any Error>?
+    /// 最近一次读到的浴室和开放时间。
+    var bathroom = Bathroom.usual
 
     static let desktopAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"

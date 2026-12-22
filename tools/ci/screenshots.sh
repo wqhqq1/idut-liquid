@@ -53,6 +53,9 @@ phone_shots() {
   shot "$phone" 13-signin 17:30 -startSignIn YES
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
+  shot "$phone" 19-card-filter 20:10 -demo YES -startPage card -startTradeFilter panel
+  shot "$phone" 20-card-range 20:10 -demo YES -startPage card -startTradeFilter range
+  shot "$phone" 14-card-closed 23:55 -demo YES -startPage card
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。
   sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6

@@ -42,7 +42,7 @@ enum DemoData {
             }
         }
         trades.append(CardTrade(merchant: "网上充值", cents: 20_000, date: today.addingTimeInterval(-1440 * 60 + 20 * 3600 + 540), kind: "充值"))
-        return TradeLog(trades: trades.filter { $0.date <= now }.sorted { $0.date > $1.date }, since: TradeLog.start(before: now))
+        return TradeLog(trades: trades.filter { $0.date <= now }.sorted { $0.date > $1.date }, since: TradeLog.start(before: now), until: now)
     }
 
     private static func zipText(_ start: Date?, _ end: Date?) -> String {

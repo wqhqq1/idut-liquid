@@ -2,36 +2,55 @@ import SwiftUI
 
 struct CardView: View {
     @Environment(AppModel.self) private var model
+    @State private var isFiltering = UserDefaults.standard.string(forKey: Preference.startTradeFilter) == "panel"
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: isFiltering) { _, isOpen in
+                    if isOpen { withAnimation(.smooth) { proxy.scrollTo(TradeList.anchor, anchor: .top) } }
+                }
+                .task {
+                    // 自动截图用。
+                    guard UserDefaults.standard.string(forKey: Preference.startTradeFilter) != nil else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    proxy.scrollTo(TradeList.anchor, anchor: .top)
+                }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(spacing: 20) {
                 MagnoliaCard()
                 if let code = model.waterCode { WaterCodePanel(code: code) }
-                GlassEffectContainer(spacing: 12) {
-                    VStack(spacing: 12) {
-                        Button { open("付款码", .payCode) } label: {
-                            Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent).tint(Palette.action)
-                        HStack(spacing: 12) {
-                            Button { open("充值", .recharge) } label: {
-                                Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                VStack(spacing: 0) {
+                    GlassEffectContainer(spacing: 12) {
+                        VStack(spacing: 12) {
+                            Button { open("付款码", .payCode) } label: {
+                                Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                             }
-                            Button { Task { await model.requestWaterCode() } } label: {
-                                Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
+                            .buttonStyle(.glassProminent).tint(Palette.action)
+                            HStack(spacing: 12) {
+                                Button { open("充值", .recharge) } label: {
+                                    Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                                }
+                                Button { Task { await model.requestWaterCode() } } label: {
+                                    Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
+                                }
+                                .disabled(model.isFetchingWaterCode)
                             }
-                            .disabled(model.isFetchingWaterCode)
+                            .buttonStyle(.glass)
                         }
-                        .buttonStyle(.glass)
+                        .controlSize(.large)
+                        .font(.body.weight(.semibold))
                     }
-                    .controlSize(.large)
-                    .font(.body.weight(.semibold))
+                    WaterHoursNote()
                 }
                 if let error = model.balance.error {
                     LoadIssue(error: error) { await model.refreshBalance() }
                 }
-                TradeList()
+                TradeList(isFiltering: $isFiltering)
             }
             .padding(16)
             .frame(maxWidth: 480)
@@ -47,6 +66,7 @@ struct CardView: View {
                 async let balance: Void = model.refreshBalance()
                 await model.checkWaterCode()
                 await model.refreshTrades()
+                await model.reloadTradeRange()
                 await balance
             }
         }
@@ -65,6 +85,23 @@ struct CardView: View {
 
     private func open(_ title: String, _ page: SchoolLinks.CardPage) {
         model.openPage(title, SchoolLinks.cardHome, cardPage: page)
+    }
+}
+
+/// 浴室停用的时段，说明几点以后能申请。
+private struct WaterHoursNote: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            if let notice = model.bathroom.closedNotice(at: AppClock.adjust(context.date)) {
+                Label(notice, systemImage: "moon.zzz.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 14)
+            }
+        }
     }
 }
 

@@ -6,23 +6,27 @@ import WidgetKit
 struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
+    var spending: DaySpending?
     var now: Date
     var family: WidgetFamily
 
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, updated: updated)
-            case .accessoryInline: Label("余额 ¥\(balance.amount)", systemImage: "creditcard")
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated)
+            case .accessoryInline: Label("余额 ¥\(balance.amount)" + (spentAmount.map { " · 今日 \($0)" } ?? ""), systemImage: "creditcard")
             case .accessoryCircular: CircularBalance(balance: balance)
-            case .accessoryRectangular: RectangularBalance(balance: balance, updated: updated)
-            default: SmallBalance(balance: balance, updated: updated)
+            case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
+            default: SmallBalance(balance: balance, spent: spent, updated: updated)
             }
         } else {
             WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
                 .foregroundStyle(family == .systemSmall || family == .systemMedium ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         }
     }
+
+    private var spentAmount: String? { spending?.amount(on: now) }
+    private var spent: String { "今日支出 " + (spentAmount ?? "待更新") }
 
     private var updated: String {
         guard let readAt else { return "" }
@@ -46,6 +50,7 @@ private struct RefreshButton: View {
 
 private struct SmallBalance: View {
     var balance: CardBalance
+    var spent: String
     var updated: String
 
     var body: some View {
@@ -57,6 +62,7 @@ private struct SmallBalance: View {
             }
             Spacer(minLength: 0)
             BalanceText(amount: balance.amount, size: 32).widgetAccentable()
+            Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             Text(updated).font(.caption2).opacity(0.85)
         }
         .foregroundStyle(.white)
@@ -66,11 +72,12 @@ private struct SmallBalance: View {
 
 private struct MediumBalance: View {
     var balance: CardBalance
+    var spent: String
     var updated: String
 
     var body: some View {
         HStack(spacing: 16) {
-            SmallBalance(balance: balance, updated: updated)
+            SmallBalance(balance: balance, spent: spent, updated: updated)
             VStack(spacing: 8) {
                 shortcut("付款码", "qrcode", AppLink.payCode)
                 shortcut("用水码", "shower.fill", AppLink.waterCode)
@@ -113,13 +120,13 @@ private struct CircularBalance: View {
 
 private struct RectangularBalance: View {
     var balance: CardBalance
-    var updated: String
+    var detail: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
             Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
-            Text(updated).font(.caption2).foregroundStyle(.secondary)
+            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

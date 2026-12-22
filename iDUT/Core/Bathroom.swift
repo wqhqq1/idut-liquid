@@ -2,6 +2,9 @@ import Foundation
 
 /// 学校浴室的编号和开放时间。
 struct Bathroom: Equatable, Sendable {
+    /// 还没从学校读到时用的，时间是学校页面上写的。
+    static let usual = Bathroom(code: "")
+
     var code: String
     var opensAt = "00:30"
     var closesAt = "23:50"
@@ -9,7 +12,6 @@ struct Bathroom: Equatable, Sendable {
     /// 学校只会给一个浴室，网页也只取第一个。
     static func parse(_ result: JSON) -> Bathroom? {
         guard let item = result["data"].array?.first, let code = item["bathroomcode"].string else { return nil }
-        let usual = Bathroom(code: code)
         return Bathroom(
             code: code, opensAt: item["businessopentime"].string ?? usual.opensAt, closesAt: item["businessclosetime"].string ?? usual.closesAt
         )
@@ -23,9 +25,12 @@ struct Bathroom: Equatable, Sendable {
         return calendar.date(byAdding: .minute, value: parts[0] * 60 + parts[1], to: calendar.startOfDay(for: day))
     }
 
-    func isOpen(at now: Date) -> Bool {
-        guard let opens = Self.moment(opensAt, on: now), let closes = Self.moment(closesAt, on: now) else { return true }
-        return now >= opens && now < closes
+    /// 不能申请的时段里给用户的说明。开放时为空。
+    func closedNotice(at now: Date) -> String? {
+        guard let opens = Self.moment(opensAt, on: now), let closes = Self.moment(closesAt, on: now) else { return nil }
+        if now < opens { return "用水码 \(opensAt) 才开放，到时候再来申请" }
+        if now >= closes { return "今天的用水码 \(closesAt) 已停用，明天 \(opensAt) 以后可以申请新的" }
+        return nil
     }
 
     /// 从申请记录里找今天的码。记录里有以前的，所以要核对日期。
@@ -47,7 +52,7 @@ extension SchoolClient {
     /// 今天已经申请到的码，没申请过时为空。只读，不会用掉今天的机会。
     func todaysWaterCode() async throws -> WaterCode? {
         // 读不到开放时间也不要紧，按平时的来。
-        let bathroom = (try? await bathroom()) ?? Bathroom(code: "")
+        let bathroom = (try? await readBathroom()) ?? bathroom
         return try await todaysWaterCode(at: bathroom)
     }
 
@@ -56,20 +61,19 @@ extension SchoolClient {
         return bathroom.todaysCode(in: orders, now: now())
     }
 
-    private func bathroom() async throws -> Bathroom {
-        guard let bathroom = Bathroom.parse(try await askCard("/bathroom/queryBoilingBathroom", [:])) else {
+    private func readBathroom() async throws -> Bathroom {
+        guard let found = Bathroom.parse(try await askCard("/bathroom/queryBoilingBathroom", [:])) else {
             throw SchoolError.unavailable("没读到浴室的开放时间，请稍后重试")
         }
-        return bathroom
+        bathroom = found
+        return found
     }
 
-    /// 今天有码就用现成的，没有才申请。学校一天只给一次。
+    /// 今天有码就用现成的，没有才申请。学校一天只给一次。停用以后，今天的码也不能再用。
     func waterCode() async throws -> (code: WaterCode, isNew: Bool) {
-        let bathroom = try await bathroom()
+        let bathroom = try await readBathroom()
+        if let notice = bathroom.closedNotice(at: now()) { throw SchoolError.unavailable(notice) }
         if let code = try await todaysWaterCode(at: bathroom) { return (code, false) }
-        guard bathroom.isOpen(at: now()) else {
-            throw SchoolError.unavailable("现在不能申请，用水码的申请和使用时间是 \(bathroom.opensAt) 到 \(bathroom.closesAt)")
-        }
         let reply = try await replyFromCard("/bathroom/orderBathroom", [
             "orderbegintime": bathroom.opensAt, "orderendtime": bathroom.closesAt, "orderdate": CardTrade.dayText(now()),
             "verficationtype": "1", "validtype": "0", "bathroomcode": bathroom.code, "usertype": "1"

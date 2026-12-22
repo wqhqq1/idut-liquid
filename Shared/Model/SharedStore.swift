@@ -1,10 +1,11 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表和余额，不含姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额和当天支出的合计，不含姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
     var balanceReadAt: Date?
+    var spending: DaySpending?
     var isDemo = false
 }
 

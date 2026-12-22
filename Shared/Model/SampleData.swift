@@ -3,6 +3,7 @@ import Foundation
 /// 演示模式和小组件预览用的示例。全部是编的，不对应任何真实的课程安排或余额。
 enum SampleData {
     static let balance = CardBalance(amount: "128.60", reportedAt: nil)
+    static func spending(now: Date) -> DaySpending { DaySpending(cents: 2130, readAt: now) }
     static let week = 17
 
     static func timetable(now: Date) -> Timetable {

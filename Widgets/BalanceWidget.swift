@@ -7,7 +7,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("看余额，点右上角刷新。中号还能直接打开付款码和用水码。")
+        .description("看余额和当天支出，点右上角刷新。中号还能直接打开付款码和用水码。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 
@@ -15,24 +15,30 @@ struct BalanceWidget: Widget {
         var date: Date
         var balance: CardBalance?
         var readAt: Date?
+        var spending: DaySpending?
     }
 
     struct Provider: TimelineProvider {
-        func placeholder(in context: Context) -> Entry { Entry(date: .now, balance: SampleData.balance, readAt: .now) }
+        func placeholder(in context: Context) -> Entry { 
+            Entry(date: .now, balance: SampleData.balance, readAt: .now, spending: SampleData.spending(now: .now))
+        }
 
         func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
             let entry = current()
             completion(entry.balance == nil && context.isPreview ? placeholder(in: context) : entry)
         }
 
-        /// 余额由应用读取后写进共享存储，这里只负责显示，隔天再刷一次好让日期准确。
+        /// 余额由应用读取后写进共享存储，这里只负责显示。零点再换一次，昨天的支出不能留到今天。
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-            completion(Timeline(entries: [current()], policy: .after(WaterCode.endOfDay(.now))))
+            let entry = current()
+            var tomorrow = entry
+            tomorrow.date = WaterCode.endOfDay(entry.date)
+            completion(Timeline(entries: [entry, tomorrow], policy: .never))
         }
 
         private func current() -> Entry {
             let snapshot = SharedStore().load()
-            return Entry(date: .now, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt)
+            return Entry(date: .now, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending)
         }
     }
 }
@@ -42,7 +48,7 @@ private struct BalanceEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, now: entry.date, family: family)
+        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, now: entry.date, family: family)
             .containerBackground(for: .widget) { MagnoliaArt() }
             .widgetURL(AppLink.card.url)
     }

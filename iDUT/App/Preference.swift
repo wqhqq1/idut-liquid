@@ -13,6 +13,8 @@ enum Preference {
     static let startPage = "startPage"
     static let startSignIn = "startSignIn"
     static let startWaterCode = "startWaterCode"
+    /// panel 展开筛选，range 直接筛出最近一周。
+    static let startTradeFilter = "startTradeFilter"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {
@@ -52,4 +54,7 @@ enum AppClock {
     static var now: Date { adjust(Date()) }
 
     static func adjust(_ date: Date) -> Date { date.addingTimeInterval(offset) }
+
+    /// 交给系统的时间要换回真实时间。
+    static func systemDate(for date: Date) -> Date { date.addingTimeInterval(-offset) }
 }

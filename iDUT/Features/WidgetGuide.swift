@@ -16,7 +16,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("课表", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -64,7 +64,7 @@ struct WidgetGuide: View {
     }
 
     private func balance(_ family: WidgetFamily, _ now: Date) -> some View {
-        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, now: now, family: family)
+        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, now: now, family: family)
     }
 
     private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {

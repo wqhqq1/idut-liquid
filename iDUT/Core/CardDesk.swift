@@ -43,8 +43,17 @@ enum HTMLInput {
 /// 卡系统：登录、收发请求和流水。流程和学校网页自己的程序一致。
 extension SchoolClient {
     /// 学校 App 打开玉兰卡时，服务器会按登录凭据预填一张登录表单，网页马上自动提交。这里做同样的两步。
+    /// 几处同时要用时只登录一次。
     private func enterCard() async throws -> CardPass {
         if let cardPass { return cardPass }
+        if let cardEntry { return try await cardEntry.value }
+        let entry = Task { try await openCard() }
+        cardEntry = entry
+        defer { cardEntry = nil }
+        return try await entry.value
+    }
+
+    private func openCard() async throws -> CardPass {
         await renewKeyIfNeeded()
         let agent = WebAgent.campus.userAgent
         var page = try await follow(SchoolLinks.cardHome, agent: agent)
@@ -80,12 +89,15 @@ extension SchoolClient {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         var problem = "登录状态失效了，请重新登录"
         for _ in 0..<3 {
+            var used: CardPass?
             do {
-                return try await sendToCard(path, params, pass: enterCard())
+                let pass = try await enterCard()
+                used = pass
+                return try await sendToCard(path, params, pass: pass)
             } catch SchoolError.needLogin(let message) {
                 problem = message
-                if cardPass != nil {
-                    cardPass = nil
+                if let used {
+                    if cardPass == used { cardPass = nil }
                 } else if await !signInAgain() {
                     break
                 }

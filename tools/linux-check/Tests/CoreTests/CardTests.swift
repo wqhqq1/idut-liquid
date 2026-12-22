@@ -192,12 +192,63 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(card.log.filter { $0 == "POST /bathroom/orderBathroom" }.count, 1)
     }
 
-    func testDoesNotApplyWhenClosed() async throws {
-        for time in ["2026-12-22 23:50:00", "2026-12-22 00:29:59"] {
-            do { _ = try await signedIn(now: time).waterCode(); XCTFail() }
-            catch { XCTAssertEqual(error as? SchoolError, .unavailable("现在不能申请，用水码的申请和使用时间是 00:30 到 23:50")) }
+    func testExplainsClosedHoursAndUsesNoExpiredCode() async throws {
+        // 今天申请过，但已经过了停用时间：不能再拿出来用。
+        card.orders.insert(("2026-12-22 18:30:00", "246810"), at: 0)
+        let late = "今天的用水码 23:50 已停用，明天 00:30 以后可以申请新的"
+        let early = "用水码 00:30 才开放，到时候再来申请"
+        for (time, notice) in [("2026-12-22 23:50:00", late), ("2026-12-22 23:52:07", late), ("2026-12-22 00:00:00", early), ("2026-12-22 00:29:59", early)] {
+            do { _ = try await signedIn(now: time).waterCode(); XCTFail(time) }
+            catch { XCTAssertEqual(error as? SchoolError, .unavailable(notice)) }
         }
         XCTAssertFalse(card.log.contains("POST /bathroom/orderBathroom"))
+        XCTAssertNil(Bathroom.usual.closedNotice(at: day("2026-12-22 00:30:00")))
+        XCTAssertNil(Bathroom.usual.closedNotice(at: day("2026-12-22 23:49:59")))
+        let code = WaterCode(digits: "246810", issuedAt: day("2026-12-22 18:30:00"), expiresAt: day("2026-12-22 23:50:00"))
+        XCTAssertEqual(code.minutesLeft(at: day("2026-12-22 23:49:59")), 1)
+        XCTAssertNil(code.minutesLeft(at: day("2026-12-22 23:50:00")))
+        XCTAssertNil(code.minutesLeft(at: day("2026-12-22 23:52:07")))
+    }
+
+    func testEntersCardOnceForSimultaneousReads() async throws {
+        let client = try await signedIn()
+        async let first = read(client)
+        async let second = client.todaysWaterCode()
+        _ = try await (first, second)
+        XCTAssertEqual(card.log.filter { $0 == "GET /homerj/openHomePage" }.count, 1)
+    }
+
+    func testRangeSplitsIntoSchoolSizedPieces() {
+        let range = TradeRange(from: day("2026-12-22 23:59:00"), to: day("2026-10-01 08:00:00"))
+        XCTAssertEqual(range.dayCount, 83)
+        XCTAssertEqual(range.pieces.map { CardTrade.dayText($0.start) + " " + CardTrade.dayText($0.end) },
+                       ["2026-11-22 2026-12-22", "2026-10-22 2026-11-21", "2026-10-01 2026-10-21"])
+        XCTAssertEqual(range.pieces.reduce(0) { $0 + $1.dayCount }, 83)
+        XCTAssertTrue(range.pieces.allSatisfy { $0.dayCount <= 31 })
+        XCTAssertTrue(range.contains(day("2026-10-01 00:00:00"))); XCTAssertTrue(range.contains(day("2026-12-22 23:59:59")))
+        XCTAssertFalse(range.contains(day("2026-09-30 23:59:59"))); XCTAssertFalse(range.contains(day("2026-12-23 00:00:00")))
+        let now = day("2026-12-22 09:00:00")
+        XCTAssertEqual(range.title(now: now), "10月1日至12月22日")
+        let single = TradeRange(from: day("2025-12-05 10:00:00"), to: day("2025-12-05 01:00:00"))
+        XCTAssertEqual(single.title(now: now), "2025年12月5日"); XCTAssertEqual(single.pieces, [single])
+    }
+
+    func testSpendingBelongsToTheDayItWasRead() {
+        let trades = CardTrade.parse(JSON([
+            ["txamt": "-6.5", "txdate": "2026-12-22 07:42:00"], ["txamt": "-14.8", "txdate": "2026-12-22 11:56:00"],
+            ["txamt": "100", "txdate": "2026-12-22 12:00:00"], ["txamt": "-9", "txdate": "2026-12-21 23:59:59"]
+        ]))
+        let read = day("2026-12-22 23:58:00")
+        let log = TradeLog(trades: trades, since: day("2026-11-22 00:00:00"), until: read)
+        XCTAssertEqual(log.spending, DaySpending(cents: 2130, readAt: read))
+        XCTAssertEqual(log.spending?.amount(on: day("2026-12-22 23:59:59")), "¥21.30")
+        XCTAssertNil(log.spending?.amount(on: day("2026-12-23 00:00:00")))
+        XCTAssertNil(TradeLog(trades: trades, since: read).spending)
+        XCTAssertEqual(log.adding([], since: day("2026-10-22 00:00:00")).spending, log.spending)
+        XCTAssertTrue(log.covers(TradeRange(from: day("2026-11-22 10:00:00"), to: read)))
+        XCTAssertFalse(log.covers(TradeRange(from: day("2026-11-21 10:00:00"), to: read)))
+        XCTAssertFalse(log.covers(TradeRange(from: read, to: day("2026-12-23 10:00:00"))))
+        XCTAssertEqual(log.limited(to: TradeRange(from: read, to: read)).trades.count, 3)
     }
 
     func testInputValues() {

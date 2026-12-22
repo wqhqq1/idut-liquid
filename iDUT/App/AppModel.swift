@@ -51,10 +51,15 @@ final class AppModel {
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
     private(set) var trades = Loadable<TradeLog>()
+    /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
+    private(set) var tradeRange: TradeRange?
+    private(set) var rangedTrades = Loadable<TradeLog>()
     private(set) var pinned: [String] = []
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
     private(set) var isFetchingWaterCode = false
+    /// 浴室的开放时间，读到学校给的之前先按平时的来。
+    private(set) var bathroom = Bathroom.usual
 
     var tab = AppTab.home
     var homePath: [HomePage] = []
@@ -112,7 +117,7 @@ final class AppModel {
 
     func refreshBalanceFromWidget() async {
         await restoreSession()
-        await refreshBalance()
+        await refreshMoney()
     }
 
     func signIn(studentNumber: String, password: String, captcha: String, remember: Bool) async throws {
@@ -156,6 +161,9 @@ final class AppModel {
         trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
+        if defaults.string(forKey: Preference.startTradeFilter) == "range" {
+            Task { await showTrades(in: TradeRange(from: now.addingTimeInterval(-6 * 86_400), to: now)) }
+        }
     }
 
     private func apply(_ session: SchoolSession) {
@@ -170,6 +178,8 @@ final class AppModel {
         balance = Loadable()
         services = Loadable()
         trades = Loadable()
+        tradeRange = nil
+        rangedTrades = Loadable()
         pinned = []
         waterCode = nil
         homePath = []
@@ -191,10 +201,11 @@ final class AppModel {
         publish()
     }
 
-    /// 把课表和余额交给小组件。
+    /// 把课表、余额和当天支出交给小组件。
     private func publish() {
         let snapshot = WidgetSnapshot(
-            timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt, isDemo: mode == .demo
+            timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
+            spending: trades.value?.spending, isDemo: mode == .demo
         )
         if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
     }
@@ -208,7 +219,7 @@ final class AppModel {
 
     func refreshAll() async {
         guard mode == .signedIn else { return }
-        async let card: Void = refreshBalance()
+        async let card: Void = refreshMoney()
         async let list: Void = refreshServices()
         // 课表和考试共用教务登录，先后进行，避免同时续票。
         await refreshTimetable()
@@ -221,16 +232,30 @@ final class AppModel {
         await refresh(\.timetable, cacheKey: .timetable) { try await client.timetable() }
     }
 
+    /// 余额和流水一起读，当天支出从流水里算。
+    func refreshMoney() async {
+        async let log: Void = refreshTrades()
+        await refreshBalance()
+        await log
+    }
+
+    /// 从后台回到应用时，超过五分钟没更新就再读一次。
+    func refreshMoneyIfStale() async {
+        await WaterCodeActivity.removeExpired(at: AppClock.now)
+        guard mode == .signedIn, hasStarted else { return }
+        let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
+        if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }
+    }
+
     func refreshBalance() async {
         let client = self.client
         await refresh(\.balance, cacheKey: .balance) { try await client.cardBalance() }
     }
 
-    /// 玉兰卡页面打开或下拉时才读流水，平时不去打扰卡系统。
     func refreshTrades() async {
         await refresh(\.trades, cacheKey: .trades) { [self] in
             let end = AppClock.now, start = TradeLog.start(before: end)
-            return TradeLog(trades: try await readTrades(from: start, to: end), since: start)
+            return TradeLog(trades: try await readTrades(from: start, to: end), since: start, until: end)
         }
     }
 
@@ -240,6 +265,43 @@ final class AppModel {
         await refresh(\.trades, cacheKey: .trades) { [self] in
             let start = TradeLog.start(before: end)
             return log.adding(try await readTrades(from: start, to: end), since: start)
+        }
+    }
+
+    /// 只看一段日期。传空就回到全部。
+    func showTrades(in range: TradeRange?) async {
+        tradeRange = range
+        rangedTrades = Loadable()
+        await reloadTradeRange()
+    }
+
+    func reloadTradeRange() async {
+        guard let range = tradeRange else { return }
+        if let log = trades.value, mode == .demo || log.covers(range) {
+            rangedTrades = Loadable(value: log.limited(to: range), updatedAt: log.until)
+            return
+        }
+        guard mode == .signedIn else { return }
+        guard range.dayCount <= TradeRange.longestDays else {
+            rangedTrades.error = .unavailable("一次最多看一年，把日期选短一些")
+            return
+        }
+        rangedTrades.isLoading = true
+        rangedTrades.error = nil
+        do {
+            var found: [CardTrade] = []
+            for piece in range.pieces {
+                found += try await readTrades(from: piece.start, to: piece.end)
+                // 读的时候又换了日期，这次的结果就不要了。
+                guard tradeRange == range else { return }
+            }
+            rangedTrades = Loadable(value: TradeLog(trades: found, since: range.start), updatedAt: AppClock.now)
+        } catch {
+            guard tradeRange == range else { return }
+            rangedTrades.isLoading = false
+            if !(error is CancellationError) {
+                rangedTrades.error = error as? SchoolError ?? .unavailable(SchoolError.describe(error))
+            }
         }
     }
 
@@ -356,14 +418,19 @@ final class AppModel {
     func showWaterCode() async throws -> Bool {
         await restoreSession()
         let now = AppClock.now
+        await WaterCodeActivity.removeExpired(at: now)
         if let waterCode, waterCode.isValid(at: now) {
             try await WaterCodeActivity.show(waterCode)
             return false
         }
         switch mode {
         case .signedOut: throw SchoolError.needLogin("登录后才能申请用水码")
-        case .demo: keep(DemoData.waterCode(now: now))
+        case .demo:
+            if let closed = bathroom.closedNotice(at: now) { throw SchoolError.unavailable(closed) }
+            keep(DemoData.waterCode(now: now))
         case .signedIn:
+            waterCode = nil
+            defer { Task { bathroom = await client.bathroom } }
             let result = try await throughCard { try await self.client.waterCode() }
             keep(result.code)
             try await WaterCodeActivity.show(result.code)
@@ -383,8 +450,10 @@ final class AppModel {
         guard mode == .signedIn, !isFetchingWaterCode else { return }
         isFetchingWaterCode = true
         defer { isFetchingWaterCode = false }
-        guard let code = try? await throughCard({ try await self.client.todaysWaterCode() }), mode == .signedIn, code.isValid(at: AppClock.now) else { return }
-        keep(code)
+        let found = try? await throughCard { try await self.client.todaysWaterCode() }
+        guard mode == .signedIn else { return }
+        bathroom = await client.bathroom
+        if let found, found.isValid(at: AppClock.now) { keep(found) }
     }
 
     /// 应用里的按钮用：结果和错误都用一句提示说明。
@@ -396,7 +465,7 @@ final class AppModel {
             let isNew = try await showWaterCode()
             notice = isNew ? "申请到了，码在灵动岛和锁屏上" : "今天的码已经放到灵动岛"
             // 学校到点就停水，快到时间时提醒一下。
-            if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "再过 \(minutes) 分钟就停水，注意时间" }
+            if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "码已上岛，再过 \(minutes) 分钟就停水，注意时间" }
         } catch { notice = SchoolError.describe(error) }
     }
 

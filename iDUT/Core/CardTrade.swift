@@ -26,12 +26,7 @@ struct CardTrade: Codable, Equatable, Sendable {
     }
 
     /// 例如 -12.50、+100.00。
-    var amountText: String { (isIncome ? "+" : cents < 0 ? "-" : "") + Self.yuan(cents) }
-
-    static func yuan(_ cents: Int) -> String {
-        let value = abs(cents)
-        return "\(value / 100)." + String(format: "%02d", value % 100)
-    }
+    var amountText: String { (isIncome ? "+" : cents < 0 ? "-" : "") + Money.yuan(cents) }
 
     static func dayText(_ date: Date) -> String { String(formatter.string(from: date).prefix(10)) }
 
@@ -52,6 +47,8 @@ struct TradeLog: Codable, Equatable, Sendable {
 
     var trades: [CardTrade] = []
     var since: Date
+    /// 最近一次读到哪一刻。往前翻更早的流水不算。
+    var until: Date?
 
     struct Day: Identifiable, Equatable {
         var date: Date
@@ -73,12 +70,29 @@ struct TradeLog: Codable, Equatable, Sendable {
         return Self.spent(trades.filter { calendar.isDate($0.date, equalTo: now, toGranularity: .month) })
     }
 
+    /// 读取那天的支出。
+    var spending: DaySpending? {
+        until.map { until in
+            DaySpending(cents: Self.spent(trades.filter { SchoolCalendar.days(from: $0.date, to: until) == 0 }), readAt: until)
+        }
+    }
+
+    /// 手里的流水够不够回答这段日期。
+    func covers(_ range: TradeRange) -> Bool {
+        guard let until else { return false }
+        return range.start >= SchoolCalendar.calendar.startOfDay(for: since) && SchoolCalendar.days(from: until, to: range.end) <= 0
+    }
+
+    func limited(to range: TradeRange) -> TradeLog {
+        TradeLog(trades: trades.filter { range.contains($0.date) }, since: range.start, until: until)
+    }
+
     static func start(before end: Date) -> Date {
         SchoolCalendar.calendar.date(byAdding: .day, value: -span, to: SchoolCalendar.calendar.startOfDay(for: end)) ?? end
     }
 
     /// 往前接一段更早的流水。
     func adding(_ older: [CardTrade], since: Date) -> TradeLog {
-        TradeLog(trades: trades + older.filter { $0.date < self.since }, since: since)
+        TradeLog(trades: trades + older.filter { $0.date < self.since }, since: since, until: until)
     }
 }

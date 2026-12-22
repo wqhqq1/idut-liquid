@@ -5,7 +5,7 @@ import WidgetKit
 struct WaterCodeLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WaterCodeAttributes.self) { context in
-            WaterCodeActivityView(code: context.state.code)
+            WaterCodeActivityView(code: context.state.code, isExpired: context.isStale)
                 .widgetURL(AppLink.waterCode.url)
         } dynamicIsland: { context in
             let code = context.state.code
@@ -17,13 +17,13 @@ struct WaterCodeLiveActivity: Widget {
                         .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(code.validityText).font(.caption).foregroundStyle(.secondary).padding(.trailing, 6)
+                    Text(context.isStale ? "已停用" : code.validityText).font(.caption).foregroundStyle(.secondary).padding(.trailing, 6)
                 }
-                DynamicIslandExpandedRegion(.bottom) { WaterCodeIslandBody(code: code) }
+                DynamicIslandExpandedRegion(.bottom) { WaterCodeIslandBody(code: code, isExpired: context.isStale) }
             } compactLeading: {
                 Image(systemName: "shower.fill").foregroundStyle(Palette.water)
             } compactTrailing: {
-                Text(code.digits)
+                Text(context.isStale ? "已停用" : code.digits)
                     .font(.system(.body, design: .rounded).weight(.bold).monospacedDigit())
                     .foregroundStyle(Palette.water)
                     .minimumScaleFactor(0.6)
@@ -41,13 +41,14 @@ struct WaterCodeLiveActivity: Widget {
 
 private struct WaterCodeActivityView: View {
     var code: WaterCode
+    var isExpired: Bool
     @Environment(\.activityFamily) private var family
 
     var body: some View {
         switch family {
-        case .small: WaterCodeCompactCard(code: code)
+        case .small: WaterCodeCompactCard(code: code, isExpired: isExpired)
         default:
-            WaterCodeBanner(code: code)
+            WaterCodeBanner(code: code, isExpired: isExpired)
                 .activityBackgroundTint(Color(red: 0.05, green: 0.15, blue: 0.29).opacity(0.72))
                 .activitySystemActionForegroundColor(.white)
         }

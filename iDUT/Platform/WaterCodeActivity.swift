@@ -10,7 +10,7 @@ enum WaterCodeActivity {
         guard isEnabled else {
             throw SchoolError.unavailable("实时活动没有打开。可以在系统“设置”的 i大工 里打开，再试一次。")
         }
-        let content = ActivityContent(state: WaterCodeAttributes.ContentState(code: code), staleDate: code.expiresAt)
+        let content = ActivityContent(state: WaterCodeAttributes.ContentState(code: code), staleDate: AppClock.systemDate(for: code.expiresAt))
         if let running = Activity<WaterCodeAttributes>.activities.first(where: { $0.activityState == .active }) {
             await running.update(content)
         } else {
