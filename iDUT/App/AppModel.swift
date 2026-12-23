@@ -117,6 +117,7 @@ final class AppModel {
     @ObservationIgnored private var sportsAttempt: SportsAttempt?
     /// 正在进行的这次只用上次的凭据，不会重新登录。
     @ObservationIgnored private var readsSportsQuickly = false
+    @ObservationIgnored private var hasTriedLearningSports = false
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var missesCache = false
@@ -655,10 +656,12 @@ final class AppModel {
             do {
                 let count = try await reader.count(with: pass, required: sports.value?.required, now: AppClock.now)
                 sportsAttempt?.mark("用上次的登录直接读到")
+                if byWeb, pass.isExamined != true { learnSports() }
                 return count
             } catch {
                 sportsAttempt?.mark("用上次的登录没读到：\(SchoolError.describe(error))")
                 if (error as? SchoolError) == .network(SchoolError.offline) { throw error }
+                if let count = await renewSports(pass) { return count }
             }
         } else {
             sportsAttempt?.mark("没有存下来的登录")
@@ -685,11 +688,53 @@ final class AppModel {
         throw CancellationError()
     }
 
+    /// 不经过网页重新登录，几秒就好。登不上就回到网页那条路。
+    private func renewSports(_ pass: SportsPass) async -> SportsCount? {
+        guard pass.canRenew(at: .now) else { return nil }
+        do {
+            let found = try await client.renewSports(pass, required: sports.value?.required) { step in
+                Task { @MainActor [weak self] in self?.sportsAttempt?.mark(step) }
+            }
+            store.saveSports(found.pass)
+            sportsAttempt?.mark("没用网页，自己重新登录了")
+            return found.count
+        } catch {
+            sportsAttempt?.mark("自己重新登录没成：\(SchoolError.describe(error))")
+            if case SchoolError.network = error { return nil }
+            store.saveSports(pass.paused(at: .now))
+            return nil
+        }
+    }
+
+    /// 上次登录时还不会记令牌的来处，趁应用开着再用网页登录一遍，以后小组件就能自己登录。每次打开应用最多试一回。
+    private func learnSports() {
+        guard !hasTriedLearningSports else { return }
+        hasTriedLearningSports = true
+        Task { [self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard mode == .signedIn, !sports.isLoading else { return }
+            sportsAttempt = SportsAttempt(at: .now)
+            sportsAttempt?.mark("再用网页登录一遍，好记下以后怎么自己登录")
+            await prepareWeb()
+            do {
+                _ = try await enterSports()
+                sportsAttempt?.isDone = true
+            } catch { sportsAttempt?.problem = SchoolError.describe(error) }
+            keepSportsAttempt()
+        }
+    }
+
     private func enterSports() async throws -> SportsCount {
-        let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: await client.session?.verify)
         let door = SportsDoor { [weak self] in self?.sportsAttempt?.mark($0) }
-        let found = try await door.read(entry: entry, userID: studentNumber, now: AppClock.now)
-        store.saveSports(found.pass)
+        let found = try await door.read(
+            entry: SportsPlatform.entry(in: services.value ?? []), verify: await client.session?.verify, studentNumber: studentNumber, now: AppClock.now
+        )
+        var pass = found.pass
+        if let old = store.loadSports() {
+            pass.recipe = pass.recipe ?? old.recipe
+            pass.entry = pass.entry ?? old.entry
+        }
+        store.saveSports(pass)
         return found.count
     }
 
@@ -712,7 +757,7 @@ final class AppModel {
         await refreshSports(byWeb: asked || Date.now.timeIntervalSince(sportsEnteredAt) > 600)
     }
 
-    /// 小组件的刷新按钮。这时应用在后台，走不了网页登录。
+    /// 小组件的刷新按钮。这时应用在后台，走不了网页登录，登录过期时不用网页自己重新登录。
     func refreshSportsFromWidget() async { await refreshSports(byWeb: false) }
 
     // MARK: 付款码和充值

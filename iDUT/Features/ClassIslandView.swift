@@ -12,7 +12,7 @@ struct ClassIslandView: View {
         let upcoming = model.upcomingClasses(now: AppClock.now)
         List {
             Section {
-                ClassBanner(alert: sample(upcoming.first), hasBegun: false, isOver: false)
+                ClassBanner(alert: sample(upcoming.first), hasBegun: false, isOver: false, isSample: true)
                     .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -48,8 +48,13 @@ struct ClassIslandView: View {
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
                 } footer: {
-                    Text("假装 40 秒后上课，再过一分钟下课，下课一分钟后收掉。")
+                    Text("假装 40 秒后上课，一分半后下课，再过一分钟收掉。橙色一圈走完就是上课，蓝色走满就是下课。")
                 }
+            }
+            Section {
+                Button("收掉正在显示的实时活动", role: .destructive) { Task { await closeEverything() } }
+            } footer: {
+                Text("岛上和锁屏上正在显示的都会收掉，用水码也算。排在后面的课不受影响。")
             }
         }
         .navigationTitle("课前上岛")
@@ -84,6 +89,11 @@ struct ClassIslandView: View {
     private func way(of alert: ClassAlert) -> String? {
         if model.islandWaiting.contains(where: { $0.id == alert.id }) { return "上岛" }
         return model.noticeWaiting.contains { $0.id == alert.id } ? "通知" : nil
+    }
+
+    private func closeEverything() async {
+        let count = await ClassIslandKeeper.closeEverything()
+        model.notice = count > 0 ? "收掉了 \(count) 个" : "系统里已经没有正在显示的了。岛上还留着黑条的话，重启手机就没了"
     }
 
     private var denied: some View {

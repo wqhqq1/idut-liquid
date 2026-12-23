@@ -5,6 +5,8 @@ import WidgetKit
 extension Palette {
     /// 灵动岛底色是黑的，用亮一些的蓝。
     static let lesson = Color(red: 0.45, green: 0.72, blue: 1)
+    /// 还没上课时用的颜色。
+    static let soon = Color(red: 1, green: 0.72, blue: 0.3)
 }
 
 /// 上课前倒数到上课，上课后从零往上走。数字由系统自己走，应用关着也准。
@@ -22,9 +24,45 @@ struct ClassCountdown: View {
             }
         }
         .monospacedDigit()
-        .multilineTextAlignment(.trailing)
+        .multilineTextAlignment(.center)
         .lineLimit(1)
-        .foregroundStyle(Palette.lesson)
+    }
+}
+
+/// 核心信息都在这个圆环里：上岛后橙色的一圈慢慢走完就上课，上课后换成蓝色，走满就下课。
+/// 两段都由系统自己走，不用应用更新。
+struct ClassRing: View {
+    var alert: ClassAlert
+    var hasBegun = false
+    var showsTime = true
+    /// 应用里的样子。系统在应用里不画会自己走的圆环，要自己画。
+    var isSample = false
+
+    var body: some View {
+        ZStack {
+            if isSample {
+                Circle().stroke(Palette.soon.opacity(0.25), lineWidth: 7).padding(3.5)
+                Circle().trim(from: 0, to: 0.86).stroke(Palette.soon, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90)).padding(3.5)
+            } else {
+                ring(alert.start...max(alert.start, alert.end), countsDown: false, tint: Palette.lesson)
+                if !hasBegun, alert.start.timeIntervalSince(alert.showsAt) > 1 {
+                    ring(alert.showsAt...alert.start, countsDown: true, tint: Palette.soon)
+                }
+            }
+            if showsTime {
+                ClassCountdown(alert: alert, hasBegun: hasBegun)
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 13)
+            }
+        }
+    }
+
+    private func ring(_ range: ClosedRange<Date>, countsDown: Bool, tint: Color) -> some View {
+        ProgressView(timerInterval: range, countsDown: countsDown, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+            .progressViewStyle(.circular)
+            .tint(tint)
     }
 }
 
@@ -32,8 +70,6 @@ extension ClassAlert {
     var hours: String { "\(SchoolCalendar.time(start)) – \(SchoolCalendar.time(end))" }
     var place: String { room ?? "地点未公布" }
 
-    /// 倒数旁边的小字。
-    func caption(hasBegun: Bool) -> String { hasBegun ? "离下课还有" : "\(SchoolCalendar.time(start)) 上课" }
 }
 
 /// 不想看了就收掉。这节课不会再弹出来，下一节照常。
@@ -82,55 +118,40 @@ struct ClassEndRow: View {
     }
 }
 
+/// 课程名、教室和时间，放在圆环的另一侧。
+struct ClassDetails: View {
+    var alert: ClassAlert
+    var alignment = HorizontalAlignment.leading
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: 3) {
+            Text(alert.name).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(alert.place).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(alert.hours).font(.caption).monospacedDigit().foregroundStyle(.white.opacity(0.7))
+        }
+        .foregroundStyle(.white)
+    }
+}
+
 /// 锁屏上的样子。
 struct ClassBanner: View {
     var alert: ClassAlert
     var hasBegun: Bool
     var isOver: Bool
+    var isSample = false
 
     var body: some View {
         if isOver {
             ClassOverRow(alert: alert).padding(.horizontal, 16).padding(.vertical, 12)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(alert.name).font(.headline).lineLimit(1)
-                    Spacer(minLength: 12)
-                    CloseClassButton()
-                }
-                HStack(alignment: .lastTextBaseline) {
-                    Text(alert.place).font(.title.weight(.bold)).minimumScaleFactor(0.5).lineLimit(1)
-                    Spacer(minLength: 12)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(alert.caption(hasBegun: hasBegun)).font(.caption).foregroundStyle(.white.opacity(0.75))
-                        ClassCountdown(alert: alert, hasBegun: hasBegun).font(.title2.weight(.semibold)).frame(maxWidth: 120, alignment: .trailing)
-                    }
-                }
-                ClassProgress(alert: alert)
+            HStack(spacing: 16) {
+                ClassRing(alert: alert, hasBegun: hasBegun, isSample: isSample).frame(width: 80, height: 80)
+                ClassDetails(alert: alert)
+                Spacer(minLength: 0)
+                CloseClassButton()
             }
             .foregroundStyle(.white)
             .padding(16)
-        }
-    }
-}
-
-/// 这节课上了多少，自己会走。
-struct ClassProgress: View {
-    var alert: ClassAlert
-
-    var body: some View {
-        VStack(spacing: 4) {
-            ProgressView(timerInterval: alert.start...alert.end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(Palette.lesson)
-            HStack {
-                Text(SchoolCalendar.time(alert.start))
-                Spacer()
-                if let teachers = alert.teachers { Text(teachers).lineLimit(1) }
-                Spacer()
-                Text(SchoolCalendar.time(alert.end))
-            }
-            .font(.caption)
-            .monospacedDigit()
-            .foregroundStyle(.white.opacity(0.75))
         }
     }
 }
@@ -142,19 +163,18 @@ struct ClassCompactCard: View {
     var isOver: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(alert.name).font(.caption.weight(.semibold)).lineLimit(1)
-            Text(alert.place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
-            Spacer(minLength: 0)
+        HStack(spacing: 10) {
             if isOver {
-                Text("下课了").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Palette.lesson)
             } else {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(alert.caption(hasBegun: hasBegun)).font(.caption2).foregroundStyle(.secondary)
-                    Spacer(minLength: 4)
-                    ClassCountdown(alert: alert, hasBegun: hasBegun).font(.body.weight(.semibold))
-                }
+                ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false).frame(width: 38, height: 38)
             }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(alert.name).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(isOver ? "下课了" : alert.place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
+                if !isOver { ClassCountdown(alert: alert, hasBegun: hasBegun).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

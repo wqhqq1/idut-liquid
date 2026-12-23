@@ -57,8 +57,9 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
 
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
-  island "$phone" now 4 68-island-compact 28 69-island-over
-  island "$phone" later 14 70-island-expanded
+  # 刚开机时第一次画灵动岛要等十几秒。
+  island "$phone" now 22 68-island-compact 30 69-island-in-class
+  island "$phone" later 9 70-island-expanded
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 62-net-loading 09:20 -demo YES -startSheet network -startLoading YES
   shot "$phone" 63-net-loading-full 09:20 -demo YES -startSheet network -startLoading YES -startExpanded YES

@@ -3,7 +3,7 @@ import Foundation
 /// 学校接口的统一入口：登录、续期、课表、余额、服务列表。
 /// 登录与续期流程移植自 my-dut（GPL-3.0）的 WhistleAuth.kt、SessionRefresher.kt、WhistleHttp.kt。
 actor SchoolClient {
-    private let transport: HTTPTransport
+    let transport: HTTPTransport
     private let store: CredentialStore
     private let encryptor: PasswordEncryptor
     private let device: DeviceProfile
@@ -90,6 +90,14 @@ actor SchoolClient {
     }
 
     func webCookies() -> [StoredCookie] { jar.cookies }
+
+    func cookieHeader(for address: String) -> String { URL(string: address).flatMap { jar.header(for: $0, now: now()) } ?? "" }
+
+    /// 某个网站要重新登录时，把它的旧登录状态丢掉，也不再从网页里收回来。
+    func dropCookies(of host: String) {
+        retired.formUnion(jar.cookies.filter { $0.domain == host }.map(\.value))
+        jar.keep { $0.domain != host }
+    }
 
     /// 网页里新产生的登录状态同步回来，原生请求就能接着用。
     func absorb(_ cookies: [StoredCookie]) {
@@ -432,8 +440,15 @@ actor SchoolClient {
     func follow(
         _ address: String, post: Post? = nil, agent: String = desktopAgent, extra: [String: String] = [:]
     ) async throws -> HTTPResponse {
+        try await visit(address, post: post, agent: agent, extra: extra).last
+    }
+
+    /// 和 `follow` 一样，还给出一路上经过的网址。`fix` 可以把要跳去的地址换掉。
+    func visit(
+        _ address: String, post: Post? = nil, agent: String, extra: [String: String] = [:], fix: (String) -> String = { $0 }
+    ) async throws -> (pages: [URL], last: HTTPResponse) {
         guard var url = URL(string: address) else { throw SchoolError.unavailable("地址无效") }
-        var post = post
+        var post = post, pages = [url]
         for _ in 0..<10 {
             var headers = ["User-Agent": agent, "Accept": "application/json, text/html, */*", "Accept-Language": "zh-CN,zh;q=0.9"]
             headers.merge(extra) { $1 }
@@ -444,8 +459,9 @@ actor SchoolClient {
             )
             for cookie in response.setCookies { jar.store(cookie, now: now()) }
             guard (300..<400).contains(response.status), let location = response.location,
-                  let next = URL(string: location, relativeTo: url)?.absoluteURL else { return response }
+                  let next = URL(string: location, relativeTo: url).flatMap({ URL(string: fix($0.absoluteString)) }) else { return (pages, response) }
             url = next
+            pages.append(url)
             post = nil
         }
         throw SchoolError.unavailable("学校的登录跳转次数过多，请稍后重试")

@@ -18,6 +18,9 @@ enum SportsPlatform {
 
     static func isDirect(_ url: URL) -> Bool { url.host == "202.118.65.138" }
 
+    /// 已经到了平台自己的网页。
+    static func isInside(_ url: URL) -> Bool { url.absoluteString.hasPrefix(tunnel) && (url.path.contains("/mobilenew") || url.path.contains("/mobile/")) }
+
     /// 学校服务列表里通往体育平台的那一项。名字越靠前越像。
     static func entry(in services: [SchoolService]) -> SchoolService? {
         for name in ["体质", "体育", "健身", "校园跑", "长跑", "运动"] {
@@ -85,6 +88,32 @@ struct SportsPass: Codable, Equatable, Sendable {
     var headers: [String: String]
     var userID: String
     var cookie: String
+    /// 学校服务列表里通往平台的那一项，重新登录时从这里进。
+    var entry: SchoolService?
+    /// 令牌的来处，用网页登录时记下的。
+    var recipe: SportsRecipe?
+    /// 找过令牌的来处了，不管找没找到。
+    var isExamined: Bool?
+    /// 连着几次没能自己重新登录，和下次什么时候再试。
+    var failures: Int?
+    var pausedUntil: Date?
+
+    func canRenew(at now: Date) -> Bool { now >= pausedUntil ?? .distantPast }
+
+    /// 小组件一天要更新几十次，登不上就先歇着。第一次停半小时，之后翻倍，最多半天。
+    func paused(at now: Date) -> SportsPass {
+        var pass = self
+        let count = (failures ?? 0) + 1
+        pass.failures = count
+        pass.pausedUntil = now + 1800 * min(24, pow(2, Double(min(count, 6) - 1)))
+        return pass
+    }
+
+    var renewed: SportsPass {
+        var pass = self
+        (pass.failures, pass.pausedUntil) = (nil, nil)
+        return pass
+    }
 }
 
 /// 不经过网页，直接向体育平台读次数。

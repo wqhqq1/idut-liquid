@@ -5,7 +5,7 @@ import Foundation
 /// 只有应用的进程看得到实时活动，小组件里拿到的总是空的。
 enum ClassIslandKeeper {
     static func tidy(at now: Date = .now) async {
-        let promised = Set(Activity<ClassEndAttributes>.activities.filter { $0.activityState == .pending }.map(\.attributes.alert.id))
+        let promised = Set(Activity<ClassEndAttributes>.activities.filter { $0.activityState == .pending && $0.attributes.alert.closesAt > now + 2 }.map(\.attributes.alert.id))
         for activity in Activity<ClassAttributes>.activities {
             let alert = activity.attributes.alert
             guard [.active, .stale].contains(activity.activityState) else { continue }
@@ -18,7 +18,7 @@ enum ClassIslandKeeper {
                 await activity.update(ActivityContent(state: state, staleDate: alert.end))
             }
         }
-        for activity in Activity<ClassEndAttributes>.activities where [.active, .stale].contains(activity.activityState) {
+        for activity in Activity<ClassEndAttributes>.activities where [.active, .stale].contains(activity.activityState) || activity.attributes.alert.closesAt <= now + 2 {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
@@ -33,6 +33,21 @@ enum ClassIslandKeeper {
         for activity in Activity<ClassEndAttributes>.activities where closed.contains(activity.attributes.alert.id) {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
+    }
+
+    /// 应用里的“全部收掉”：正在显示的都结束，用水码也算，还没到时间的课照旧。返回收了几个。
+    static func closeEverything() async -> Int {
+        var count = 0
+        func close<Attributes: ActivityAttributes>(_ activities: [Activity<Attributes>]) async {
+            for activity in activities where activity.activityState != .pending {
+                if [.active, .stale].contains(activity.activityState) { count += 1 }
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        await close(Activity<ClassAttributes>.activities)
+        await close(Activity<ClassEndAttributes>.activities)
+        await close(Activity<WaterCodeAttributes>.activities)
+        return count
     }
 
     /// 应用还留在后台时不会重新启动，要靠状态变化知道该收拾了。
