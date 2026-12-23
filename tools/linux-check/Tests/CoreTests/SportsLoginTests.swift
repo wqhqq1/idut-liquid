@@ -7,6 +7,10 @@ final class FakeCampus: HTTPTransport, @unchecked Sendable {
     var gatewayPass = "V1", token = "TOKEN-0001"
     var tokenInAddress = true
     var knowsVerify = true
+    /// 在校园网里：WebVPN 不转发，把登录好的人转回校内的原地址，校内地址也连得上。
+    var isOnCampus = false
+    /// WebVPN 换一种不认识的转法，只能靠试校内地址看出来。
+    var hidesCampus = false
     var asked: [String] = []
 
     private func reply(_ r: HTTPRequest, _ body: String, _ cookies: [StoredCookie] = []) -> HTTPResponse {
@@ -23,6 +27,11 @@ final class FakeCampus: HTTPTransport, @unchecked Sendable {
             guard school.ticketAlive, cookies.contains("CASTGC=\(school.validTicket)") else { return reply(r, "<title>统一身份认证</title>") }
             return jump(r, SportsPlatform.gatewayLogin + "&ticket=ST-9")
         }
+        if SportsPlatform.isDirect(r.url) {
+            guard isOnCampus else { throw SchoolError.network("连不上学校服务器，可能要用校园网") }
+            XCTAssertFalse(cookies.contains("wengine"), "WebVPN 的登录状态不能明着发出去")
+            return platform(r)
+        }
         guard r.url.host == "webvpn.dlut.edu.cn" else { return try await school.send(r) }
         if path == "/login" {
             guard text.contains("ticket=ST-9") else { return jump(r, "https://sso.dlut.edu.cn/cas/login?service=webvpn") }
@@ -30,6 +39,12 @@ final class FakeCampus: HTTPTransport, @unchecked Sendable {
             return jump(r, "/", [cookie])
         }
         guard cookies.contains("wengine=\(gatewayPass)") else { return jump(r, "/login") }
+        if isOnCampus, text.hasPrefix(SportsPlatform.tunnel) { return jump(r, hidesCampus ? "/" : SportsPlatform.direct(text)) }
+        return platform(r)
+    }
+
+    private func platform(_ r: HTTPRequest) -> HTTPResponse {
+        let text = r.url.absoluteString, path = r.url.path
         if path.hasSuffix("/cas/mobileCheckJump") {
             guard knowsVerify, text.contains("verify=VF") else { return reply(r, "未登录") }
             let query = tokenInAddress ? "token=\(token)&userId=77" : "code=C-1"
@@ -93,6 +108,42 @@ final class SportsLoginTests: XCTestCase {
         let recipe = SportsRecipe(call: nil, tokens: [.init(header: "Authorization", prefix: "Bearer ", name: "token")])
         let known = try await client.renewSports(pass(recipe), required: nil)
         XCTAssertEqual(known.pass.headers, ["Authorization": "Bearer TOKEN-0003"])
+    }
+
+    /// 在校园网里直接连平台：令牌还能用时读一次就好，过期了就从校内的入口进。
+    func testGoesDirectOnCampus() async throws {
+        for hides in [false, true] {
+            let campus = FakeCampus(), client = try await client(campus)
+            campus.isOnCampus = true; campus.hidesCampus = hides
+            let found = try await client.renewSports(pass(), required: 30)
+            XCTAssertEqual(found.count.done, 21); XCTAssertEqual(found.pass.base, SportsPlatform.tunnel + "/")
+
+            campus.token = "TOKEN-0005"
+            let renewed = try await client.renewSports(pass(), required: 30)
+            XCTAssertEqual(renewed.pass.headers, ["Authorization": "Bearer TOKEN-0005"]); XCTAssertEqual(renewed.count.done, 21)
+            XCTAssertLessThan(campus.asked.count, 60, "不能来回转")
+
+            // 小组件平时那样读，换了网络也不用重新登录。
+            let reader = SportsReader(transport: campus)
+            if !hides { let again = try await reader.count(with: renewed.pass, required: 30, now: now); XCTAssertEqual(again.done, 21) }
+            campus.isOnCampus = false
+            let outside = try await reader.count(with: renewed.pass, required: 30, now: now); XCTAssertEqual(outside.done, 21)
+        }
+    }
+
+    func testTellsWhereItIs() async throws {
+        let campus = FakeCampus(), client = try await client(campus)
+        let outside = await client.sportsRoute(); XCTAssertEqual(outside, .tunnel)
+        campus.isOnCampus = true
+        let inside = await client.sportsRoute(); XCTAssertEqual(inside, .campus)
+        let page = SportsPlatform.tunnel + "/mobilenew/#/a"
+        XCTAssertEqual(SportsRoute.campus.address(page), "http://202.118.65.138:8081/mobilenew/#/a")
+        XCTAssertEqual(SportsRoute.tunnel.address(SportsRoute.campus.address(page)), page)
+        XCTAssertTrue(SportsPlatform.isInside(URL(string: SportsRoute.campus.address(page))!))
+        // 转去登录页不算在校园网里，记录里写清楚转去了哪。
+        do { _ = try await SportsReader(transport: campus).count(with: pass(), required: nil, now: now); XCTFail() } catch {
+            XCTAssertEqual(SchoolError.describe(error), "WebVPN 的登录过期了（302，转去 webvpn.dlut.edu.cn/login）")
+        }
     }
 
     /// 令牌要问接口才有：先从一次网页登录里学会，再照着走。

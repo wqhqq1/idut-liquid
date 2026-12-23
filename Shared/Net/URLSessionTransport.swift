@@ -20,6 +20,7 @@ struct URLSessionTransport: HTTPTransport {
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method
         urlRequest.httpShouldHandleCookies = false
+        if let timeout = request.timeout { urlRequest.timeoutInterval = timeout }
         for (key, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: key) }
         if let body = request.body { urlRequest.httpBody = Data(body.utf8) }
 

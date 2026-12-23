@@ -707,7 +707,7 @@ final class AppModel {
     // MARK: 体育打卡
 
     /// 先用上次的凭据直接读，过期了再借看不见的网页登录一次。
-    func refreshSports(byWeb: Bool = true) async {
+    func refreshSports(byWeb: Bool = true, asked: Bool = true) async {
         // 正在不重新登录地悄悄读，等它读完再决定，不然人点的这次刷新就白点了。
         while byWeb, sports.isLoading, readsSportsQuickly { try? await Task.sleep(for: .milliseconds(300)) }
         await refresh(\.sports, cacheKey: .sports) { [self] in
@@ -715,7 +715,7 @@ final class AppModel {
             sportsAttempt = SportsAttempt(at: .now)
             defer { keepSportsAttempt() }
             do {
-                let count = try await readSports(byWeb: byWeb)
+                let count = try await readSports(byWeb: byWeb, asked: byWeb && asked)
                 sportsAttempt?.isDone = true
                 return count
             } catch {
@@ -725,7 +725,9 @@ final class AppModel {
         }
     }
 
-    private func readSports(byWeb: Bool) async throws -> SportsCount {
+    private func readSports(byWeb: Bool, asked: Bool) async throws -> SportsCount {
+        // 应用自己登录过 WebVPN 以后，才能马上看出在不在校园网里。
+        var canTellRoute = false
         if let pass = store.loadSports() {
             let reader = SportsReader(transport: URLSessionTransport(timeout: 12))
             do {
@@ -736,7 +738,11 @@ final class AppModel {
             } catch {
                 sportsAttempt?.mark("用上次的登录没读到：\(SchoolError.describe(error))")
                 if (error as? SchoolError) == .network(SchoolError.offline) { throw error }
-                if let count = await renewSports(pass) { return count }
+                // 用户自己点的刷新不受“先歇一会儿”的限制。
+                if asked || pass.canRenew(at: .now) {
+                    if let count = await renewSports(pass) { return count }
+                    canTellRoute = true
+                }
             }
         } else {
             sportsAttempt?.mark("没有存下来的登录")
@@ -750,8 +756,9 @@ final class AppModel {
             sportsEnteredAt = .now
             await prepareWeb()
             do {
-                return try await enterSports()
+                return try await enterSports(canTellRoute ? await client.sportsRoute() : .tunnel)
             } catch let error as SchoolError {
+                canTellRoute = true
                 sportsAttempt?.mark("第 \(round) 遍没成：\(error.message)")
                 if case .needLogin = error {
                     guard !hasRenewed, await client.forceRenewal() else { throw error }
@@ -765,7 +772,6 @@ final class AppModel {
 
     /// 不经过网页重新登录，几秒就好。登不上就回到网页那条路。
     private func renewSports(_ pass: SportsPass) async -> SportsCount? {
-        guard pass.canRenew(at: .now) else { return nil }
         do {
             let found = try await client.renewSports(pass, required: sports.value?.required) { step in
                 Task { @MainActor [weak self] in self?.sportsAttempt?.mark(step) }
@@ -792,16 +798,16 @@ final class AppModel {
             sportsAttempt?.mark("再用网页登录一遍，好记下以后怎么自己登录")
             await prepareWeb()
             do {
-                _ = try await enterSports()
+                _ = try await enterSports(await client.sportsRoute())
                 sportsAttempt?.isDone = true
             } catch { sportsAttempt?.problem = SchoolError.describe(error) }
             keepSportsAttempt()
         }
     }
 
-    private func enterSports() async throws -> SportsCount {
+    private func enterSports(_ route: SportsRoute) async throws -> SportsCount {
         let recording = await currentRecording()
-        let door = SportsDoor { [weak self] step in
+        let door = SportsDoor(route: route) { [weak self] step in
             self?.sportsAttempt?.mark(step)
             recording?.note("体育打卡登录", step)
         }
@@ -814,6 +820,8 @@ final class AppModel {
             pass.recipe = pass.recipe ?? old.recipe
             pass.entry = pass.entry ?? old.entry
         }
+        // 直接连校内地址时网页没登录 WebVPN，用应用自己登录的那份，出了校园网也接得上。
+        if pass.cookie.isEmpty { pass.cookie = await client.cookieHeader(for: pass.base) }
         store.saveSports(pass)
         return found.count
     }
@@ -834,7 +842,7 @@ final class AppModel {
     /// 首页的卡片用。用户自己下拉或点刷新时一定去读；打开应用时凭据还能用就直接读，借网页登录十分钟最多一次。
     private func refreshSportsQuietly(asked: Bool) async {
         guard mode == .signedIn else { return }
-        await refreshSports(byWeb: asked || Date.now.timeIntervalSince(sportsEnteredAt) > 600)
+        await refreshSports(byWeb: asked || Date.now.timeIntervalSince(sportsEnteredAt) > 600, asked: asked)
     }
 
     /// 小组件的刷新按钮。这时应用在后台，走不了网页登录，登录过期时不用网页自己重新登录。

@@ -13,9 +13,13 @@ final class SportsDoor: NSObject {
     private var pages: [URL] = []
     var trail: String { pages.map(\.absoluteString).joined(separator: "\n") }
     private var calls: [SportsCall] = []
+    private var route: SportsRoute
+    /// 刚打开、还没有内容出来的 WebVPN 网页。
+    private var opening: URL?
     private static let channel = "idutSports"
 
-    init(mark: @escaping (String) -> Void) {
+    init(route: SportsRoute, mark: @escaping (String) -> Void) {
+        self.route = route
         self.mark = mark
         web = .offscreen(agent: .campus, script: Self.script)
         super.init()
@@ -34,9 +38,11 @@ final class SportsDoor: NSObject {
             web.removeFromSuperview()
         }
         do {
-            try await passGateway()
-            mark("过了 WebVPN")
-            try await reachPlatform(entry.map { SportsPlatform.tunneled($0.signedURL(verify: verify)) } ?? SportsPlatform.runPage)
+            if route == .tunnel {
+                try await passGateway()
+                mark("过了 WebVPN")
+            } else { mark("在校园网里，直接连体育平台") }
+            try await reachPlatform(entry.map { $0.signedURL(verify: verify) } ?? SportsPlatform.runPage)
             mark(entry == nil ? "没找到学校的入口，直接进了平台" : "从学校的入口进了平台")
             let seen = try await waitForRequest()
             mark("平台给出了数据")
@@ -56,6 +62,7 @@ final class SportsDoor: NSObject {
 
     private func load(_ address: String) {
         guard let url = URL(string: address) else { return }
+        opening = url
         web.load(URLRequest(url: url))
     }
 
@@ -73,7 +80,8 @@ final class SportsDoor: NSObject {
         throw SchoolError.unavailable("学校的 WebVPN 没有响应，请稍后重试")
     }
 
-    private func reachPlatform(_ address: String) async throws {
+    private func reachPlatform(_ entry: String) async throws {
+        let address = route.address(entry)
         load(address)
         var stays = 0, rounds = 0
         for attempt in 0..<60 {
@@ -89,7 +97,7 @@ final class SportsDoor: NSObject {
                 load(next)
             } else if attempt == 34 {
                 // 学校给的入口没把人带到时，直接去长跑页面。
-                load(SportsPlatform.runPage)
+                load(route.address(SportsPlatform.runPage))
             }
         }
         throw SchoolError.unavailable("体育平台一直没打开，请稍后重试")
@@ -121,8 +129,9 @@ final class SportsDoor: NSObject {
         let rule = seen["replies"][SportsPlatform.rule].string.flatMap { SportsPlatform.count(rule: $0, now: now) }
         let headers = (seen["headers"].object ?? [:]).compactMapValues { $0 as? String }
         let userID = seen["user"].string ?? userID
-        var bases = [seen["base"].string, SportsPlatform.tunnel + "/mobile/", SportsPlatform.tunnel + "/", SportsPlatform.tunnel + "/mobilenew/"].compactMap { $0 }
-        bases = bases.enumerated().filter { bases.firstIndex(of: $0.element) == $0.offset }.map(\.element)
+        let usual = ["/mobile/", "/", "/mobilenew/"].map { route.address(SportsPlatform.tunnel + $0) }
+        var known: Set<String> = []
+        let bases = ([seen["base"].string].compactMap { $0 } + usual).filter { known.insert($0).inserted }
         for base in bases {
             let text = await ask(base + SportsPlatform.results, headers, SportsPlatform.body(userID: userID))
             if let count = SportsPlatform.count(results: text, required: rule?.required, now: now) {
@@ -136,7 +145,9 @@ final class SportsDoor: NSObject {
     private func pass(_ base: String, _ headers: [String: String], _ userID: String) async -> SportsPass {
         var jar = CookieJar()
         for cookie in await WebSession.pull(from: web) { jar.store(cookie) }
-        return SportsPass(base: base, headers: headers, userID: userID, cookie: URL(string: base).flatMap { jar.header(for: $0) } ?? "")
+        func header(_ address: String) -> String? { URL(string: address).flatMap { jar.header(for: $0) } }
+        let base = SportsPlatform.tunneled(base)
+        return SportsPass(base: base, headers: headers, userID: userID, cookie: header(base) ?? "", campusCookie: header(SportsPlatform.direct(base)))
     }
 
     /// 让平台自己的网页去问，登录状态和它平时的请求完全一样。
@@ -241,10 +252,19 @@ extension SportsDoor: WKNavigationDelegate {
     ) {
         guard let url = navigationAction.request.url, navigationAction.targetFrame?.isMainFrame ?? true else { return decisionHandler(.allow) }
         pages.append(url)
-        guard SportsPlatform.isDirect(url) else { return decisionHandler(.allow) }
+        guard SportsPlatform.isDirect(url), route == .tunnel else { return decisionHandler(.allow) }
+        // 刚打开 WebVPN 的地址，内容还没出来就被转回同一页的校内地址：在校园网里，WebVPN 不替人转发。
+        // 再换回去只会来回转个没完，所以由它去，后面也都直接连。
+        if let opening, SportsPlatform.isTunneled(opening), opening.path.hasSuffix(url.path) {
+            route = .campus
+            mark("在校园网里，直接连体育平台")
+            return decisionHandler(.allow)
+        }
         decisionHandler(.cancel)
         load(SportsPlatform.tunneled(url.absoluteString))
     }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) { opening = nil }
 }
 
 extension SportsDoor: WKScriptMessageHandler {
@@ -253,7 +273,7 @@ extension SportsDoor: WKScriptMessageHandler {
         if let page = info["page"].string.flatMap({ URL(string: $0) }), page != pages.last { pages.append(page) }
         guard let address = info["address"].string, calls.count < 60 else { return }
         calls.append(SportsCall(
-            address: address, method: info["method"].string ?? "GET",
+            address: SportsPlatform.tunneled(address), method: info["method"].string ?? "GET",
             body: info["body"].string ?? "", reply: info["reply"].string ?? "", hasToken: info["hasToken"].bool ?? false
         ))
     }

@@ -26,6 +26,11 @@
 		<true/>
 		<key>NSExceptionDomains</key>
 		<dict>
+			<key>202.118.65.138</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
 			<key>dlut.edu.cn</key>
 			<dict>
 				<key>NSExceptionAllowsInsecureHTTPLoads</key>

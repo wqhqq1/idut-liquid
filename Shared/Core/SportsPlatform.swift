@@ -1,13 +1,15 @@
 import CryptoKit
 import Foundation
 
-/// 学校的体育平台。服务器在校内，统一经学校的 WebVPN 访问，校内校外都能用。
+/// 学校的体育平台。服务器在校内，校外经学校的 WebVPN 访问，在校园网里直接连。
 /// 地址、签名和登录步骤移植自 my-dut（GPL-3.0）的 data/SportsPlatform.kt 和 data/SportsRepository.kt。
 enum SportsPlatform {
     static let gateway = "https://webvpn.dlut.edu.cn"
     static let gatewayLogin = gateway + "/login?cas_login=true"
     /// 体育平台在 WebVPN 里的地址，由主机名加密得到，是固定的。
     static let tunnel = gateway + "/http-8081/57787a7876706e323032336b657940242a485056ad52cb00fc19b469c2e3"
+    /// 校内地址，在校园网里才连得上。
+    static let campus = "http://202.118.65.138:8081"
     static let runPage = tunnel + "/mobilenew/#/extExercise"
     private static let direct = #"^https?://202\.118\.65\.138(:8081)?(?=/|$)"#
 
@@ -16,10 +18,22 @@ enum SportsPlatform {
         address.replacingOccurrences(of: direct, with: tunnel, options: [.regularExpression, .caseInsensitive])
     }
 
+    /// WebVPN 的地址换回校内地址，其余不动。
+    static func direct(_ address: String) -> String { address.replacingOccurrences(of: tunnel, with: campus, options: .caseInsensitive) }
+
     static func isDirect(_ url: URL) -> Bool { url.host == "202.118.65.138" }
+    static func isTunneled(_ url: URL) -> Bool { url.absoluteString.hasPrefix(tunnel) }
+
+    /// 在校园网里，WebVPN 不替人转发，登录好以后会把人转回校内的原地址。
+    /// 这时再换成 WebVPN 的地址，两边就会来回转个没完，要改成直接连。
+    static func leadsToCampus(_ reply: HTTPResponse) -> Bool {
+        reply.url.absoluteString.hasPrefix(gateway) && (300..<400).contains(reply.status) && reply.destination.map(isDirect) == true
+    }
 
     /// 已经到了平台自己的网页。
-    static func isInside(_ url: URL) -> Bool { url.absoluteString.hasPrefix(gateway) && (url.path.contains("/mobilenew") || url.path.contains("/mobile/")) }
+    static func isInside(_ url: URL) -> Bool {
+        (url.absoluteString.hasPrefix(gateway) || isDirect(url)) && (url.path.contains("/mobilenew") || url.path.contains("/mobile/"))
+    }
 
     /// 学校服务列表里通往体育平台的那一项。名字越靠前越像。
     static func entry(in services: [SchoolService]) -> SchoolService? {
@@ -80,6 +94,17 @@ enum SportsPlatform {
     }
 }
 
+/// 怎么连体育平台。存下来的地址都写成 WebVPN 的，用的时候再换。
+enum SportsRoute: Sendable {
+    case tunnel, campus
+
+    func address(_ address: String) -> String { self == .campus ? SportsPlatform.direct(address) : SportsPlatform.tunneled(address) }
+
+    /// 平台自己的网页发请求时带的来源。
+    var origin: String { self == .campus ? SportsPlatform.campus : SportsPlatform.gateway }
+    var referer: String { address(SportsPlatform.tunnel) + "/mobilenew/" }
+}
+
 /// 体育平台的登录凭据，从平台自己的网页请求里拿到，存在钥匙串里给小组件接着用。
 struct SportsPass: Codable, Equatable, Sendable {
     /// 接口的前缀，以 / 结尾。
@@ -88,6 +113,8 @@ struct SportsPass: Codable, Equatable, Sendable {
     var headers: [String: String]
     var userID: String
     var cookie: String
+    /// 直接连校内地址时带的。
+    var campusCookie: String?
     /// 学校服务列表里通往平台的那一项，重新登录时从这里进。
     var entry: SchoolService?
     /// 令牌的来处，用网页登录时记下的。
@@ -120,24 +147,33 @@ struct SportsPass: Codable, Equatable, Sendable {
 struct SportsReader: Sendable {
     var transport: any HTTPTransport
 
-    func count(with pass: SportsPass, required: Int?, now: Date) async throws -> SportsCount {
-        let results = try await ask(SportsPlatform.results, pass)
+    func count(with pass: SportsPass, required: Int?, now: Date, route: SportsRoute = .tunnel) async throws -> SportsCount {
+        let results = try await ask(SportsPlatform.results, pass, route)
         if let count = SportsPlatform.count(results: results.body, required: required, now: now) { return count }
-        if let count = SportsPlatform.count(rule: try await ask(SportsPlatform.rule, pass).body, now: now) { return count }
+        if let count = SportsPlatform.count(rule: try await ask(SportsPlatform.rule, pass, route).body, now: now) { return count }
         // 被转去登录页是 WebVPN 不认了，平台自己回话但不给数据是平台的登录过期了。
-        throw SchoolError.needLogin(results.isSuccess ? "体育平台的登录过期了" : "WebVPN 的登录过期了（\(results.status)）")
+        if results.isSuccess { throw SchoolError.needLogin("体育平台的登录过期了") }
+        let destination = results.destination.map { "，转去 " + SportsAttempt.place($0) } ?? ""
+        throw SchoolError.needLogin("WebVPN 的登录过期了（\(results.status)\(destination)）")
     }
 
-    private func ask(_ path: String, _ pass: SportsPass) async throws -> HTTPResponse {
-        guard let url = URL(string: pass.base + path) else { throw SchoolError.unavailable("地址无效") }
+    /// 先走 WebVPN。它把人转回校内地址，就说明在校园网里，改成直接问。
+    private func ask(_ path: String, _ pass: SportsPass, _ route: SportsRoute) async throws -> HTTPResponse {
+        let reply = try await send(path, pass, route)
+        return SportsPlatform.leadsToCampus(reply) ? try await send(path, pass, .campus) : reply
+    }
+
+    private func send(_ path: String, _ pass: SportsPass, _ route: SportsRoute) async throws -> HTTPResponse {
+        guard let url = URL(string: route.address(pass.base) + path) else { throw SchoolError.unavailable("地址无效") }
         var headers = pass.headers
         headers["Content-Type"] = "application/json;charset=UTF-8"
         headers["Accept"] = "application/json, text/plain, */*"
         headers["X-Requested-With"] = "XMLHttpRequest"
         headers["User-Agent"] = WebAgent.campus.userAgent
-        headers["Origin"] = SportsPlatform.gateway
-        headers["Referer"] = SportsPlatform.tunnel + "/mobilenew/"
-        headers["Cookie"] = pass.cookie
+        headers["Origin"] = route.origin
+        headers["Referer"] = route.referer
+        // WebVPN 的登录状态不发给校内地址，那边没有加密。
+        headers["Cookie"] = route == .campus ? pass.campusCookie : pass.cookie
         return try await transport.send(HTTPRequest(url: url, method: "POST", headers: headers, body: SportsPlatform.body(userID: pass.userID)))
     }
 }
