@@ -28,12 +28,12 @@ struct CardView: View {
                 VStack(spacing: 0) {
                     // 不放进 GlassEffectContainer，原因见首页那排按钮。
                     VStack(spacing: 12) {
-                        Button { model.run(.payCode) } label: {
+                        SheetButton(sheet: .payCode) {
                             Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glassProminent).tint(Palette.action)
                         HStack(spacing: 12) {
-                            RechargeButton {
+                            SheetButton(sheet: .recharge) {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                             }
                             Button { Task { await model.toggleWaterCode() } } label: {

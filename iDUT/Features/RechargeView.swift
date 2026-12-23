@@ -374,15 +374,10 @@ struct RechargeView: View {
         if UserDefaults.standard.bool(forKey: Preference.startPaying) { step = .paying(RechargeOrder(way: .wechat, amount: "50", door: .page(""))) }
     }
 
-    /// 卡里的钱可能在别处花过，每次打开都重新读。充网费和电费时也要知道卡里够不够，只是不用占位等它。
+    /// 充网费和电费时也要知道卡里够不够，只是不用占位等它。
     private func readCard() async {
         if kind == .card { isReadingBalance = true }
-        // 别处正在读的话，等它读完就是新的。
-        if model.balance.isLoading {
-            while model.balance.isLoading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
-        } else {
-            await model.refreshBalance()
-        }
+        await model.rereadBalance()
         if kind == .card { isReadingBalance = false }
     }
 

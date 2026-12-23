@@ -40,9 +40,10 @@ enum Preference {
     static let startTradeFilter = "startTradeFilter"
     static let startTradeDetail = "startTradeDetail"
     static let startSheet = "startSheet"
+    /// 充值停在等人付款的样子，付款码停在刚刷成功的样子。
     static let startPaying = "startPaying"
-    /// 一打开充值就把键盘叫出来。
     static let recordsPages = "recordsPages"
+    /// 一打开充值就把键盘叫出来。
     static let startTyping = "startTyping"
     /// 停在正在读取的样子。
     static let startLoading = "startLoading"
@@ -51,7 +52,7 @@ enum Preference {
     static let startAtBottom = "startAtBottom"
     /// network 或 balance，在小组件页面最上面多放几种按钮的排法。
     static let startWidgetButtons = "startWidgetButtons"
-    /// 打开几秒后自己点开充值，用来检查变形动画。
+    /// 写弹窗的名字，打开几秒后自己点开那个按钮，用来检查变形动画。
     static let startMorph = "startMorph"
 }
 

@@ -1,2 +1,10 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-33-lock
+40-paycode
+81-paycode-full
+82-paycode-loading
+83-paycode-paid
+84-paycode-dark
+27-ipad-paycode
+08-card
+02-home
+41-recharge

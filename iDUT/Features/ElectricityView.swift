@@ -46,7 +46,7 @@ struct ElectricityView: View {
         HStack {
             PowerFigure(power: power, size: 52, isLow: model.isLow(.electricity))
             Spacer(minLength: 12)
-            RechargeButton(kind: .electricity) { Text("充值").font(.body.weight(.semibold)).padding(.horizontal, 6) }
+            SheetButton(sheet: .electricity) { Text("充值").font(.body.weight(.semibold)).padding(.horizontal, 6) }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.action)
                 .controlSize(.large)

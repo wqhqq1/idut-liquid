@@ -174,12 +174,8 @@ private struct HomeHeader: View {
     }
 
     @ViewBuilder private func chip(_ action: QuickAction) -> some View {
-        if action.target == .app(.recharge) {
-            RechargeButton { Label(action.title, systemImage: action.symbol) }
-        } else if action.target == .app(.network) {
-            RechargeButton(kind: .network) { Label(action.title, systemImage: action.symbol) }
-        } else if action.target == .app(.electricity) {
-            RechargeButton(kind: .electricity) { Label(action.title, systemImage: action.symbol) }
+        if case .app(let own) = action.target, let sheet = own.sheet {
+            SheetButton(sheet: sheet) { Label(action.title, systemImage: action.symbol) }
         } else {
             let isWater = action.target == .app(.waterCode), closes = isWater && model.isWaterShown
             Button(closes ? "关闭用水码" : action.title, systemImage: closes ? "xmark" : action.symbol) {
@@ -190,7 +186,7 @@ private struct HomeHeader: View {
         }
     }
 
-    /// 这排不能放进 GlassEffectContainer，放进去系统就找不到按钮，充值弹窗没法从按钮变形出来。
+    /// 这排不能放进 GlassEffectContainer，放进去系统就找不到按钮，付款码和充值的弹窗没法从按钮变形出来。
     private var actions: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {

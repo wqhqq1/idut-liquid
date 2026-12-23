@@ -87,7 +87,7 @@ struct NetworkView: View {
                     BalanceText(amount: fee, size: 30, low: isLow ? Palette.warning : nil)
                 }
                 Spacer()
-                RechargeButton(kind: .network) { Text("充值").font(.body.weight(.semibold)).padding(.horizontal, 6) }
+                SheetButton(sheet: .network) { Text("充值").font(.body.weight(.semibold)).padding(.horizontal, 6) }
                     .buttonStyle(.glassProminent)
                     .tint(Palette.action)
                     .controlSize(.large)

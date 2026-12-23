@@ -1,11 +1,9 @@
-# 在 iOS 27 的模拟器上检查充值弹窗的变形动画和顶部渐变。
+# 在 iOS 27 的模拟器上检查弹窗的变形动画和顶部渐变。平时在手机上看就行，需要时才手动运行。
 # 手机上装的是 Xcode 26 编出来的应用，所以把它搬到 iOS 27 的模拟器里跑，再和 Xcode 27 编的比一比。
 name: iOS 27 检查
 
 on:
-  push:
-    branches: [main]
-    paths: ["tools/ci/morph.sh", ".github/workflows/morph.yml", "iDUT/Features/RechargeButton.swift"]
+  workflow_dispatch:
 
 permissions:
   contents: write

@@ -41,6 +41,17 @@ enum AppAction: String, CaseIterable {
         case .power: "chart.bar.xaxis"
         }
     }
+
+    /// 点了以后弹出来的弹窗。为空的是换页面或者就地做的事。
+    var sheet: AppSheet? {
+        switch self {
+        case .payCode: .payCode
+        case .recharge: .recharge
+        case .network: .network
+        case .electricity: .electricity
+        default: nil
+        }
+    }
 }
 
 /// 可以自己挑快捷操作的两个地方：首页顶上那排按钮，和长按应用图标的菜单。

@@ -16,14 +16,7 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.mode)
         .overlay(alignment: .top) { NoticeBanner() }
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
-        .sheet(item: $bindable.sheet) { sheet in
-            switch sheet {
-            case .payCode: PayCodeView()
-            case .recharge: RechargeView(kind: .card)
-            case .network: RechargeView(kind: .network)
-            case .electricity: RechargeView(kind: .electricity)
-            }
-        }
+        .sheet(item: $bindable.sheet) { SheetPage(sheet: $0) }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
         .onOpenURL { model.follow($0) }

@@ -108,8 +108,8 @@ final class AppModel {
     var homePath: [HomePage] = []
     var web: WebRoute?
     var sheet: AppSheet?
-    /// 充值按钮自己弹出来的弹窗，开着哪一个。
-    var recharging: RechargeKind?
+    /// 按钮自己弹出来的弹窗，开着哪一个。
+    var buttonSheet: AppSheet?
     var isSigningIn = false
     /// 一句短提示，几秒后自动消失。
     var notice: String?
@@ -568,6 +568,12 @@ final class AppModel {
     func refreshBalance() async {
         let client = self.client
         await refresh(\.balance, cacheKey: .balance) { try await client.cardBalance() }
+    }
+
+    /// 卡里的钱可能在别处花过，打开充值和付款码时都重新读。别处正在读的话，等它读完就是新的。
+    func rereadBalance() async {
+        guard balance.isLoading else { return await refreshBalance() }
+        while balance.isLoading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
     }
 
     func refreshTrades() async {
@@ -1102,37 +1108,35 @@ final class AppModel {
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         // 付完款回来。充值页还开着就由它自己查结果，应用被系统关过的话去看余额。
-        case nil: if PaymentApp.isReturn(url), sheet == nil, recharging == nil, web == nil { run(.card) }
+        case nil: if PaymentApp.isReturn(url), sheet == nil, buttonSheet == nil, web == nil { run(.card) }
         }
     }
 
     func run(_ action: AppAction) {
         guard mode != .signedOut else { return }
         func show(_ page: HomePage) { (tab, homePath) = (.home, [page]) }
+        if let sheet = action.sheet { return present(sheet) }
         switch action {
         case .timetable: tab = .timetable
         case .card: show(.card)
         case .exams: show(.exams)
         case .sports: show(.sports)
-        case .payCode: present(.payCode)
-        case .recharge: present(.recharge)
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
         case .map: openPage("校园地图", SchoolLinks.campusMap)
-        case .network: present(.network)
         case .traffic: show(.network)
-        case .electricity: present(.electricity)
         case .power: show(.electricity)
         case .waterCode:
             show(.card)
             Task { await requestWaterCode() }
+        case .payCode, .recharge, .network, .electricity: break
         }
     }
 
-    /// 充值按钮自己弹的弹窗开着时，最外层弹不出别的，要等它先收起来。
+    /// 按钮自己弹的弹窗开着时，最外层弹不出别的，要等它先收起来。
     private func present(_ next: AppSheet) {
-        guard let recharging else { return sheet = next }
-        guard next != (recharging == .card ? .recharge : recharging == .network ? .network : .electricity) else { return }
-        self.recharging = nil
+        guard let buttonSheet else { return sheet = next }
+        guard next != buttonSheet else { return }
+        self.buttonSheet = nil
         Task {
             try? await Task.sleep(for: .milliseconds(700))
             sheet = next
