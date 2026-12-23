@@ -18,7 +18,8 @@ struct IDUTApp: App {
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.endWaterCode = { await WaterCodeActivity.end() }
         AppHooks.endClassIsland = { await ClassIslandKeeper.closeShown() }
-        // 到点上岛时系统也会在后台启动应用，趁这时把上一节收掉，再重新核对后面的课。
+        // 到点上岛和下课时系统也会在后台启动应用，趁这时把下课的收掉，再重新核对后面的课。
+        ClassIslandKeeper.watch()
         Task {
             await ClassIslandKeeper.tidy()
             model.scheduleClassIsland()

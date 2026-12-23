@@ -6,6 +6,9 @@ import Foundation
 enum WaterCodeActivity {
     static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// 占着几个名额。
+    static var count: Int { Activity<WaterCodeAttributes>.activities.count { [.active, .pending, .stale].contains($0.activityState) } }
+
     static var isShowing: Bool { Activity<WaterCodeAttributes>.activities.contains { $0.activityState == .active } }
 
     static func show(_ code: WaterCode) async throws {

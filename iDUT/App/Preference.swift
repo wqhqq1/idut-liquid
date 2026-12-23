@@ -17,6 +17,7 @@ enum Preference {
     static let clientID = "clientID"
     static let showsClassIsland = "showsClassIsland"
     static let classIslandMinutes = "classIslandMinutes"
+    static let closesClassIsland = "closesClassIsland"
     /// 已经排过的课，用来认出哪些是用户自己划掉的。
     static let classIslandPlanned = "classIslandPlanned"
     /// 直接打开加课程的页面。

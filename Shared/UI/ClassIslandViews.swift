@@ -67,6 +67,21 @@ struct ClassOverRow: View {
     }
 }
 
+/// 下课那一刻弹出来的一行。
+struct ClassEndRow: View {
+    var alert: ClassAlert
+
+    var body: some View {
+        HStack {
+            Text(alert.name).fontWeight(.semibold).lineLimit(1)
+            Spacer(minLength: 12)
+            Text("下课了").foregroundStyle(Palette.lesson)
+        }
+        .font(.headline)
+        .foregroundStyle(.white)
+    }
+}
+
 /// 锁屏上的样子。
 struct ClassBanner: View {
     var alert: ClassAlert
