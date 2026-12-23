@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Namespace private var sheets
 
     var body: some View {
         @Bindable var bindable = model
@@ -19,10 +20,11 @@ struct RootView: View {
         .sheet(item: $bindable.sheet) { sheet in
             switch sheet {
             case .payCode: PayCodeView()
-            case .recharge: RechargeView()
+            case .recharge: RechargeView().modifier(SheetGrowth(source: model.sheetSource, space: sheets))
             }
         }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
+        .environment(\.sheetSpace, sheets)
         .task { await model.start() }
         .onOpenURL { model.follow($0) }
         .onChange(of: QuickActionRelay.shared.pending, initial: true) { _, id in
@@ -36,6 +38,35 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.askForNotices() } }
         }
+    }
+}
+
+extension EnvironmentValues {
+    /// 弹窗和打开它的按钮要在同一个命名空间里，系统才能把两者连起来做动画。
+    @Entry var sheetSpace: Namespace.ID?
+}
+
+extension View {
+    /// 标出弹窗是从这个按钮里长出来的，名字和 `model.run(_:from:)` 里的一致。
+    func sheetSource(_ name: String) -> some View { modifier(SheetSource(name: name)) }
+}
+
+private struct SheetSource: ViewModifier {
+    var name: String
+    @Environment(\.sheetSpace) private var space
+
+    func body(content: Content) -> some View {
+        if let space { content.matchedTransitionSource(id: name, in: space) } else { content }
+    }
+}
+
+/// 系统自带的变形动画：按钮变成弹窗，关掉时缩回按钮。
+private struct SheetGrowth: ViewModifier {
+    var source: String?
+    var space: Namespace.ID
+
+    func body(content: Content) -> some View {
+        if let source { content.navigationTransition(.zoom(sourceID: source, in: space)) } else { content }
     }
 }
 

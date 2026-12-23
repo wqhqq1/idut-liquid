@@ -65,6 +65,7 @@ phone_shots() {
   sim 40 spawn "$phone" log show --last 2m --style compact --predicate 'eventMessage CONTAINS "iDUT-HDR"' 2>/dev/null | grep -o 'iDUT-HDR.*' | sort | uniq -c > out/hdr.txt
   shot "$phone" 36-home-actions 09:20 -demo YES -startPage homeActions
   shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
+  shot "$phone" 37-recharge-full 09:20 -demo YES -startSheet recharge -startExpanded YES
   shot "$phone" 42-recharge-dark 20:10 -demo YES -startSheet recharge -appearance dark
   shot "$phone" 43-paying 09:20 -demo YES -startSheet recharge -startPaying YES
   shot "$phone" 44-sports 09:20 -demo YES -startPage sports

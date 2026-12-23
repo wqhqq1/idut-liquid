@@ -24,6 +24,8 @@ enum Preference {
     static let startTradeDetail = "startTradeDetail"
     static let startSheet = "startSheet"
     static let startPaying = "startPaying"
+    /// 弹窗一打开就是展开的样子。
+    static let startExpanded = "startExpanded"
     static let startAtBottom = "startAtBottom"
 }
 

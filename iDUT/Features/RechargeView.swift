@@ -1,10 +1,13 @@
 import SwiftUI
 
 /// 原生的充值页面。这里只向学校开单，钱在微信、支付宝或银行那边付。
+///
+/// 半屏时是系统的液态玻璃弹窗，只放最常用的几样；往上拉满，系统会换成不透明的整页，这时显示全部内容。
 struct RechargeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(Preference.payWay) private var way = PayWay.wechat
     @State private var desk: RechargeDesk?
     @State private var chosen: Int? = 50
@@ -15,6 +18,7 @@ struct RechargeView: View {
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
     @State private var web: WebRoute?
+    @State private var detent = UserDefaults.standard.bool(forKey: Preference.startExpanded) ? PresentationDetent.large : .medium
     @FocusState private var isTyping: Bool
 
     private enum Step: Equatable {
@@ -28,6 +32,17 @@ struct RechargeView: View {
 
     private var amount: String? { chosen.map(String.init) ?? RechargeDesk.amount(typed) }
     private var ways: [PayWay] { desk?.ways ?? PayWay.allCases }
+    private var amounts: [Int] { desk?.amounts ?? RechargeDesk.usualAmounts }
+    /// iPad 上的弹窗没有半屏这一档。
+    private var isExpanded: Bool { detent == .large || sizeClass == .regular }
+
+    /// 半屏只放几个常用金额，已经选中的一定在里面。
+    private var fewAmounts: [Int] {
+        let usual = amounts.filter { [20, 50, 100].contains($0) }
+        let few = usual.isEmpty ? Array(amounts.prefix(3)) : usual
+        guard let chosen, !few.contains(chosen) else { return few }
+        return (few + [chosen]).sorted()
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,15 +55,16 @@ struct RechargeView: View {
                 case .done(let order): done(order)
                 }
             }
-            .background(Palette.page)
             .navigationTitle("充值")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("关闭", systemImage: "xmark") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("更多", systemImage: "ellipsis") {
-                        Button("自动充值设置", systemImage: "arrow.triangle.2.circlepath") { web = model.cardRoute("自动充值", .autoRecharge) }
-                        Button("打开网页版", systemImage: "safari") { web = model.cardRoute("充值", .recharge) }
+                if isExpanded {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("更多", systemImage: "ellipsis") {
+                            Button("自动充值设置", systemImage: "arrow.triangle.2.circlepath") { web = model.cardRoute("自动充值", .autoRecharge) }
+                            Button("打开网页版", systemImage: "safari") { web = model.cardRoute("充值", .recharge) }
+                        }
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
@@ -57,9 +73,10 @@ struct RechargeView: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .overlay(alignment: .top) { NoticeBanner() }
         .animation(.smooth(duration: 0.3), value: step)
+        .animation(.smooth(duration: 0.3), value: isExpanded)
         .task { await load() }
         .fullScreenCover(item: $web, onDismiss: afterWeb) { WebPageView(route: $0) }
         .onChange(of: scenePhase) { _, phase in
@@ -74,56 +91,90 @@ struct RechargeView: View {
 
     private var form: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: isExpanded ? 24 : 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("现在的余额").foregroundStyle(.secondary)
+                    Text(isExpanded ? "现在的余额" : "余额").foregroundStyle(.secondary)
                     Spacer()
                     if let balance = model.balance.value { BalanceText(amount: balance.amount, size: 28) } else { Text("读取中").foregroundStyle(.secondary) }
                 }
-                .card()
+                .padding(.horizontal, isExpanded ? 16 : 4)
+                .padding(.vertical, isExpanded ? 16 : 0)
+                .background { if isExpanded { surface } }
                 if let problem { LoadIssue(error: problem) { await load() } }
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionTitle(text: "充多少")
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                        ForEach(desk?.amounts ?? RechargeDesk.usualAmounts, id: \.self) { value in amountButton(value) }
+                    if isExpanded { SectionTitle(text: "充多少") }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: isExpanded ? 3 : fewAmounts.count), spacing: 10) {
+                        ForEach(isExpanded ? amounts : fewAmounts, id: \.self) { value in amountButton(value) }
                     }
-                    HStack {
-                        Text("¥").font(.title3.weight(.semibold)).foregroundStyle(typed.isEmpty ? .tertiary : .primary)
-                        TextField("自己填，最多 1000", text: $typed)
-                            .keyboardType(.decimalPad)
-                            .focused($isTyping)
-                            .font(.title3.weight(.semibold))
-                            .monospacedDigit()
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 54)
-                    .background(Palette.card, in: .rect(cornerRadius: 18, style: .continuous))
-                    .overlay { if chosen == nil { outline } }
-                    .onChange(of: isTyping) { _, isOn in if isOn { chosen = nil } }
+                    amountField
                     if chosen == nil, !typed.isEmpty, amount == nil {
                         Text("填 0.01 到 1000 之间的金额，最多两位小数").font(.footnote).foregroundStyle(Palette.warning)
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionTitle(text: "怎么付")
+                    if isExpanded { SectionTitle(text: "怎么付") }
                     VStack(spacing: 0) {
-                        ForEach(ways) { way in
-                            wayRow(way)
-                            if way != ways.last { Divider().padding(.leading, 60) }
+                        if isExpanded {
+                            ForEach(ways) { way in
+                                wayRow(way)
+                                if way != ways.last { Divider().padding(.leading, 60) }
+                            }
+                        } else {
+                            lastWay
                         }
                     }
-                    .card(padding: 6)
+                    .padding(isExpanded ? 6 : 0)
+                    .background { surface }
                     if let notice = way.closedNotice(at: AppClock.now) {
                         Label(notice, systemImage: "moon.zzz.fill").font(.footnote).foregroundStyle(.secondary)
                     }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, isExpanded ? 16 : 20)
+            .padding(.vertical, isExpanded ? 16 : 4)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) { payButton }
+    }
+
+    /// 半透明的底，放在玻璃上和不透明的整页上都看得清。
+    private var surface: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.fill.tertiary) }
+
+    private var amountField: some View {
+        HStack {
+            Text("¥").font(.title3.weight(.semibold)).foregroundStyle(typed.isEmpty ? .tertiary : .primary)
+            TextField("自己填，最多 1000", text: $typed)
+                .keyboardType(.decimalPad)
+                .focused($isTyping)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: isExpanded ? 54 : 50)
+        .background { surface }
+        .overlay { if chosen == nil { outline } }
+        .onChange(of: isTyping) { _, isOn in if isOn { chosen = nil } }
+    }
+
+    /// 半屏时只显示上次用的付款方式，点一下拉满再换别的。
+    private var lastWay: some View {
+        Button { detent = .large } label: {
+            HStack(spacing: 14) {
+                wayIcon(way)
+                Text(way.title).font(.body.weight(.medium))
+                Spacer()
+                Text("换一种").font(.subheadline).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 54)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("用\(way.title)付，点一下换一种")
     }
 
     private var outline: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.accent, lineWidth: 2) }
@@ -137,8 +188,8 @@ struct RechargeView: View {
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(chosen == value ? Palette.accent : .primary)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .background(Palette.card, in: .rect(cornerRadius: 18, style: .continuous))
+                .frame(maxWidth: .infinity, minHeight: isExpanded ? 54 : 48)
+                .background { surface }
                 .overlay { if chosen == value { outline } }
         }
         .buttonStyle(PressScale())
@@ -150,12 +201,7 @@ struct RechargeView: View {
         let isChosen = option == way
         return Button { way = option } label: {
             HStack(spacing: 14) {
-                Image(systemName: option.symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(option.color, in: .rect(cornerRadius: 11, style: .continuous))
-                    .accessibilityHidden(true)
+                wayIcon(option)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.title).font(.body.weight(.medium))
                     Text(option.paysInApp ? "跳到应用里付" : "在银行的网页里付").font(.footnote).foregroundStyle(.secondary)
@@ -173,6 +219,15 @@ struct RechargeView: View {
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
+    private func wayIcon(_ option: PayWay) -> some View {
+        Image(systemName: option.symbol)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 36, height: 36)
+            .background(option.color, in: .rect(cornerRadius: 11, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
     private var payButton: some View {
         Button { Task { await pay() } } label: {
             Group {
@@ -181,7 +236,9 @@ struct RechargeView: View {
             .font(.body.weight(.semibold))
             .frame(maxWidth: 440, minHeight: 28)
         }
-        .buttonStyle(.glassProminent)
+        // 弹窗本身就是玻璃，按钮用实色，不再叠一层。
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
         .tint(Palette.action)
         .controlSize(.large)
         .disabled(amount == nil || step == .ordering || (desk == nil && model.mode == .signedIn))
@@ -273,26 +330,27 @@ struct RechargeView: View {
     private func checkButton(_ order: RechargeOrder) -> some View {
         VStack(spacing: 12) {
             Button { Task { await check(order) } } label: { Text("查一下结果").frame(maxWidth: .infinity) }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .tint(Palette.action)
-            Button { step = .choosing } label: { Text("没付，重新选").frame(maxWidth: .infinity) }.buttonStyle(.glass)
+            Button { step = .choosing } label: { Text("没付，重新选").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
         }
+        .buttonBorderShape(.capsule)
         .controlSize(.large)
         .font(.body.weight(.semibold))
     }
 
     private func status(_ order: RechargeOrder, _ symbol: String?, _ title: String, _ detail: String, @ViewBuilder actions: () -> some View) -> some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: isExpanded ? 16 : 10) {
                 Group {
                     if let symbol { Image(systemName: symbol).font(.system(size: 60)).foregroundStyle(order.way.color) } else { ProgressView().controlSize(.extraLarge) }
                 }
                 .frame(height: 80)
-                .padding(.top, 48)
+                .padding(.top, isExpanded ? 48 : 0)
                 Text(title).font(.title2.weight(.bold))
                 Text("\(order.way.title)  ¥\(order.amount)").font(.body.weight(.medium)).monospacedDigit()
                 Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                actions().padding(.top, 20)
+                actions().padding(.top, isExpanded ? 20 : 8)
             }
             .padding(24)
             .frame(maxWidth: 440)
@@ -306,11 +364,12 @@ struct RechargeView: View {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 76))
                     .foregroundStyle(Palette.positive)
-                    .padding(.top, 48)
+                    .padding(.top, isExpanded ? 48 : 8)
                 Text("充好了 ¥\(order.amount)").font(.title2.weight(.bold)).monospacedDigit()
                 if let balance = model.balance.value { Text("余额 ¥\(balance.amount)，学校更新可能慢一会儿").font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
                 Button { dismiss() } label: { Text("好").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
                     .tint(Palette.action)
                     .controlSize(.large)
                     .padding(.top, 20)

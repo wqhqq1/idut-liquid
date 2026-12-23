@@ -90,9 +90,8 @@ struct PayCodeView: View {
         VStack(spacing: 18) {
             VStack(spacing: 16) {
                 qrCode
-                    .frame(width: 252, height: 252)
-                    .padding(18)
-                    .background { plate }
+                    .frame(width: 288, height: 288)
+                    .background(.white)
                     .clipShape(.rect(cornerRadius: 26, style: .continuous))
                     .onTapGesture { renew() }
                     .accessibilityElement(children: .ignore)
@@ -120,15 +119,6 @@ struct PayCodeView: View {
             }
             .card()
             if model.mode == .demo { Text("演示用的码，不能付款").font(.footnote).foregroundStyle(.secondary) }
-        }
-    }
-
-    /// 码周围的白边，要和码一样亮，不然能看出一圈接缝。
-    @ViewBuilder private var plate: some View {
-        if image != nil, let white = PayCodeImage.white {
-            Image(uiImage: white).resizable().allowedDynamicRange(.high)
-        } else {
-            Color.white
         }
     }
 

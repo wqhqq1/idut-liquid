@@ -7,6 +7,7 @@ import AppIntents
 enum AppHooks {
     static var refreshBalance: (() async -> Void)?
     static var refreshSports: (() async -> Void)?
+    static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
 }

@@ -78,6 +78,8 @@ final class AppModel {
     var homePath: [HomePage] = []
     var web: WebRoute?
     var sheet: AppSheet?
+    /// 弹窗是从哪个按钮打开的，动画从那里长出来。不是点按钮打开时为空。
+    private(set) var sheetSource: String?
     var isSigningIn = false
     /// 一句短提示，几秒后自动消失。
     var notice: String?
@@ -142,6 +144,24 @@ final class AppModel {
     func refreshBalanceFromWidget() async {
         await restoreSession()
         await refreshMoney()
+    }
+
+    /// 快捷指令用。刚付完款学校可能慢几秒才更新，余额没变就隔一会儿再读，系统只给三十秒左右。
+    func refreshWidgetsFromShortcut() async throws -> String {
+        guard mode == .signedIn else { throw ShortcutProblem.signedOut }
+        await restoreSession()
+        let before = balance.value?.amount
+        async let sports: Void = refreshSportsFromWidget()
+        await refreshMoney()
+        for pause in [4, 8] where balance.error == nil && balance.value?.amount == before {
+            try? await Task.sleep(for: .seconds(pause))
+            await refreshMoney()
+        }
+        await sports
+        // 内容没变时上面不会叫小组件更新，这里再叫一次，更新时间才会跟着走。
+        reloadWidgets()
+        if let error = balance.error { throw ShortcutProblem.unread(error.message) }
+        return balance.value?.amount ?? ""
     }
 
     func signIn(studentNumber: String, password: String, captcha: String, remember: Bool) async throws {
@@ -670,8 +690,9 @@ final class AppModel {
         }
     }
 
-    func run(_ action: AppAction) {
+    func run(_ action: AppAction, from source: String? = nil) {
         guard mode != .signedOut else { return }
+        sheetSource = source
         func show(_ page: HomePage) { (tab, homePath) = (.home, [page]) }
         switch action {
         case .timetable: tab = .timetable
@@ -690,10 +711,10 @@ final class AppModel {
     }
 
     /// 从长按图标的菜单点进来。
-    func run(_ id: String) {
+    func run(_ id: String, from source: String? = nil) {
         guard mode != .signedOut, let action = availableQuickActions.first(where: { $0.id == id }) else { return }
         switch action.target {
-        case .app(let action): run(action)
+        case .app(let action): run(action, from: source)
         case .service(let service): open(service)
         }
     }

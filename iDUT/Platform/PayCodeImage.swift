@@ -30,17 +30,16 @@ enum PayCodeImage {
         return filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 14, y: 14))
     }
 
-    /// 一小块同样亮的白色，给码的四周垫底。
-    static let white = lit(CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 8, height: 8)))
-
+    /// 四周的白边画在同一张图里，这样和码一样亮，看不出接缝。
     private static func lit(_ code: CIImage) -> UIImage? {
+        let frame = code.extent.insetBy(dx: -code.extent.width / 14, dy: -code.extent.height / 14).integral
         let filter = CIFilter.colorMatrix()
-        filter.inputImage = code
+        filter.inputImage = code.composited(over: CIImage(color: .white).cropped(to: frame))
         filter.rVector = CIVector(x: glow, y: 0, z: 0, w: 0)
         filter.gVector = CIVector(x: 0, y: glow, z: 0, w: 0)
         filter.bVector = CIVector(x: 0, y: 0, z: glow, w: 0)
         guard let output = filter.outputImage, let space = CGColorSpace(name: CGColorSpace.itur_2100_PQ),
-              let image = context.createCGImage(output, from: code.extent, format: .RGB10, colorSpace: space) else { return nil }
+              let image = context.createCGImage(output, from: frame, format: .RGB10, colorSpace: space) else { return nil }
         let result = UIImage(cgImage: image)
         #if DEBUG
         NSLog("iDUT-HDR %@ headroom %.2f", result.isHighDynamicRange ? "yes" : "no", image.contentHeadroom)

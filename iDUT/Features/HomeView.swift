@@ -144,9 +144,10 @@ private struct HomeHeader: View {
                         let isWater = action.target == .app(.waterCode)
                         Button(action.title, systemImage: action.symbol) {
                             // 用水码在首页就地申请，不用跳到玉兰卡页面。
-                            if isWater { Task { await model.requestWaterCode() } } else { model.run(action.id) }
+                            if isWater { Task { await model.requestWaterCode() } } else { model.run(action.id, from: "home." + action.id) }
                         }
                         .disabled(isWater && model.isFetchingWaterCode)
+                        .sheetSource("home." + action.id)
                         .contextMenu {
                             Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
                             Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(action, in: .home) } }
