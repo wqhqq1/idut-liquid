@@ -92,12 +92,14 @@ struct SportsReader: Sendable {
     var transport: any HTTPTransport
 
     func count(with pass: SportsPass, required: Int?, now: Date) async throws -> SportsCount {
-        if let count = SportsPlatform.count(results: try await ask(SportsPlatform.results, pass), required: required, now: now) { return count }
-        if let count = SportsPlatform.count(rule: try await ask(SportsPlatform.rule, pass), now: now) { return count }
-        throw SchoolError.needLogin("体育平台的登录过期了")
+        let results = try await ask(SportsPlatform.results, pass)
+        if let count = SportsPlatform.count(results: results.body, required: required, now: now) { return count }
+        if let count = SportsPlatform.count(rule: try await ask(SportsPlatform.rule, pass).body, now: now) { return count }
+        // 被转去登录页是 WebVPN 不认了，平台自己回话但不给数据是平台的登录过期了。
+        throw SchoolError.needLogin(results.isSuccess ? "体育平台的登录过期了" : "WebVPN 的登录过期了（\(results.status)）")
     }
 
-    private func ask(_ path: String, _ pass: SportsPass) async throws -> String {
+    private func ask(_ path: String, _ pass: SportsPass) async throws -> HTTPResponse {
         guard let url = URL(string: pass.base + path) else { throw SchoolError.unavailable("地址无效") }
         var headers = pass.headers
         headers["Content-Type"] = "application/json;charset=UTF-8"
@@ -107,6 +109,6 @@ struct SportsReader: Sendable {
         headers["Origin"] = SportsPlatform.gateway
         headers["Referer"] = SportsPlatform.tunnel + "/mobilenew/"
         headers["Cookie"] = pass.cookie
-        return try await transport.send(HTTPRequest(url: url, method: "POST", headers: headers, body: SportsPlatform.body(userID: pass.userID))).body
+        return try await transport.send(HTTPRequest(url: url, method: "POST", headers: headers, body: SportsPlatform.body(userID: pass.userID)))
     }
 }

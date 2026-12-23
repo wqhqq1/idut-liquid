@@ -48,7 +48,7 @@ struct URLSessionTransport: HTTPTransport {
 
     private static func describe(_ error: URLError) -> String {
         switch error.code {
-        case .notConnectedToInternet, .dataNotAllowed: "没有网络连接，请检查网络后重试"
+        case .notConnectedToInternet, .dataNotAllowed: SchoolError.offline
         case .timedOut: "学校服务器响应太慢，请稍后重试"
         case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: "连不上学校服务器，可能要用校园网"
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate: "学校服务器的安全证书有问题，已停止连接"

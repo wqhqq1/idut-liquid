@@ -58,6 +58,34 @@ final class SportsTests: XCTestCase {
         catch { guard case .needLogin = error as? SchoolError else { return XCTFail("\(error)") } }
     }
 
+    /// 要分得清是 WebVPN 不认了，还是平台自己的登录过期了。
+    func testReaderSaysWhichLoginExpired() async {
+        func reason(_ replies: [String: String]) async -> String? {
+            let sports = FakeSports()
+            sports.replies = replies
+            do { _ = try await SportsReader(transport: sports).count(with: pass, required: nil, now: now); return nil } catch { return SchoolError.describe(error) }
+        }
+        let gateway = await reason([:]), platform = await reason(["selectResultList": #"{"status":"FAIL"}"#, "findExeRule": #"{"status":"FAIL"}"#])
+        XCTAssertEqual(gateway, "WebVPN 的登录过期了（302）"); XCTAssertEqual(platform, "体育平台的登录过期了")
+    }
+
+    func testAttemptHidesSecretsAndKeepsNewest() {
+        XCTAssertEqual(
+            SportsAttempt.place(URL(string: SportsPlatform.tunnel + "/mobilenew/#/login?token=abc&userId=20230001")), "webvpn.dlut.edu.cn #/login"
+        )
+        XCTAssertEqual(SportsAttempt.place(URL(string: "https://sso.dlut.edu.cn/cas/login?service=x")), "sso.dlut.edu.cn/cas/login")
+        XCTAssertEqual(SportsAttempt.place(URL(string: "https://a.cn/u/20230001/57787a7876706e323032336b65794024")), "a.cn/u/…/…")
+        XCTAssertEqual(SportsAttempt.place(nil), "空白页")
+        var history = SportsHistory()
+        for index in 0..<40 {
+            var attempt = SportsAttempt(at: now.addingTimeInterval(Double(index)))
+            attempt.mark("走了一步", at: now.addingTimeInterval(Double(index) + 2.5))
+            history.add(attempt)
+        }
+        XCTAssertEqual(history.attempts.count, SportsHistory.capacity)
+        XCTAssertEqual(history.attempts.first?.at, now.addingTimeInterval(39)); XCTAssertEqual(history.attempts.first?.steps.first?.after, 2.5)
+    }
+
     func testFindsEntry() {
         func service(_ name: String, _ url: String = "https://a.dlut.edu.cn") -> SchoolService { SchoolService(id: name, name: name, summary: "", url: url, kind: "websso") }
         XCTAssertEqual(SportsPlatform.entry(in: [service("运动场馆"), service("体质测评"), service("体育")])?.name, "体质测评")

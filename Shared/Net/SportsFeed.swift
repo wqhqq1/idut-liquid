@@ -18,9 +18,16 @@ actor SportsFeed {
 
     private static func read(_ pass: SportsPass, _ old: SportsCount, _ isAutomatic: Bool) async -> SportsCount? {
         let reader = SportsReader(transport: URLSessionTransport(timeout: 10)), now = Date.now
-        let count = try? await reader.count(with: pass, required: old.required, now: now)
-        if isAutomatic { ReloadLog().add(.sports, at: now, problem: count == nil ? "最近一次没读到，多半是体育平台的登录过期了，打开应用会重新登录" : nil) }
-        guard let count else { return old }
+        let count: SportsCount
+        do {
+            count = try await reader.count(with: pass, required: old.required, now: now)
+            if isAutomatic { ReloadLog().add(.sports, at: now, problem: nil) }
+        } catch {
+            var problem = "最近一次没读到：\(SchoolError.describe(error))"
+            if case SchoolError.needLogin = error { problem += "，打开应用会重新登录" }
+            if isAutomatic { ReloadLog().add(.sports, at: now, problem: problem) }
+            return old
+        }
         // 读的时候用户可能退出了登录，那就什么也不留。
         guard var snapshot = SharedStore().load(), snapshot.sports != nil else { return nil }
         snapshot.sports = count

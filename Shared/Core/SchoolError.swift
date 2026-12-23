@@ -17,6 +17,8 @@ enum SchoolError: Error, Equatable {
         }
     }
 
+    static let offline = "没有网络连接，请检查网络后重试"
+
     static func describe(_ error: Error) -> String {
         (error as? SchoolError)?.message ?? "出了点问题，请稍后重试"
     }

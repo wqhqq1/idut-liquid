@@ -9,7 +9,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, widgets, shortcuts, homeActions, sports, reminders
+    case exams, card, widgets, shortcuts, homeActions, sports, sportsReads, widgetReads, reminders
 }
 
 /// 从哪里都能弹出来的页面。
@@ -90,6 +90,9 @@ final class AppModel {
     @ObservationIgnored private var alarms: Task<Void, Never>?
     /// 上一次借网页登录体育平台的时间。
     @ObservationIgnored private var sportsEnteredAt = Date.distantPast
+    @ObservationIgnored private var sportsAttempt: SportsAttempt?
+    /// 正在进行的这次只用上次的凭据，不会重新登录。
+    @ObservationIgnored private var readsSportsQuickly = false
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private let cache = LocalCache()
@@ -290,7 +293,7 @@ final class AppModel {
         await refreshExams()
         _ = await (card, list)
         // 登录体育平台要十几秒，不让下拉刷新的圈跟着等，卡片上自己会写“正在更新”。
-        Task { await refreshSportsQuietly() }
+        Task { await refreshSportsQuietly(asked: true) }
     }
 
     func refreshTimetable() async {
@@ -311,7 +314,7 @@ final class AppModel {
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
         if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }
-        if sports.value?.isDue(at: AppClock.now) != false { await refreshSportsQuietly() }
+        if sports.value?.isDue(at: AppClock.now) != false { await refreshSportsQuietly(asked: false) }
     }
 
     func refreshBalance() async {
@@ -457,38 +460,84 @@ final class AppModel {
 
     /// 先用上次的凭据直接读，过期了再借看不见的网页登录一次。
     func refreshSports(byWeb: Bool = true) async {
+        // 正在不重新登录地悄悄读，等它读完再决定，不然人点的这次刷新就白点了。
+        while byWeb, sports.isLoading, readsSportsQuickly { try? await Task.sleep(for: .milliseconds(300)) }
         await refresh(\.sports, cacheKey: .sports) { [self] in
-            if let pass = store.loadSports() {
-                let reader = SportsReader(transport: URLSessionTransport(timeout: 12))
-                if let count = try? await reader.count(with: pass, required: sports.value?.required, now: AppClock.now) { return count }
-            }
-            guard byWeb else { throw CancellationError() }
-            sportsEnteredAt = .now
-            await prepareWeb()
+            readsSportsQuickly = !byWeb
+            sportsAttempt = SportsAttempt(at: .now)
+            defer { keepSportsAttempt() }
             do {
-                return try await enterSports()
-            } catch SchoolError.needLogin(let message) {
-                guard await client.forceRenewal() else { throw SchoolError.needLogin(message) }
-                await WebSession.push(await client.webCookies())
-                return try await enterSports()
+                let count = try await readSports(byWeb: byWeb)
+                sportsAttempt?.isDone = true
+                return count
+            } catch {
+                sportsAttempt?.problem = error is CancellationError ? "这次没有重新登录，等下次" : SchoolError.describe(error)
+                throw error
             }
         }
     }
 
+    private func readSports(byWeb: Bool) async throws -> SportsCount {
+        if let pass = store.loadSports() {
+            let reader = SportsReader(transport: URLSessionTransport(timeout: 12))
+            do {
+                let count = try await reader.count(with: pass, required: sports.value?.required, now: AppClock.now)
+                sportsAttempt?.mark("用上次的登录直接读到")
+                return count
+            } catch {
+                sportsAttempt?.mark("用上次的登录没读到：\(SchoolError.describe(error))")
+                if (error as? SchoolError) == .network(SchoolError.offline) { throw error }
+            }
+        } else {
+            sportsAttempt?.mark("没有存下来的登录")
+        }
+        guard byWeb else { throw CancellationError() }
+
+        // 登录体育平台要跳好几个网站，第一遍常常差一步，接着再走一遍就通了。所以自己多试几遍，不用人再点。
+        let start = Date.now
+        var hasRenewed = false
+        for round in 1... {
+            sportsEnteredAt = .now
+            await prepareWeb()
+            do {
+                return try await enterSports()
+            } catch let error as SchoolError {
+                sportsAttempt?.mark("第 \(round) 遍没成：\(error.message)")
+                if case .needLogin = error {
+                    guard !hasRenewed, await client.forceRenewal() else { throw error }
+                    hasRenewed = true
+                }
+                guard round < 3, Date.now.timeIntervalSince(start) < 50 else { throw error }
+            }
+        }
+        throw CancellationError()
+    }
+
     private func enterSports() async throws -> SportsCount {
         let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: await client.session?.verify)
-        let found = try await SportsDoor().read(entry: entry, userID: studentNumber, now: AppClock.now)
+        let door = SportsDoor { [weak self] in self?.sportsAttempt?.mark($0) }
+        let found = try await door.read(entry: entry, userID: studentNumber, now: AppClock.now)
         store.saveSports(found.pass)
         return found.count
     }
 
-    /// 首页的卡片用，打开或刷新应用时顺便读。凭据还能用就直接读；借网页登录一小时最多一次。
-    private func refreshSportsQuietly() async {
+    private func keepSportsAttempt() {
+        guard mode == .signedIn, let attempt = sportsAttempt else { return }
+        var history = sportsHistory
+        history.add(attempt)
+        cache.save(history, .sportsHistory, at: .now)
+        sportsAttempt = nil
+    }
+
+    /// 最近几次读打卡次数的经过，给诊断用。
+    var sportsHistory: SportsHistory {
+        mode == .demo ? .sample : cache.load(.sportsHistory, as: SportsHistory.self)?.value ?? SportsHistory()
+    }
+
+    /// 首页的卡片用。用户自己下拉或点刷新时一定去读；打开应用时凭据还能用就直接读，借网页登录十分钟最多一次。
+    private func refreshSportsQuietly(asked: Bool) async {
         guard mode == .signedIn else { return }
-        let last = max(sportsEnteredAt, sports.value?.readAt ?? .distantPast)
-        let canEnter = AppClock.now.timeIntervalSince(last) > 3600
-        guard canEnter || store.loadSports() != nil else { return }
-        await refreshSports(byWeb: canEnter)
+        await refreshSports(byWeb: asked || Date.now.timeIntervalSince(sportsEnteredAt) > 600)
     }
 
     /// 小组件的刷新按钮。这时应用在后台，走不了网页登录。

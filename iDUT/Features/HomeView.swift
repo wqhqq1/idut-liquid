@@ -35,6 +35,8 @@ struct HomeView: View {
                 case .widgets: WidgetGuide()
                 case .shortcuts: QuickActionEditor(place: .icon)
                 case .homeActions: QuickActionEditor(place: .home)
+                case .sportsReads: SportsReadHistory()
+                case .widgetReads: WidgetReadHistory(source: .balance)
                 case .sports: SportsView()
                 case .reminders: ExamReminderView()
                 }

@@ -41,14 +41,15 @@ prepare() { # 设备
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
+  shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
+  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
+  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
+  shot "$phone" 01-welcome 17:30
   shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
   shot "$phone" 37-recharge-full 09:20 -demo YES -startSheet recharge -startExpanded YES
   shot "$phone" 42-recharge-dark 20:10 -demo YES -startSheet recharge -appearance dark
   shot "$phone" 43-paying 09:20 -demo YES -startSheet recharge -startPaying YES
-  shot "$phone" 40-paycode 11:50 -demo YES -startSheet payCode
-  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
-  shot "$phone" 01-welcome 17:30
   shot "$phone" 02-home 09:20 -demo YES
   shot "$phone" 03-home-dark 20:10 -demo YES -appearance dark
   # 周末没有课，下面的卡片能露出来。
@@ -68,6 +69,7 @@ phone_shots() {
   shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
   shot "$phone" 19-card-filter 20:10 -demo YES -startPage card -startTradeFilter panel
   shot "$phone" 20-card-range 20:10 -demo YES -startPage card -startTradeFilter range
+  shot "$phone" 40-paycode 11:50 -demo YES -startSheet payCode
   # 付款码的白底是不是真的做成了 HDR。
   sim 40 spawn "$phone" log show --last 2m --style compact --predicate 'eventMessage CONTAINS "iDUT-HDR"' 2>/dev/null | grep -o 'iDUT-HDR.*' | sort | uniq -c > out/hdr.txt
   shot "$phone" 36-home-actions 09:20 -demo YES -startPage homeActions

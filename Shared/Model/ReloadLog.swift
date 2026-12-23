@@ -11,10 +11,18 @@ struct ReloadLog: Sendable {
         var title: String { self == .balance ? "余额" : "体育打卡" }
     }
 
+    /// 系统来要了一次内容。
+    struct Arrival: Codable, Equatable, Sendable {
+        var at: Date
+        var isAutomatic: Bool
+    }
+
     /// 一个小组件上次准备内容的时间，和那次排好的下次时间。
     struct Visit: Codable, Equatable, Sendable {
         var at: Date
         var next: Date
+        /// 最近每次来的时间，新的在前。不管是不是自动都记，好看出系统到底来没来。
+        var recent: [Arrival]?
     }
 
     struct Record: Codable, Equatable, Sendable {
@@ -29,6 +37,7 @@ struct ReloadLog: Sendable {
     /// 应用叫了更新以后，这么久之内来的都算在应用头上。宁可少算一次，也不把应用触发的算进来。
     static let askLasts: TimeInterval = 15 * 60
     static let capacity = 100
+    static let arrivals = 40
 
     private let folder: URL?
 
@@ -41,8 +50,19 @@ struct ReloadLog: Sendable {
     func begin(_ source: Source, widget: String, at now: Date = .now, next: Date) -> Bool {
         let name = "visit.\(source.rawValue).\(widget)"
         let last: Visit? = read(name), asked: [Date]? = read("asked")
-        write(Visit(at: now, next: next), name)
-        return Self.isAutomatic(at: now, last: last, askedAt: asked?.first)
+        let isAutomatic = Self.isAutomatic(at: now, last: last, askedAt: asked?.first)
+        let recent = [Arrival(at: now, isAutomatic: isAutomatic)] + (last?.recent ?? [])
+        write(Visit(at: now, next: next, recent: Array(recent.prefix(Self.arrivals))), name)
+        return isAutomatic
+    }
+
+    /// 每个放上去的小组件最近来取内容的情况，按名字排好。
+    func visits(_ source: Source) -> [(widget: String, visit: Visit)] {
+        let start = Self.prefix + "visit.\(source.rawValue)."
+        return files.map(\.lastPathComponent).filter { $0.hasPrefix(start) }.sorted().compactMap { name in
+            let widget = String(name.dropFirst(start.count).dropLast(".json".count))
+            return (read("visit.\(source.rawValue).\(widget)") as Visit?).map { (widget, $0) }
+        }
     }
 
     static func isAutomatic(at now: Date, last: Visit?, askedAt: Date?) -> Bool {

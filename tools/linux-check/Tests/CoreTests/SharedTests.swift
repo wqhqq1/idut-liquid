@@ -101,6 +101,13 @@ final class SharedTests: XCTestCase {
         log.askedByPerson(at: now.addingTimeInterval(90 * 60))
         XCTAssertFalse(visit(100)); log.askedByPerson(at: now.addingTimeInterval(101 * 60))
         XCTAssertTrue(visit(117))
+        // 每次来都记着，不管算不算自动。
+        let visits = log.visits(.balance)
+        XCTAssertEqual(visits.map(\.widget), ["home.medium", "lock.rect"])
+        XCTAssertEqual(visits[0].visit.recent?.map(\.isAutomatic), [true, false, true, false, false, true, true, false])
+        XCTAssertEqual(visits[0].visit.next, now.addingTimeInterval(127 * 60)); XCTAssertTrue(log.visits(.sports).isEmpty)
+        // 上一版留下的文件没有这一项，也要读得出。
+        XCTAssertNotNil(try? JSONDecoder().decode(ReloadLog.Visit.self, from: Data(#"{"at":1,"next":2}"#.utf8)))
     }
 
     func testReloadRecordKeepsNewestAndCountsToday() throws {

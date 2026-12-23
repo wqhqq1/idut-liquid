@@ -7,8 +7,11 @@ import WebKit
 @MainActor
 final class SportsDoor: NSObject {
     private let web: WKWebView
+    /// 每走一步就告诉外面，好知道没读到时卡在哪里。
+    private let mark: (String) -> Void
 
-    override init() {
+    init(mark: @escaping (String) -> Void) {
+        self.mark = mark
         web = .offscreen(agent: .campus, script: Self.script)
         super.init()
         web.navigationDelegate = self
@@ -22,11 +25,19 @@ final class SportsDoor: NSObject {
             web.navigationDelegate = nil
             web.removeFromSuperview()
         }
-        try await passGateway()
-        load(entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage)
-        try await reachPlatform()
-        let seen = try await waitForRequest()
-        return try await count(seen, userID: userID, now: now)
+        do {
+            try await passGateway()
+            mark("过了 WebVPN")
+            load(entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage)
+            try await reachPlatform()
+            mark(entry == nil ? "没找到学校的入口，直接进了平台" : "从学校的入口进了平台")
+            let seen = try await waitForRequest()
+            mark("平台给出了数据")
+            return try await count(seen, userID: userID, now: now)
+        } catch {
+            mark("停在 " + SportsAttempt.place(web.url))
+            throw error
+        }
     }
 
     private func load(_ address: String) {
@@ -60,13 +71,22 @@ final class SportsDoor: NSObject {
 
     /// 平台首页不会读长跑数据，要转到长跑页面才会带着凭据发请求。
     private func waitForRequest() async throws -> JSON {
+        var loginSightings = 0
         for attempt in 0..<30 {
             try await Task.sleep(for: .milliseconds(700))
             let seen = await web.text(from: "JSON.stringify(window.__idutSports || {})").flatMap { JSON(text: $0) }
             if let seen, seen["headers"].object?.isEmpty == false, seen["replies"][SportsPlatform.rule].exists || attempt > 20 { return seen }
-            if attempt % 5 == 1 { _ = await web.text(from: "if (!/extExercise/.test(location.hash)) location.hash = '#/extExercise'; ''") }
+            if web.url?.fragment?.contains("ogin") == true {
+                // 平台的登录页不会自己变，看准了就从头再来，不在这里干等。
+                loginSightings += 1
+                if loginSightings >= 7 { throw SchoolError.unavailable("体育平台没认出登录状态，请再试一次") }
+                continue
+            }
+            // 刚进来时平台还在换登录状态，太早转去长跑页面会被它打回登录页。
+            if attempt >= 4, attempt % 5 == 4, !web.isLoading {
+                _ = await web.text(from: "if (!/extExercise/.test(location.hash)) location.hash = '#/extExercise'; ''")
+            }
         }
-        if web.url?.fragment?.contains("ogin") == true { throw SchoolError.unavailable("体育平台没认出登录状态，请再试一次") }
         throw SchoolError.unavailable("体育平台没有给出数据，请稍后重试")
     }
 

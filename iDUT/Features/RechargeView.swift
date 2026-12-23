@@ -18,8 +18,11 @@ struct RechargeView: View {
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
     @State private var web: WebRoute?
-    @State private var detent = UserDefaults.standard.bool(forKey: Preference.startExpanded) ? PresentationDetent.large : .medium
+    @State private var detent = UserDefaults.standard.bool(forKey: Preference.startExpanded) ? PresentationDetent.large : RechargeView.half
     @FocusState private var isTyping: Bool
+
+    /// iPad 的弹窗本来就矮，一半高放不下，直接给够高度。
+    private static let half: PresentationDetent = UIDevice.current.userInterfaceIdiom == .pad ? .height(450) : .medium
 
     private enum Step: Equatable {
         case choosing, ordering
@@ -33,7 +36,6 @@ struct RechargeView: View {
     private var amount: String? { chosen.map(String.init) ?? RechargeDesk.amount(typed) }
     private var ways: [PayWay] { desk?.ways ?? PayWay.allCases }
     private var amounts: [Int] { desk?.amounts ?? RechargeDesk.usualAmounts }
-    /// iPad 上的弹窗没有半屏这一档。
     private var isExpanded: Bool { detent == .large || sizeClass == .regular }
 
     /// 半屏只放几个常用金额，已经选中的一定在里面。
@@ -74,7 +76,7 @@ struct RechargeView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents([Self.half, .large], selection: $detent)
         .overlay(alignment: .top) { NoticeBanner() }
         .animation(.smooth(duration: 0.3), value: step)
         .animation(.smooth(duration: 0.3), value: isExpanded)

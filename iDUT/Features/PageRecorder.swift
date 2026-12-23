@@ -197,14 +197,13 @@ struct TraceReview: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
+            .safeAreaBar(edge: .top, spacing: 0) {
                 Text("姓名、学号、登录凭据、余额和数字码都已抹掉，只剩页面结构和地址。看过没问题再发。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(.bar)
             }
             .navigationTitle("网页记录")
             .softTopEdge()

@@ -10,6 +10,7 @@ struct SportsView: View {
                 if let error = model.sports.error {
                     LoadIssue(error: error) { await model.refreshSports() }
                     if model.mode == .signedIn {
+                        Button("看看卡在哪一步", systemImage: "list.bullet.rectangle") { model.homePath.append(.sportsReads) }.font(.subheadline)
                         Button("录下打开体育平台的过程", systemImage: "record.circle") { Task { await model.recordSports() } }.font(.subheadline)
                     }
                 }
