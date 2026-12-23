@@ -1,0 +1,15 @@
+# 付款码画法有变化时，确认画出来的码还能扫。
+name: 核对付款码
+
+on:
+  push:
+    branches: [main]
+    paths: ["iDUT/Platform/PayCodeImage.swift", "tools/paycode-check/**", ".github/workflows/paycode.yml"]
+
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/paycode-check/run.sh
