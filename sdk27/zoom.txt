@@ -1,0 +1,3 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 02:13:19.549 Df log[3679:0] [com.apple.log:] log run noninteractively, parent: 1454 (launchd_sim), args: 'log' 'show' '--last' '1m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "zoom transition"'
