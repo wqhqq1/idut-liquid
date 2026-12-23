@@ -19,7 +19,7 @@ enum SportsPlatform {
     static func isDirect(_ url: URL) -> Bool { url.host == "202.118.65.138" }
 
     /// 已经到了平台自己的网页。
-    static func isInside(_ url: URL) -> Bool { url.absoluteString.hasPrefix(tunnel) && (url.path.contains("/mobilenew") || url.path.contains("/mobile/")) }
+    static func isInside(_ url: URL) -> Bool { url.absoluteString.hasPrefix(gateway) && (url.path.contains("/mobilenew") || url.path.contains("/mobile/")) }
 
     /// 学校服务列表里通往体育平台的那一项。名字越靠前越像。
     static func entry(in services: [SchoolService]) -> SchoolService? {

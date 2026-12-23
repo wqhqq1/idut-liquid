@@ -48,7 +48,7 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   local device=$1 kind=$2; shift 2
   want "$2" || return 0
   sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
-  sleep 7
+  sleep $([ "$kind" = later ] && echo 4 || echo 7)
   # later 要看应用关掉以后到点还会不会上岛。
   [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
   sim 60 launch "$device" com.apple.Preferences > /dev/null

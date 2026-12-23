@@ -44,7 +44,21 @@ enum LoginPage {
     static func way(from url: URL?, to address: String) -> [String] {
         guard let url else { return [address] }
         if url.host?.lowercased() == "jxgl.dlut.edu.cn" { return [SchoolLinks.academicLogin, address] }
+        if let stops = stops(atGateway: url, to: address) { return stops }
         let hasService = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains { $0.name == "service" } == true
         return url.path.lowercased().hasSuffix("/cas/login") && hasService ? [url.absoluteString] : [address]
+    }
+
+    /// WebVPN 登录好以后只会回到它自己的首页，不记得原来要去哪。停在它的首页或登录页时，给出接着该打开的地址。
+    /// 本来就是要看 WebVPN 自己的页面时为空。
+    static func stops(atGateway url: URL, to address: String) -> [String]? {
+        guard isGatewayPage(url), URL(string: address).map(isGatewayPage) != true else { return nil }
+        return url.path.lowercased().hasPrefix("/login") ? [SportsPlatform.gatewayLogin, address] : [address]
+    }
+
+    /// WebVPN 自己的页面。经它打开的校内网站，路径里都有一长串加密过的主机名。
+    static func isGatewayPage(_ url: URL) -> Bool {
+        url.host?.lowercased() == "webvpn.dlut.edu.cn"
+            && url.path.range(of: #"^/[a-z]+(-\d+)?/[0-9a-f]{32,}"#, options: .regularExpression) == nil
     }
 }

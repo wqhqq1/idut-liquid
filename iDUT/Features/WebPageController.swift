@@ -29,6 +29,9 @@ final class WebPageController: NSObject {
     @ObservationIgnored private var commits = 0
     /// 学校网页说没有权限看这一页，多半是登录过期了。
     @ObservationIgnored private var isRefused = false
+    /// 停在 WebVPN 的首页时，替用户再打开原来的地址，最多几次。用户自己点过链接以后就不管了。
+    @ObservationIgnored private var gatewayRounds = 0
+    @ObservationIgnored private var hasTapped = false
     /// 用户自己在网页里点了退出，就不替他登录回来。
     @ObservationIgnored private var hasSignedOut = false
 
@@ -116,6 +119,12 @@ final class WebPageController: NSObject {
     /// 登录状态有效时，登录页会马上自己跳走，停在上面就是过期了。
     private func checkLogin() async {
         let isRefused = isRefused
+        if let stopped = web.url, !hasTapped, !hasSignedOut, gatewayRounds < 4, let stops = LoginPage.stops(atGateway: stopped, to: address) {
+            gatewayRounds += 1
+            recorder?.note("停在 WebVPN", "接着打开原来的地址")
+            nextStops = stops
+            return continueToNextStop()
+        }
         guard let stopped = web.url, isRefused || LoginPage.matches(stopped) else { return continueToNextStop() }
         guard renewLogin != nil, !isRenewing, !hasSignedOut else { return }
         try? await Task.sleep(for: .seconds(2))
@@ -276,6 +285,7 @@ extension WebPageController: WKNavigationDelegate {
         if navigationAction.targetFrame?.isMainFrame ?? true, let url = navigationAction.request.url {
             recorder?.note("跳转", "\(navigationAction.request.httpMethod ?? "GET") \(url.absoluteString)")
             if url.path.lowercased().contains("logout") { hasSignedOut = true }
+            if [.linkActivated, .backForward].contains(navigationAction.navigationType) { hasTapped = true }
         }
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(), !inside.contains(scheme) else {
             return decisionHandler(.allow)

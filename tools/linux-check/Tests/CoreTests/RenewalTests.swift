@@ -165,6 +165,18 @@ final class RenewalTests: XCTestCase {
         }
     }
 
+    /// WebVPN 登录好以后停在自己的首页，要接着打开原来的地址。
+    func testGoesOnFromGateway() {
+        let map = SchoolLinks.campusMap
+        func stops(_ text: String, _ address: String = SchoolLinks.campusMap) -> [String]? { LoginPage.stops(atGateway: URL(string: text)!, to: address) }
+        XCTAssertEqual(stops("https://webvpn.dlut.edu.cn/"), [map]); XCTAssertEqual(stops("https://webvpn.dlut.edu.cn/portal/#!/service"), [map])
+        XCTAssertEqual(stops("https://webvpn.dlut.edu.cn/login"), [SportsPlatform.gatewayLogin, map])
+        XCTAssertNil(stops(map + "/index.html")); XCTAssertNil(stops(SportsPlatform.runPage)); XCTAssertNil(stops("https://sso.dlut.edu.cn/cas/login"))
+        XCTAssertNil(stops("https://webvpn.dlut.edu.cn/portal/", "https://webvpn.dlut.edu.cn/"), "本来就是要看它的首页")
+        XCTAssertEqual(LoginPage.way(from: URL(string: "https://webvpn.dlut.edu.cn/login?x=1"), to: map), [SportsPlatform.gatewayLogin, map])
+        XCTAssertEqual(stops("https://webvpn.dlut.edu.cn", "https://service.m.dlut.edu.cn/a?verify=V"), ["https://service.m.dlut.edu.cn/a?verify=V"])
+    }
+
     func testWayBackFromLoginPage() {
         let address = "http://jxgl.dlut.edu.cn/student/for-std/grade/sheet"
         let sso = "https://sso.dlut.edu.cn/cas/login?service=http%3A%2F%2Flib.dlut.edu.cn%2Fdeep"

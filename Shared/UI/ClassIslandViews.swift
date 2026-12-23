@@ -49,9 +49,10 @@ struct ClassRing: View {
                 ZStack {
                     ring(alert.start...max(alert.start, alert.end), countsDown: false, tint: Palette.lesson)
                     if !hasBegun, alert.start.timeIntervalSince(alert.showsAt) > 1 {
+                        RingStart(isHole: false).fill(Palette.lesson)
                         // 橙色走完后还剩一个点和淡淡的底，点挖掉，底只在比蓝色亮的地方才看得见。
                         ring(alert.showsAt...alert.start, countsDown: true, tint: Palette.soon)
-                            .mask { RingStart().fill(style: FillStyle(eoFill: true)) }
+                            .mask { RingStart(isHole: true).fill(style: FillStyle(eoFill: true)) }
                             .blendMode(.lighten)
                     }
                 }
@@ -73,11 +74,13 @@ struct ClassRing: View {
     }
 }
 
-/// 整块地方，只挖掉圆环顶上那个点。
+/// 圆环顶上的那个点，或者整块地方只挖掉这个点。
 private struct RingStart: Shape {
+    var isHole: Bool
+
     func path(in rect: CGRect) -> Path {
-        let size = min(rect.width, rect.height), dot = size * 0.13
-        var path = Path(rect)
+        let size = min(rect.width, rect.height), dot = size * (isHole ? 0.13 : 0.1)
+        var path = isHole ? Path(rect) : Path()
         path.addEllipse(in: CGRect(x: rect.midX - dot / 2, y: rect.midY - size * 0.447 - dot / 2, width: dot, height: dot))
         return path
     }

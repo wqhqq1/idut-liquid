@@ -35,8 +35,7 @@ final class SportsDoor: NSObject {
         do {
             try await passGateway()
             mark("过了 WebVPN")
-            load(entry.map { SportsPlatform.tunneled($0.signedURL(verify: verify)) } ?? SportsPlatform.runPage)
-            try await reachPlatform()
+            try await reachPlatform(entry.map { SportsPlatform.tunneled($0.signedURL(verify: verify)) } ?? SportsPlatform.runPage)
             mark(entry == nil ? "没找到学校的入口，直接进了平台" : "从学校的入口进了平台")
             let seen = try await waitForRequest()
             mark("平台给出了数据")
@@ -73,12 +72,24 @@ final class SportsDoor: NSObject {
         throw SchoolError.unavailable("学校的 WebVPN 没有响应，请稍后重试")
     }
 
-    private func reachPlatform() async throws {
-        for attempt in 0..<50 {
+    private func reachPlatform(_ address: String) async throws {
+        load(address)
+        var stays = 0, rounds = 0
+        for attempt in 0..<60 {
             try await Task.sleep(for: .milliseconds(500))
-            if web.url?.path.contains("/mobilenew") == true || web.url?.path.contains("/mobile/") == true { return }
-            // 学校给的入口没把人带到时，直接去长跑页面。
-            if attempt == 24 { load(SportsPlatform.runPage) }
+            guard let url = web.url else { continue }
+            if SportsPlatform.isInside(url) { return }
+            // WebVPN 登录好以后会自己跳回首页，正好盖掉去平台的那一下。停在它那里就再走一次。
+            let stops = web.isLoading ? nil : LoginPage.stops(atGateway: url, to: address)
+            stays = stops == nil ? 0 : stays + 1
+            if stays >= 2, rounds < 6, let next = stops?.first {
+                (stays, rounds) = (0, rounds + 1)
+                mark("停在 WebVPN 自己的页面，再走第 \(rounds) 次")
+                load(next)
+            } else if attempt == 34 {
+                // 学校给的入口没把人带到时，直接去长跑页面。
+                load(SportsPlatform.runPage)
+            }
         }
         throw SchoolError.unavailable("体育平台一直没打开，请稍后重试")
     }
