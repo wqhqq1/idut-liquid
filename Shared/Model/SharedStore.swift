@@ -11,6 +11,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var usage: NetworkUsage?
     var isDemo = false
     var waterNotice: WaterNotice?
+    /// 用水码正放在灵动岛上，到这个时间失效。没在岛上时为空。只记时间，不记码。
+    var waterShownUntil: Date?
     /// 在锁屏上点了“显示”，到这个时间再藏起来。
     var lockBalanceShownUntil: Date?
     /// 用户选了锁屏余额一直显示。
@@ -33,6 +35,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。
     var networkBalance: String? { network?.amount ?? usage?.balance }
+
+    func showsWater(at now: Date) -> Bool { waterShownUntil.map { now < $0 } ?? false }
 
     func showsLockBalance(at now: Date) -> Bool {
         if alwaysShowsLockBalance == true { return true }

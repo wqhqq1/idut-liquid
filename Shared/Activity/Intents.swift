@@ -10,6 +10,7 @@ enum AppHooks {
     static var refreshNetwork: (() async -> Void)?
     static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
+    static var toggleWaterCode: (() async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
     static var endClassIsland: (() async -> Void)?
 }
@@ -57,6 +58,19 @@ struct ShowWaterCodeIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         try await AppHooks.showWaterCode?()
+        ReloadLog().askedByPerson()
+        return .result()
+    }
+}
+
+/// 小组件和控制中心的按钮用：码在岛上就收掉，不在就放上去。以按下去那一刻岛上真正有没有为准。
+struct ToggleWaterCodeIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "放上或关闭用水码"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await AppHooks.toggleWaterCode?()
         ReloadLog().askedByPerson()
         return .result()
     }

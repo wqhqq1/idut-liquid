@@ -175,10 +175,10 @@ private struct HomeHeader: View {
         } else if action.target == .app(.network) {
             RechargeButton(kind: .network) { Label(action.title, systemImage: action.symbol) }
         } else {
-            let isWater = action.target == .app(.waterCode)
-            Button(action.title, systemImage: action.symbol) {
+            let isWater = action.target == .app(.waterCode), closes = isWater && model.isWaterShown
+            Button(closes ? "关闭用水码" : action.title, systemImage: closes ? "xmark" : action.symbol) {
                 // 用水码在首页就地申请，不用跳到玉兰卡页面。
-                if isWater { Task { await model.requestWaterCode() } } else { model.run(action.id) }
+                if isWater { Task { await model.toggleWaterCode() } } else { model.run(action.id) }
             }
             .disabled(isWater && model.isFetchingWaterCode)
         }

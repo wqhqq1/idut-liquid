@@ -2,5 +2,11 @@
 67-class-island
 68-island-compact
 70-island-expanded
+59-buttons-balance
+41-recharge
+72-recharge-loading
+08-card
+38-profile-bottom
 69-island-in-class
 71-web-recording
+17-card-dark

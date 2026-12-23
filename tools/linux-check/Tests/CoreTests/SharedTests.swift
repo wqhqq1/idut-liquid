@@ -142,6 +142,17 @@ final class SharedTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self).contains("482913"))
     }
 
+    /// 用水码在岛上时按钮变成关闭，码失效了自己变回来。小组件自己存余额时不能把它弄丢。
+    func testWaterButtonFollowsTheIsland() throws {
+        var snapshot = WidgetSnapshot()
+        XCTAssertFalse(snapshot.showsWater(at: now))
+        snapshot.waterShownUntil = now + 60
+        XCTAssertTrue(snapshot.showsWater(at: now)); XCTAssertFalse(snapshot.showsWater(at: now + 60))
+        XCTAssertEqual(try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot)), snapshot)
+        // 在不在岛上由应用说了算，存着的旧的不算。
+        XCTAssertNil(WidgetSnapshot().keepingNewer(from: snapshot).waterShownUntil)
+    }
+
     func testReadsEntitlementsFromTheSignature() {
         func blob(_ value: String) -> Data {
             let plist = Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>com.apple.developer.default-data-protection</key><string>\(value)</string></dict></plist>".utf8)

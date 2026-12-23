@@ -18,7 +18,7 @@ private struct BalanceEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, network: entry.network, waterNotice: entry.waterNotice, buttons: entry.buttons, showsRecharge: entry.showsRecharge, now: entry.date, family: family)
+        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, network: entry.network, waterNotice: entry.waterNotice, showsWater: entry.showsWater, buttons: entry.buttons, showsRecharge: entry.showsRecharge, now: entry.date, family: family)
             .containerBackground(for: .widget) { MagnoliaArt() }
             .widgetURL(AppLink.card.url)
     }

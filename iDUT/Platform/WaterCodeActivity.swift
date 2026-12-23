@@ -9,7 +9,21 @@ enum WaterCodeActivity {
     /// 占着几个名额。
     static var count: Int { Activity<WaterCodeAttributes>.activities.count { [.active, .pending, .stale].contains($0.activityState) } }
 
-    static var isShowing: Bool { Activity<WaterCodeAttributes>.activities.contains { $0.activityState == .active } }
+    static var isShowing: Bool { shownUntil != nil }
+
+    /// 岛上那个码什么时候失效。没在岛上时为空。
+    static var shownUntil: Date? {
+        Activity<WaterCodeAttributes>.activities.first { $0.activityState == .active }.map { AppClock.systemDate(for: $0.content.state.code.expiresAt) }
+    }
+
+    /// 放上去、收掉、在锁屏上被划掉，都告诉外面。应用睡着时收不到，醒来再看一次。
+    static func watch(_ changed: @escaping @MainActor () -> Void) {
+        func follow(_ activity: Activity<WaterCodeAttributes>) {
+            Task { for await _ in activity.activityStateUpdates { changed() } }
+        }
+        Activity<WaterCodeAttributes>.activities.forEach(follow)
+        Task { for await activity in Activity<WaterCodeAttributes>.activityUpdates { follow(activity) } }
+    }
 
     static func show(_ code: WaterCode) async throws {
         guard isEnabled else {

@@ -47,7 +47,7 @@ struct TraceRedactor: Sendable {
     }
 
     private static let sensitive = "openid|unionid|token|ticket|skey|verify|session|jsessionid|sign|secret|passw|pwd|phone|mobile|"
-        + "tel|idcard|idserial|cert|account|acc|name|user|stu|card|cookie|key|captcha|balance|money"
+        + "tel|idcard|idserial|cert|account|acc|name|user|stu|card|cookie|key|captcha|balance|money|room"
 
     func clean(_ text: String, isCode: Bool = false) -> String {
         var result = text

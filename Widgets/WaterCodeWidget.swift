@@ -5,7 +5,7 @@ import WidgetKit
 struct WaterCodeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.water, provider: Provider()) { entry in
-            WaterCodeLockButton(notice: entry.notice)
+            WaterCodeLockButton(notice: entry.notice, isShown: entry.isShown)
                 .containerBackground(for: .widget) { Color.clear }
                 .widgetURL(AppLink.waterCode.url)
         }
@@ -17,6 +17,7 @@ struct WaterCodeWidget: Widget {
     struct Entry: TimelineEntry {
         var date: Date
         var notice: String?
+        var isShown = false
     }
 
     struct Provider: TimelineProvider {
@@ -25,11 +26,12 @@ struct WaterCodeWidget: Widget {
         func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now)) }
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-            let notice = SharedStore().load()?.waterNotice, now = Date.now
-            guard let notice, let text = notice.text(at: now) else {
-                return completion(Timeline(entries: [Entry(date: now)], policy: .never))
+            let snapshot = SharedStore().load(), now = Date.now
+            let changes = [snapshot?.waterNotice?.endsAt, snapshot?.waterShownUntil].compactMap { $0 }.filter { $0 > now }.sorted()
+            let entries = ([now] + changes).map { date in
+                Entry(date: date, notice: snapshot?.waterNotice?.text(at: date), isShown: snapshot?.showsWater(at: date) ?? false)
             }
-            completion(Timeline(entries: [Entry(date: now, notice: text), Entry(date: notice.endsAt)], policy: .never))
+            completion(Timeline(entries: entries, policy: .never))
         }
     }
 }

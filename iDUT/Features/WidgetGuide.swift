@@ -41,7 +41,7 @@ struct WidgetGuide: View {
                                 schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                                 balance(.accessoryCircular, now).frame(width: 64, height: 64)
                                 CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
-                                WaterCodeLockButton().frame(width: 64, height: 64)
+                                WaterCodeLockButton(isShown: model.isWaterShown).frame(width: 64, height: 64)
                                 sports(.accessoryCircular, now).frame(width: 64, height: 64)
                             }
                             // 和锁屏上的格子一样大，字放不放得下在这里就能看出来。
@@ -150,7 +150,7 @@ private struct WidgetButtonSamples: View {
                 tile(338) { network("36.50", offers: false, .systemMedium) }
             } else {
                 tile(338, art: true) { balance([.payCode, .waterCode, .recharge, .networkFee]) }
-                tile(338, art: true) { balance([.payCode, .waterCode, .recharge]) }
+                tile(338, art: true) { balance([.payCode, .waterCode, .recharge], showsWater: true) }
                 HStack(spacing: 14) {
                     tile(158, art: true) { balance([], .systemSmall) }
                     tile(158, art: true) { balance([], .systemSmall, showsRecharge: false) }
@@ -165,8 +165,8 @@ private struct WidgetButtonSamples: View {
         NetworkWidgetContent(usage: SampleData.usage(now: now), fee: fee, offersRecharge: offers, now: now, family: family)
     }
 
-    private func balance(_ buttons: [WidgetButton], _ family: WidgetFamily = .systemMedium, showsRecharge: Bool = true) -> some View {
-        BalanceWidgetContent(balance: SampleData.balance, readAt: now, spending: SampleData.spending(now: now), network: SampleData.network(now: now), buttons: buttons, showsRecharge: showsRecharge, now: now, family: family)
+    private func balance(_ buttons: [WidgetButton], _ family: WidgetFamily = .systemMedium, showsRecharge: Bool = true, showsWater: Bool = false) -> some View {
+        BalanceWidgetContent(balance: SampleData.balance, readAt: now, spending: SampleData.spending(now: now), network: SampleData.network(now: now), showsWater: showsWater, buttons: buttons, showsRecharge: showsRecharge, now: now, family: family)
     }
 
     private func tile<Content: View>(_ width: CGFloat, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {

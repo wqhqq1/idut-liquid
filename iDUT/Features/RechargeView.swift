@@ -35,6 +35,7 @@ struct RechargeView: View {
         self.kind = kind
         _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, kind == .card ? Preference.payWay : Preference.networkPayWay)
         _chosen = State(initialValue: kind == .card ? 50 : 20)
+        _isReadingBalance = State(initialValue: kind == .card)
     }
 
     private enum Step: Equatable {
@@ -337,6 +338,7 @@ struct RechargeView: View {
         if asksCampus == nil { asksCampus = model.network.value?.campus == nil }
         if UserDefaults.standard.bool(forKey: Preference.startTyping) { isTyping = true }
         if UserDefaults.standard.bool(forKey: Preference.startLoading) { try? await Task.sleep(for: .seconds(600)) }
+        let card = Task { await readCard() }
         do {
             let desk = try await model.rechargeDesk(kind)
             self.desk = desk
@@ -349,7 +351,20 @@ struct RechargeView: View {
             if let chosen, !desk.amounts.contains(chosen) { self.chosen = desk.amounts.first }
         } catch is CancellationError {
         } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
+        await card.value
         if UserDefaults.standard.bool(forKey: Preference.startPaying) { step = .paying(RechargeOrder(way: .wechat, amount: "50", door: .page(""))) }
+    }
+
+    /// 卡里的钱可能在别处花过，每次打开都重新读。充网费时也要知道卡里够不够，只是不用占位等它。
+    private func readCard() async {
+        if kind == .card { isReadingBalance = true }
+        // 别处正在读的话，等它读完就是新的。
+        if model.balance.isLoading {
+            while model.balance.isLoading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+        } else {
+            await model.refreshBalance()
+        }
+        if kind == .card { isReadingBalance = false }
     }
 
     /// 换个校区，网费余额也要跟着换。

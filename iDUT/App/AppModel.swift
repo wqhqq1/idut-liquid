@@ -92,6 +92,8 @@ final class AppModel {
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
     private var waterNotice: WaterNotice?
+    /// 用水码现在在不在灵动岛上。
+    private(set) var isWaterShown = false
     private(set) var isFetchingWaterCode = false
     /// 浴室的开放时间，读到学校给的之前先按平时的来。
     private(set) var bathroom = Bathroom.usual
@@ -322,7 +324,8 @@ final class AppModel {
     func publish() {
         var snapshot = WidgetSnapshot(
             timetable: schedule, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value, isDemo: mode == .demo, waterNotice: waterNotice,
+            spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value,
+            isDemo: mode == .demo, waterNotice: waterNotice, waterShownUntil: WaterCodeActivity.shownUntil,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
@@ -333,6 +336,7 @@ final class AppModel {
     private func reloadWidgets() {
         ReloadLog().askedByPerson()
         WidgetCenter.shared.reloadAllTimelines()
+        ControlCenter.shared.reloadControls(ofKind: WidgetKind.waterControl)
     }
 
     // MARK: 刷新
@@ -478,6 +482,7 @@ final class AppModel {
     /// 从后台回到应用时，超过五分钟没更新就再读一次。
     func refreshMoneyIfStale() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
+        checkWaterShown()
         scheduleClassIsland()
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
@@ -922,6 +927,24 @@ final class AppModel {
         }
     }
 
+    /// 小组件上写着什么可能是旧的，以岛上真正有没有为准。
+    func toggleWaterCodeFromWidget() async throws {
+        if WaterCodeActivity.isShowing { await endWaterCode() } else { try await showWaterCodeFromWidget() }
+    }
+
+    func endWaterCode() async {
+        await WaterCodeActivity.end()
+        checkWaterShown()
+    }
+
+    /// 灵动岛上的码有变化，按钮跟着变。
+    func checkWaterShown() {
+        isWaterShown = WaterCodeActivity.isShowing
+        guard var saved = shared.load(), saved.waterShownUntil != WaterCodeActivity.shownUntil else { return }
+        saved.waterShownUntil = WaterCodeActivity.shownUntil
+        if shared.save(saved) { reloadWidgets() }
+    }
+
     private func shortReason() -> String {
         if mode == .signedOut { return "请先登录" }
         if bathroom.closedNotice(at: AppClock.now) != nil { return "\(bathroom.opensAt) 开放" }
@@ -939,6 +962,11 @@ final class AppModel {
         if let found, found.isValid(at: AppClock.now) { keep(found) }
     }
 
+    /// 应用里的按钮用：在岛上就收掉，不在就放上去。
+    func toggleWaterCode() async {
+        if WaterCodeActivity.isShowing { await endWaterCode() } else { await requestWaterCode() }
+    }
+
     /// 应用里的按钮用：结果和错误都用一句提示说明。
     func requestWaterCode() async {
         guard !isFetchingWaterCode else { return }
@@ -950,6 +978,7 @@ final class AppModel {
             // 学校到点就停水，快到时间时提醒一下。
             if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "码已上岛，再过 \(minutes) 分钟就停水，注意时间" }
         } catch { notice = SchoolError.describe(error) }
+        checkWaterShown()
     }
 
     // MARK: 快速进入
@@ -1111,6 +1140,15 @@ final class AppModel {
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
+    }
+
+    /// 录一次电费充值，照着它做原生界面。先进卡系统首页，再从首页里找到电费的入口。
+    func recordElectricity() async {
+        guard mode == .signedIn else {
+            notice = "登录后才能录"
+            return
+        }
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: .electricity, recorder: await recorder())
     }
 
     /// 录一次网络自助，看看流量和网费从哪里读。

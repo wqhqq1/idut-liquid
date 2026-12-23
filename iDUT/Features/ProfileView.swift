@@ -52,6 +52,7 @@ struct ProfileView: View {
                         LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
                     }
                     Section {
+                        Button("录一次电费充值", systemImage: "record.circle") { Task { await model.recordElectricity() } }
                         Button("录一次网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
                         Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCard() } }
                         if model.isRecordingPages {
@@ -61,7 +62,7 @@ struct ProfileView: View {
                     } header: {
                         Text("诊断")
                     } footer: {
-                        Text("想把哪一页做成原生的，就录一次。网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
+                        Text("想把哪一页做成原生的，就录一次。电费充值进去后，选好楼和房间，看到剩余的电，再点一个金额和付款方式；网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
                     }
                     Section {
                         NavigationLink("关于") { AboutView() }

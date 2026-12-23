@@ -2,15 +2,16 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// 小组件里的用水码按钮：点一下就读取或申请今天的码，然后上岛。小组件上不显示码。
+/// 小组件里的用水码按钮：点一下就读取或申请今天的码，然后上岛；已经在岛上时点一下收掉。小组件上不显示码。
 struct WaterCodeButton<Content: View>: View {
+    var isShown = false
     @ViewBuilder var content: Content
 
     var body: some View {
         // 标签上不能加 invalidatableContent()：加了以后系统不会执行操作，点按会变成打开应用。
-        Button(intent: ShowWaterCodeIntent()) { content }
+        Button(intent: ToggleWaterCodeIntent()) { content }
             .buttonStyle(.plain)
-            .accessibilityLabel("用水码，放到灵动岛")
+            .accessibilityLabel(isShown ? "关闭灵动岛上的用水码" : "用水码，放到灵动岛")
     }
 }
 
@@ -47,12 +48,13 @@ struct LockCircle<Action: AppIntent, Content: View>: View {
 struct WaterCodeLockButton: View {
     /// 刚才没成功的原因。
     var notice: String?
+    var isShown = false
 
     var body: some View {
-        LockCircle(action: ShowWaterCodeIntent(), label: "用水码，放到灵动岛") {
+        LockCircle(action: ToggleWaterCodeIntent(), label: isShown ? "关闭灵动岛上的用水码" : "用水码，放到灵动岛") {
             VStack(spacing: 2) {
-                Image(systemName: "shower.fill").font(.title3).widgetAccentable()
-                Text(notice ?? "用水码")
+                Image(systemName: isShown ? "xmark" : "shower.fill").font(.title3).widgetAccentable()
+                Text(notice ?? (isShown ? "关闭" : "用水码"))
                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

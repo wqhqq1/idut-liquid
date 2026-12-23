@@ -11,6 +11,8 @@ struct BalanceWidgetContent: View {
     var spending: DaySpending?
     var network: NetworkFee?
     var waterNotice: String?
+    /// 用水码在灵动岛上，按钮变成关闭。
+    var showsWater = false
     /// 中号上的按钮。
     var buttons = WidgetButton.usual
     /// 小号上有没有充值按钮。
@@ -21,7 +23,7 @@ struct BalanceWidgetContent: View {
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice, buttons: buttons)
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice, showsWater: showsWater, buttons: buttons)
             case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount).privacySensitive()
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
@@ -103,6 +105,7 @@ private struct MediumBalance: View {
     var fee: String?
     var updated: String
     var waterNotice: String?
+    var showsWater: Bool
     var buttons: [WidgetButton]
 
     var body: some View {
@@ -130,7 +133,8 @@ private struct MediumBalance: View {
         switch button {
         case .nothing: EmptyView()
         case .payCode: Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode", isSquare) }
-        case .waterCode: WaterCodeButton { tile(waterNotice ?? "用水码", "shower.fill", isSquare) }
+        case .waterCode:
+            WaterCodeButton(isShown: showsWater) { tile(waterNotice ?? (showsWater ? "关闭用水码" : "用水码"), showsWater ? "xmark" : "shower.fill", isSquare) }
         case .recharge: Link(destination: AppLink.recharge.url) { tile("充值", "plus.circle.fill", isSquare) }
         case .networkFee: Link(destination: AppLink.networkFee.url) { tile("充网费", "wifi", isSquare) }
         }

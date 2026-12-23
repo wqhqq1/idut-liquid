@@ -36,8 +36,8 @@ struct CardView: View {
                             RechargeButton {
                                 Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                             }
-                            Button { Task { await model.requestWaterCode() } } label: {
-                                Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
+                            Button { Task { await model.toggleWaterCode() } } label: {
+                                Label(waterTitle, systemImage: model.isWaterShown ? "xmark" : "shower.fill").frame(maxWidth: .infinity)
                             }
                             .disabled(model.isFetchingWaterCode)
                         }
@@ -81,6 +81,7 @@ struct CardView: View {
 
     private var waterTitle: String {
         if model.isFetchingWaterCode { return "正在读取" }
+        if model.isWaterShown { return "关闭用水码" }
         return model.waterCode?.isValid(at: AppClock.now) == true ? "放到灵动岛" : "用水码"
     }
 }

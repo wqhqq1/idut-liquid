@@ -31,5 +31,6 @@ enum SchoolLinks {
         case payCode = "openVirtualcard"
         case waterCode = "boilingWater"
         case netPay = "openNetPay"
+        case electricity = "openElePay"
     }
 }

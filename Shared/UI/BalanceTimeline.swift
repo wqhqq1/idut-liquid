@@ -8,6 +8,7 @@ struct BalanceEntry: TimelineEntry {
     var spending: DaySpending?
     var network: NetworkFee?
     var waterNotice: String?
+    var showsWater = false
     var cover: BalanceCover?
     var buttons = WidgetButton.usual
     var showsRecharge = true
@@ -71,7 +72,7 @@ struct BalanceTimeline: TimelineProvider {
         let snapshot = await BalanceFeed.shared.latest(isAutomatic: isAutomatic), now = Date.now
         // 有人说排得很远的内容会拖住下一次更新，所以零点那次到晚上才排。
         let midnight = WaterCode.endOfDay(now)
-        let changes = [midnight.timeIntervalSince(now) < 4 * 3600 ? midnight : nil, snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
+        let changes = [midnight.timeIntervalSince(now) < 4 * 3600 ? midnight : nil, snapshot?.waterNotice?.endsAt, snapshot?.waterShownUntil].compactMap { $0 }.filter { $0 > now }
         let dates = [now] + changes.sorted()
         return Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(WidgetSnapshot.nextRefresh(after: now)))
     }
@@ -83,7 +84,7 @@ struct BalanceTimeline: TimelineProvider {
     private func entry(_ snapshot: WidgetSnapshot?, at date: Date = .now) -> BalanceEntry {
         BalanceEntry(
             date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending, network: snapshot?.network,
-            waterNotice: snapshot?.waterNotice?.text(at: date), cover: cover(snapshot, at: date)
+            waterNotice: snapshot?.waterNotice?.text(at: date), showsWater: snapshot?.showsWater(at: date) ?? false, cover: cover(snapshot, at: date)
         )
     }
 
