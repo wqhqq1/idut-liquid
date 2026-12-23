@@ -21,7 +21,7 @@ enum ClassNotice {
             parts.timeZone = SchoolCalendar.timeZone
             let content = UNMutableNotificationContent()
             content.title = "\(SchoolCalendar.time(alert.start)) \(alert.name)"
-            content.body = "\(alert.place)。点开就会放上灵动岛"
+            content.body = "\(alert.place)，轻点显示在灵动岛"
             content.sound = .default
             content.threadIdentifier = "class"
             try? await center.add(UNNotificationRequest(

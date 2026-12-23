@@ -10,20 +10,20 @@ struct SportsView: View {
                 if let error = model.sports.error {
                     LoadIssue(error: error) { await model.refreshSports() }
                     if model.mode == .signedIn {
-                        Button("看看卡在哪一步", systemImage: "list.bullet.rectangle") { model.homePath.append(.sportsReads) }.font(.subheadline)
-                        Button("录下打开体育平台的过程", systemImage: "record.circle") { Task { await model.recordSports() } }.font(.subheadline)
+                        Button("查看读取记录", systemImage: "list.bullet.rectangle") { model.homePath.append(.sportsReads) }.font(.subheadline)
+                        Button("录制登录过程", systemImage: "record.circle") { Task { await model.recordSports() } }.font(.subheadline)
                     }
                 }
                 if let count = model.sports.value {
                     board(count)
                     if let runs = count.runs { parts(runs, count.clubs ?? 0, count.contests ?? 0) }
                 } else if model.sports.isLoading {
-                    ProgressView("正在登录体育平台，要十几秒").frame(maxWidth: .infinity).padding(.top, 80)
+                    ProgressView("正在登录体育平台，约需十几秒").frame(maxWidth: .infinity).padding(.top, 80)
                 } else if model.sports.error == nil {
                     ContentUnavailableView {
-                        Label("还没读过打卡次数", systemImage: "figure.run")
+                        Label("尚未读取打卡次数", systemImage: "figure.run")
                     } actions: {
-                        Button("读一次") { Task { await model.refreshSports() } }.buttonStyle(.glass)
+                        Button("读取") { Task { await model.refreshSports() } }.buttonStyle(.glass)
                     }
                     .padding(.top, 40)
                 }
@@ -83,7 +83,7 @@ struct SportsView: View {
             Image(systemName: symbol).foregroundStyle(TrackGauge<EmptyView>.clay).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                if let limit { Text("最多算 \(limit) 次").font(.footnote).foregroundStyle(.secondary) }
+                if let limit { Text("最多计 \(limit) 次").font(.footnote).foregroundStyle(.secondary) }
             }
             Spacer()
             Text("\(times) 次").font(.body.weight(.semibold)).monospacedDigit()

@@ -166,7 +166,7 @@ private struct TradeRangePanel: View {
                     isOpen = false
                     if range != nil { Task { await model.showTrades(in: nil) } }
                 } label: {
-                    Text(range == nil ? "取消" : "看全部").frame(maxWidth: .infinity)
+                    Text(range == nil ? "取消" : "查看全部").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 Button {

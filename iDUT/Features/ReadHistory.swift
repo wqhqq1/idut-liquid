@@ -13,7 +13,7 @@ struct WidgetReadHistory: View {
     var body: some View {
         List {
             Section {
-                if visits.isEmpty { Text("还没放过这种小组件").foregroundStyle(.secondary) }
+                if visits.isEmpty { Text("尚未添加此类小组件").foregroundStyle(.secondary) }
                 ForEach(visits, id: \.widget) { widget, visit in
                     DisclosureGroup {
                         ForEach(Array((visit.recent ?? []).enumerated()), id: \.offset) { _, arrival in
@@ -27,28 +27,28 @@ struct WidgetReadHistory: View {
                     }
                 }
             } header: {
-                Text("系统来取内容")
+                Text("系统更新记录")
             } footer: {
-                Text("每次取完都请系统 20 分钟后再来，夜里 0 点到 6 点不来，实际隔多久由系统决定。过了时间还没来，就是系统还没安排。")
+                Text("小组件每 20 分钟请求更新一次，0:00 至 6:00 暂停，实际时间由系统决定。")
             }
             Section {
                 LabeledContent("后台 App 刷新", value: refreshes ? "开" : "关")
                 LabeledContent("低电量模式", value: isSavingPower ? "开" : "关")
             } header: {
-                Text("手机设置")
+                Text("系统设置")
             } footer: {
-                Text("后台 App 刷新关着，或者低电量模式开着时，系统可能会少更新小组件。")
+                Text("关闭后台 App 刷新或开启低电量模式后，小组件更新会减少。")
             }
             Section {
                 if let problem = record.problem { Text(problem).font(.subheadline).foregroundStyle(Palette.warning) }
-                if record.times.isEmpty { Text("还没有").foregroundStyle(.secondary) }
+                if record.times.isEmpty { Text("暂无").foregroundStyle(.secondary) }
                 ForEach(record.times, id: \.self) { time in
                     LabeledContent(SchoolCalendar.monthDay(time), value: SchoolCalendar.time(time))
                 }
             } header: {
                 Text("自动更新")
             } footer: {
-                Text("只记小组件到时间自己更新的，打开应用和点小组件上的按钮带来的都不算。")
+                Text("仅统计小组件的自动更新，不含打开应用或轻点按钮触发的更新。")
             }
         }
         .monospacedDigit()
@@ -81,7 +81,7 @@ struct WidgetReadHistory: View {
     private func state(_ visit: ReloadLog.Visit) -> String {
         let last = "上次 \(moment(visit.at))"
         guard visit.next < .distantFuture else { return last }
-        return last + (visit.next > .now ? "，最早 \(SchoolCalendar.time(visit.next)) 再来" : "，\(SchoolCalendar.time(visit.next)) 就该来了，系统还没安排")
+        return last + (visit.next > .now ? "，下次不早于 \(SchoolCalendar.time(visit.next))" : "，原定 \(SchoolCalendar.time(visit.next))，等待系统安排")
     }
 
     private func moment(_ date: Date) -> String {
@@ -95,7 +95,7 @@ struct WidgetReadHistory: View {
             lines.append("\(Self.title(widget))：\(state(visit))")
             lines += (visit.recent ?? []).map { "  \(moment($0.at)) \($0.isAutomatic ? "自动" : "应用或按钮")" }
         }
-        lines.append("自动更新成功或试过的时间：" + (record.times.isEmpty ? "没有" : record.times.map(moment).joined(separator: "、")))
+        lines.append("自动更新时间：" + (record.times.isEmpty ? "没有" : record.times.map(moment).joined(separator: "、")))
         if let problem = record.problem { lines.append(problem) }
         return lines.joined(separator: "\n")
     }
@@ -117,7 +117,7 @@ struct SportsReadHistory: View {
 
     var body: some View {
         List {
-            if attempts.isEmpty { Text("还没有。读一次打卡次数后，这里会写明走到了哪一步。").foregroundStyle(.secondary) }
+            if attempts.isEmpty { Text("暂无记录").foregroundStyle(.secondary) }
             ForEach(attempts) { attempt in
                 Section {
                     ForEach(Array(attempt.steps.enumerated()), id: \.offset) { _, step in
@@ -127,7 +127,7 @@ struct SportsReadHistory: View {
                     HStack {
                         Text(Self.moment(attempt.at))
                         Spacer()
-                        Text(attempt.isDone ? "读到了" : "没读到").foregroundStyle(attempt.isDone ? Palette.action : Palette.warning)
+                        Text(attempt.isDone ? "成功" : "失败").foregroundStyle(attempt.isDone ? Palette.action : Palette.warning)
                     }
                 } footer: {
                     if let problem = attempt.problem { Text(problem) }
@@ -147,7 +147,7 @@ struct SportsReadHistory: View {
     private var report: String {
         attempts.map { attempt in
             let steps = attempt.steps.map { "  \(Self.seconds($0.after)) \($0.text)" }
-            return (["\(Self.moment(attempt.at)) \(attempt.isDone ? "读到了" : "没读到")"] + steps + [attempt.problem].compactMap { $0 }).joined(separator: "\n")
+            return (["\(Self.moment(attempt.at)) \(attempt.isDone ? "成功" : "失败")"] + steps + [attempt.problem].compactMap { $0 }).joined(separator: "\n")
         }
         .joined(separator: "\n\n")
     }
@@ -164,11 +164,11 @@ extension SportsHistory {
             SportsAttempt(at: now.addingTimeInterval(-minutes * 60), steps: steps.map { .init(after: $0.0, text: $0.1) }, isDone: true)
         }
         return SportsHistory(attempts: [
-            attempt(1, [(0.8, "用上次的登录直接读到")]),
+            attempt(1, [(0.8, "沿用上次登录，读取成功")]),
             attempt(130, [
-                (0.6, "用上次的登录没读到：WebVPN 的登录过期了（302）"), (3.1, "过了 WebVPN"), (5.4, "从学校的入口进了平台"),
-                (10.9, "停在 webvpn.dlut.edu.cn #/login"), (10.9, "第 1 遍没成：体育平台没认出登录状态，请再试一次"),
-                (12.0, "过了 WebVPN"), (13.2, "从学校的入口进了平台"), (16.9, "平台给出了数据"),
+                (0.6, "沿用上次登录，读取失败：WebVPN 登录已过期（302）"), (3.1, "已通过 WebVPN"), (5.4, "已从学校入口进入平台"),
+                (10.9, "停在 webvpn.dlut.edu.cn #/login"), (10.9, "第 1 次失败：体育平台登录失败，请重试"),
+                (12.0, "已通过 WebVPN"), (13.2, "已从学校入口进入平台"), (16.9, "已获取数据"),
             ]),
         ])
     }

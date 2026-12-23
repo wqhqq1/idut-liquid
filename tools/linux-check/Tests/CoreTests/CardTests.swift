@@ -212,15 +212,15 @@ final class CardTests: XCTestCase {
     func testSaysWhyApplyingFailed() async throws {
         card.orderReply = { _ in #"{"result":"1","message":"今日已达上限","data":[]}"# }
         do { _ = try await signedIn(now: "2026-12-22 21:00:00").waterCode(); XCTFail() }
-        catch { XCTAssertEqual(error as? SchoolError, .unavailable("用水码没申请到：今日已达上限")) }
+        catch { XCTAssertEqual(error as? SchoolError, .unavailable("用水码申请失败：今日已达上限")) }
         XCTAssertEqual(card.log.filter { $0 == "POST /bathroom/orderBathroom" }.count, 1)
     }
 
     func testExplainsClosedHoursAndUsesNoExpiredCode() async throws {
         // 今天申请过，但已经过了停用时间：不能再拿出来用。
         card.orders.insert(("2026-12-22 18:30:00", "246810"), at: 0)
-        let late = "今天的用水码 23:50 已停用，明天 00:30 以后可以申请新的"
-        let early = "用水码 00:30 才开放，到时候再来申请"
+        let late = "今天的用水码已于 23:50 停用，明天 00:30 起可重新申请"
+        let early = "用水码 00:30 起开放申请"
         for (time, notice) in [("2026-12-22 23:50:00", late), ("2026-12-22 23:52:07", late), ("2026-12-22 00:00:00", early), ("2026-12-22 00:29:59", early)] {
             do { _ = try await signedIn(now: time).waterCode(); XCTFail(time) }
             catch { XCTAssertEqual(error as? SchoolError, .unavailable(notice)) }

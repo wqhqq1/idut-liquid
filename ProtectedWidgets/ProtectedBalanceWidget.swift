@@ -16,8 +16,8 @@ struct ProtectedBalanceWidget: Widget {
             .configurationDisplayName("玉兰卡余额（数据保护）")
             .description(
                 Provisioning.protectsBalance
-                    ? "手机锁着时由系统藏起来，过了面容就一直显示，不用点。"
-                    : "数字一直显示。这次的签名不带“数据保护”权限，锁着时系统不会藏。"
+                    ? "余额和今日支出，锁定时由系统隐藏，解锁后显示。"
+                    : "余额和今日支出。当前签名没有“数据保护”权限，锁定时也会显示。"
             )
             .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }

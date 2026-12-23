@@ -230,7 +230,7 @@ struct TraceReview: View {
                     .padding(16)
             }
             .safeAreaBar(edge: .top, spacing: 0) {
-                Text("姓名、学号、登录凭据、余额和数字码都已抹掉，只剩页面结构和地址。看过没问题再发。")
+                Text("姓名、学号、登录凭据、余额和数字码已隐去，分享前请确认内容。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

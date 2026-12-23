@@ -66,7 +66,7 @@ struct RefreshElectricityIntent: LiveActivityIntent {
 
 struct ShowWaterCodeIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "洗浴用水码"
-    static let description = IntentDescription("读取今天的用水码并放到灵动岛。今天还没申请过时会先申请。")
+    static let description = IntentDescription("在灵动岛显示今天的用水码，未申请时自动申请。")
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -78,7 +78,7 @@ struct ShowWaterCodeIntent: LiveActivityIntent {
 
 /// 小组件和控制中心的按钮用：码在岛上就收掉，不在就放上去。以按下去那一刻岛上真正有没有为准。
 struct ToggleWaterCodeIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "放上或关闭用水码"
+    static let title: LocalizedStringResource = "显示或关闭用水码"
     static let isDiscoverable = false
 
     @MainActor
@@ -107,7 +107,7 @@ struct ShowLockBalanceIntent: AppIntent {
 }
 
 struct EndWaterCodeIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "收起用水码"
+    static let title: LocalizedStringResource = "关闭用水码"
     static let isDiscoverable = false
 
     @MainActor
@@ -119,7 +119,7 @@ struct EndWaterCodeIntent: LiveActivityIntent {
 
 /// 收掉正在岛上的课。小组件的进程看不到实时活动，也要交给应用来做。
 struct EndClassIslandIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = "关闭课前上岛"
+    static let title: LocalizedStringResource = "关闭课程灵动岛"
     static let isDiscoverable = false
 
     @MainActor

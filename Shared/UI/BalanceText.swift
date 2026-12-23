@@ -36,7 +36,7 @@ enum MoneyUnit { case yuan, degree }
 struct LowMark: View {
     var size: CGFloat
 
-    var body: some View { Image(systemName: "exclamationmark.circle.fill").font(.system(size: size, weight: .semibold)).accessibilityLabel("不多了") }
+    var body: some View { Image(systemName: "exclamationmark.circle.fill").font(.system(size: size, weight: .semibold)).accessibilityLabel("余额不足") }
 }
 
 extension View {

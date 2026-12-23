@@ -17,7 +17,7 @@ struct ProfileView: View {
                     Section { identity }
                     if model.needsSignIn {
                         Section {
-                            Label("登录状态失效了，有些内容更新不了", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+                            Label("登录已过期，部分内容无法更新", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
                             Button("重新登录") { model.isSigningIn = true }
                         }
                     }
@@ -25,8 +25,8 @@ struct ProfileView: View {
                         Picker("外观", selection: $appearance) {
                             ForEach(Appearance.allCases) { Text($0.title).tag($0) }
                         }
-                        Toggle("课表总是显示周末", isOn: $showWeekend)
-                        Toggle("课表用列表显示", isOn: $asList)
+                        Toggle("课表始终显示周末", isOn: $showWeekend)
+                        Toggle("课表显示为列表", isOn: $asList)
                         NavigationLink("首页卡片") { HomeCardEditor() }
                         NavigationLink("首页常用服务") { PinEditor() }
                         ForEach(ActionPlace.allCases, id: \.self) { place in
@@ -34,7 +34,7 @@ struct ProfileView: View {
                         }
                         NavigationLink("小组件和灵动岛") { WidgetGuide() }
                         NavigationLink { ClassIslandView() } label: {
-                            LabeledContent("课前上岛", value: model.showsClassIsland ? "提前 \(model.classIslandMinutes) 分钟" : "关")
+                            LabeledContent("课程灵动岛", value: model.showsClassIsland ? "提前 \(model.classIslandMinutes) 分钟" : "关")
                         }
                         NavigationLink { ExamReminderView() } label: {
                             LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
@@ -51,20 +51,20 @@ struct ProfileView: View {
                         if model.electricity.updatedAt != nil { updated("剩余电量", model.electricity.updatedAt) }
                         if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
                         if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
-                        LabeledContent("锁屏余额", value: alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
-                        LabeledContent("锁屏余额（数据保护）", value: Provisioning.protectsBalance ? "锁着时隐藏" : "锁着也显示")
+                        LabeledContent("锁屏余额", value: alwaysShowsLockBalance ? "始终显示" : "轻点后显示").id("锁屏余额")
+                        LabeledContent("锁屏余额（数据保护）", value: Provisioning.protectsBalance ? "锁定时隐藏" : "锁定时也显示")
                     }
                     Section {
-                        Button("录一次网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
-                        Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCard() } }
+                        Button("录制网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
+                        Button("录制玉兰卡", systemImage: "record.circle") { Task { await model.recordCard() } }
                         if model.isRecordingPages {
-                            Button("正在记录网页，点这里结束", systemImage: "stop.circle") { model.stopRecordingPages(); hasTrace = true; reviewsTrace = true }
-                        } else if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
+                            Button("结束网页记录", systemImage: "stop.circle") { model.stopRecordingPages(); hasTrace = true; reviewsTrace = true }
+                        } else if hasTrace { Button("查看上次记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
                         NavigationLink { SportsReadHistory() } label: { Label("体育打卡读取记录", systemImage: "figure.run") }
                     } header: {
                         Text("诊断")
                     } footer: {
-                        Text("想把哪一页做成原生的，就录一次。网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
+                        Text("用于排查问题。记录会隐去个人信息，分享前可查看。")
                     }
                     Section {
                         NavigationLink { AboutView() } label: { LabeledContent("关于", value: AboutView.version) }
@@ -74,7 +74,7 @@ struct ProfileView: View {
                             ) {
                                 Button(model.mode == .demo ? "退出演示" : "退出并清除本机数据", role: .destructive) { Task { await model.signOut() } }
                             } message: {
-                                Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表、自己加的课和流水都会删除，学校那边的数据不受影响。")
+                                Text(model.mode == .demo ? "将返回登录页。" : "将删除本机保存的密码、登录凭据、课表、自行添加的课程和交易流水，不影响学校的数据。")
                             }
                     }
                 }
@@ -109,7 +109,7 @@ struct ProfileView: View {
     }
 
     private func updated(_ title: String, _ date: Date?) -> some View {
-        LabeledContent(title, value: date.map { "\(SchoolCalendar.monthDay($0)) \(SchoolCalendar.time($0))" } ?? "还没有")
+        LabeledContent(title, value: date.map { "\(SchoolCalendar.monthDay($0)) \(SchoolCalendar.time($0))" } ?? "暂无")
     }
 }
 
@@ -135,8 +135,8 @@ private struct WidgetReadStatus: View {
             }
         }
         VStack(alignment: .leading, spacing: 4) {
-            LabeledContent("登录过期时", value: canSignIn ? "自动重新登录" : "要手动登录")
-            if !canSignIn { Text("登录时打开“记住密码”，应用和小组件就能自己重新登录。").font(.footnote).foregroundStyle(.secondary) }
+            LabeledContent("登录过期时", value: canSignIn ? "自动重新登录" : "需手动登录")
+            if !canSignIn { Text("登录时开启“记住密码”，即可自动重新登录。").font(.footnote).foregroundStyle(.secondary) }
         }
         .onAppear(perform: read)
         // 停在这一页切出去再回来，数字也要跟着变。
@@ -152,7 +152,7 @@ private struct WidgetReadStatus: View {
     }
 
     private func summary(_ record: ReloadLog.Record) -> String {
-        guard let last = record.times.first else { return "还没有" }
+        guard let last = record.times.first else { return "暂无" }
         let count = record.count(on: .now)
         return count > 0 ? "今天 \(count) 次 · \(SchoolCalendar.time(last))" : "\(SchoolCalendar.monthDay(last)) \(SchoolCalendar.time(last))"
     }
@@ -169,15 +169,15 @@ struct AboutView: View {
         List {
             Section { LabeledContent("当前版本", value: Self.version).monospacedDigit() }
             Section {
-                Text("这是个人自用的非官方客户端，与大连理工大学没有隶属关系。数据都来自学校自己的系统，学校改接口后可能会失效。")
+                Text("非官方客户端，仅供个人使用，与大连理工大学无隶属关系。数据来自学校系统，学校调整接口后部分功能可能失效。")
             }
             Section("账号安全") {
-                Text("密码加密后只发给学校的登录接口。选了“记住密码”时，密码存在这台设备的钥匙串里，不会同步，也不会备份，应用和小组件用它在登录过期后自动重新登录。")
-                Text("登录凭据也只存在钥匙串里，小组件用它来自己更新。学校网页的登录状态只留在内存中，关掉应用就没了。体育平台的凭据例外，也存在钥匙串里，好让小组件更新次数。")
+                Text("密码加密后仅发送至学校的登录接口。开启“记住密码”后，密码保存在本机钥匙串中，不会同步或备份，用于登录过期后自动重新登录。")
+                Text("登录凭据（含体育平台）保存在本机钥匙串中，供小组件更新使用。其他学校网页的登录状态仅保留在内存中，关闭应用后清除。")
             }
             Section("来源与许可") {
-                Text("登录、课表、考试、余额、服务列表和体育平台的接口逻辑移植自 zhchmmx 的 my-dut，以 GPL-3.0 许可发布，所以本应用同样遵循 GPL-3.0。以后如果把它发给别人，要一并提供源代码。")
-                Text("界面思路参考了 Loooif 的 Better-iDUT，没有使用它的代码。")
+                Text("登录、课表、考试、余额、服务列表和体育平台的接口逻辑移植自 zhchmmx 的 my-dut（GPL-3.0）。本应用同样遵循 GPL-3.0，分发时需一并提供源代码。")
+                Text("界面参考了 Loooif 的 Better-iDUT，未使用其代码。")
             }
         }
         .navigationTitle("关于")

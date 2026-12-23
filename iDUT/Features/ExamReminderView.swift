@@ -12,13 +12,13 @@ struct ExamReminderView: View {
     var body: some View {
         List {
             Section {
-                Toggle("考试前提醒我", isOn: Binding(get: { model.remindsExams }, set: { model.setRemindsExams($0) }))
+                Toggle("考试提醒", isOn: Binding(get: { model.remindsExams }, set: { model.setRemindsExams($0) }))
             } footer: {
-                Text("提醒都排在这台手机里，不联网也会响。学校改了考试时间，应用更新后会跟着重排。")
+                Text("考试时间变动后，提醒会在应用更新数据时调整。")
             }
             if model.remindsExams {
                 if permission == .denied { denied }
-                Section("什么时候提醒") {
+                Section("提醒时间") {
                     ForEach(model.examReminders) { reminder in
                         HStack {
                             Text(reminder.title)
@@ -42,14 +42,14 @@ struct ExamReminderView: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
-                    if upcoming.isEmpty { Text(model.exams.value == nil ? "还没读到考试安排" : "没有要提醒的考试").foregroundStyle(.secondary) }
+                    if upcoming.isEmpty { Text(model.exams.value == nil ? "暂无考试安排" : "没有即将到来的考试").foregroundStyle(.secondary) }
                 } header: {
-                    Text(upcoming.count > 8 ? "接下来（共 \(upcoming.count) 条，列出 8 条）" : "接下来")
+                    Text(upcoming.count > 8 ? "即将提醒（共 \(upcoming.count) 条，显示前 8 条）" : "即将提醒")
                 } footer: {
-                    if waiting > 0 { Text("还有 \(waiting) 门考试没公布时间，公布后会自动加上。") }
+                    if waiting > 0 { Text("另有 \(waiting) 门考试时间待定，公布后自动添加。") }
                 }
                 Section {
-                    Button(isTesting ? "5 秒后会响，可以先锁屏" : "试一条") { Task { await test() } }.disabled(isTesting || permission == .denied)
+                    Button(isTesting ? "5 秒后发送，可先锁屏" : "发送测试通知") { Task { await test() } }.disabled(isTesting || permission == .denied)
                 }
             }
         }
@@ -70,8 +70,8 @@ struct ExamReminderView: View {
 
     private var denied: some View {
         Section {
-            Label("系统里关掉了 i大工 的通知，提醒响不了", systemImage: "bell.slash.fill").foregroundStyle(Palette.warning)
-            Button("去系统设置打开") {
+            Label("i大工 的通知未开启", systemImage: "bell.slash.fill").foregroundStyle(Palette.warning)
+            Button("前往设置") {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
             }
         }
@@ -83,9 +83,9 @@ struct ExamReminderView: View {
                 Button(choice.title) { add(choice) }
             }
             Divider()
-            Button("自己定时间", systemImage: "slider.horizontal.3") { addsOwn = true }
+            Button("自定义时间", systemImage: "slider.horizontal.3") { addsOwn = true }
         } label: {
-            Label("加一次提醒", systemImage: "plus")
+            Label("添加提醒", systemImage: "plus")
         }
     }
 
@@ -128,13 +128,13 @@ private struct OwnReminder: View {
                 Text(total > 0 ? ExamReminder(minutes: total).title : "至少提前 5 分钟").font(.headline).foregroundStyle(total > 0 ? .primary : .secondary)
             }
             .padding(.horizontal, 16)
-            .navigationTitle("自己定时间")
+            .navigationTitle("自定义时间")
             .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("加上", systemImage: "checkmark") { save(ExamReminder(minutes: total)); dismiss() }.disabled(total == 0)
+                    Button("添加", systemImage: "checkmark") { save(ExamReminder(minutes: total)); dismiss() }.disabled(total == 0)
                 }
             }
         }

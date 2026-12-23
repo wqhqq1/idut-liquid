@@ -22,39 +22,39 @@ struct ClassIslandView: View {
                     .allowsHitTesting(false)
             }
             Section {
-                Toggle("上课前自动上灵动岛", isOn: Binding(get: { model.showsClassIsland }, set: { model.setShowsClassIsland($0) }))
+                Toggle("课前显示在灵动岛", isOn: Binding(get: { model.showsClassIsland }, set: { model.setShowsClassIsland($0) }))
                 if model.showsClassIsland {
-                    Picker("提前多久", selection: Binding(get: { model.classIslandMinutes }, set: { model.setClassIslandMinutes($0) })) {
+                    Picker("提前时间", selection: Binding(get: { model.classIslandMinutes }, set: { model.setClassIslandMinutes($0) })) {
                         ForEach(ClassAlert.choices, id: \.self) { Text("\($0) 分钟").tag($0) }
                     }
                 }
             } footer: {
-                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。下课一分钟后自动收掉，不想看了也能随时按叉关掉，下一节照常。"
-                    + (canWake ? "" : "\n系统的“后台 App 刷新”现在关着，下课后可能收不掉，要自己关。"))
+                Text("锁屏和 Apple Watch 上也会显示，下课一分钟后自动关闭。"
+                    + (canWake ? "" : "\n“后台 App 刷新”已关闭，下课后可能需要手动关闭。"))
             }
             if model.showsClassIsland {
                 if !isAllowed { denied }
                 Section {
                     ForEach(upcoming.prefix(6)) { alert in row(alert) }
-                    if upcoming.isEmpty { Text(model.schedule == nil ? "还没读到课表" : "接下来一周没有课").foregroundStyle(.secondary) }
+                    if upcoming.isEmpty { Text(model.schedule == nil ? "暂无课表" : "未来一周没有课").foregroundStyle(.secondary) }
                 } header: {
-                    Text("接下来")
+                    Text("即将显示")
                 } footer: {
-                    if !upcoming.isEmpty { Text("系统不让一次排太多，先排最近几节，每次打开应用或运行快捷指令“刷新小组件”时接着往后排。来不及排的课，到点改发一条普通通知，点开就会上岛。") }
+                    if !upcoming.isEmpty { Text("受系统限制，仅预先安排最近几节课，其余在打开应用时补上，或改为通知。") }
                 }
                 Section {
-                    Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
+                    Button(isTesting ? "8 秒后显示，可先锁屏" : "测试") { Task { await test() } }.disabled(isTesting || !isAllowed)
                 } footer: {
-                    Text("假装有一节课，三段接着走：橙色倒数 2 分钟到上课，蓝色倒数 2 分半到下课，“下课了”再留 1 分钟，然后收掉。")
+                    Text("模拟一节课，依次显示课前、上课中和下课，全程约 5 分钟。")
                 }
             }
             Section {
-                Button("收掉正在显示的实时活动", role: .destructive) { Task { await closeEverything() } }
+                Button("关闭所有实时活动", role: .destructive) { Task { await closeEverything() } }
             } footer: {
-                Text("岛上和锁屏上正在显示的都会收掉，用水码也算。排在后面的课不受影响。")
+                Text("包括用水码。之后的课程不受影响。")
             }
         }
-        .navigationTitle("课前上岛")
+        .navigationTitle("课程灵动岛")
         .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
         // 从系统设置回来时再看一眼。
@@ -87,19 +87,19 @@ struct ClassIslandView: View {
     }
 
     private func way(of alert: ClassAlert) -> String? {
-        if model.islandWaiting.contains(where: { $0.id == alert.id }) { return "上岛" }
+        if model.islandWaiting.contains(where: { $0.id == alert.id }) { return "灵动岛" }
         return model.noticeWaiting.contains { $0.id == alert.id } ? "通知" : nil
     }
 
     private func closeEverything() async {
         let count = await ClassIslandKeeper.closeEverything()
-        model.notice = count > 0 ? "收掉了 \(count) 个" : "系统里已经没有正在显示的了。岛上还留着黑条的话，重启手机就没了"
+        model.notice = count > 0 ? "已关闭 \(count) 个实时活动" : "没有正在显示的实时活动。如灵动岛仍有残留，请重启手机"
     }
 
     private var denied: some View {
         Section {
-            Label("系统里关掉了 i大工 的实时活动，上不了岛", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
-            Button("去系统设置打开") {
+            Label("i大工 的实时活动未开启", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+            Button("前往设置") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         }
@@ -107,7 +107,7 @@ struct ClassIslandView: View {
 
     private func test() async {
         isTesting = true
-        do { try await ClassIsland.test() } catch { model.notice = "这次没排上，过一会儿再试" }
+        do { try await ClassIsland.test() } catch { model.notice = "暂时无法显示，请稍后重试" }
         try? await Task.sleep(for: .seconds(10))
         isTesting = false
     }

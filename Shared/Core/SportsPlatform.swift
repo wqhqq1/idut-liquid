@@ -152,9 +152,9 @@ struct SportsReader: Sendable {
         if let count = SportsPlatform.count(results: results.body, required: required, now: now) { return count }
         if let count = SportsPlatform.count(rule: try await ask(SportsPlatform.rule, pass, route).body, now: now) { return count }
         // 被转去登录页是 WebVPN 不认了，平台自己回话但不给数据是平台的登录过期了。
-        if results.isSuccess { throw SchoolError.needLogin("体育平台的登录过期了") }
-        let destination = results.destination.map { "，转去 " + SportsAttempt.place($0) } ?? ""
-        throw SchoolError.needLogin("WebVPN 的登录过期了（\(results.status)\(destination)）")
+        if results.isSuccess { throw SchoolError.needLogin("体育平台登录已过期") }
+        let destination = results.destination.map { "，跳转至 " + SportsAttempt.place($0) } ?? ""
+        throw SchoolError.needLogin("WebVPN 登录已过期（\(results.status)\(destination)）")
     }
 
     /// 先走 WebVPN。它把人转回校内地址，就说明在校园网里，改成直接问。

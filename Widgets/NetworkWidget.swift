@@ -8,7 +8,7 @@ struct NetworkWidget: Widget {
             NetworkEntryView(entry: entry)
         }
         .configurationDisplayName("校园网")
-        .description("这个月还剩多少流量，网费还够用几天。加上以后长按它，点“编辑小组件”，可以选什么时候显示充值按钮。")
+        .description("本月剩余流量和网费可用天数。长按小组件可设置充值按钮。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 

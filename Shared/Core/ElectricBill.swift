@@ -20,7 +20,7 @@ struct ElectricMeter: Equatable, Sendable {
 extension SchoolClient {
     /// 网页里每个校区还带着另一个编号。
     private static let areas = ["E002": "01", "E001": "03", "E003": "02"]
-    private static let noRoom = SchoolError.unavailable("学校没查到你绑定的宿舍。可以打开网页版选房间，或者请宿管老师绑定")
+    private static let noRoom = SchoolError.unavailable("未查到绑定的宿舍，请在网页版选择房间，或联系宿管绑定")
 
     func electricMeter(of holder: String, in campus: String) async throws -> ElectricMeter? {
         ElectricMeter(try await askCard("/business/queryEleInfoByIdserialNew", ["idserial": holder, "xqh": Self.areas[campus] ?? "", "factorycode": campus]))
@@ -54,7 +54,7 @@ extension SchoolClient {
 
     func electricityDesk() async throws -> RechargeDesk {
         var desk = try await cardPage(
-            "/elepay/openElePay", [("displayflag", "1"), ("id", "30")], missing: "学校的电费页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parseElectricity
+            "/elepay/openElePay", [("displayflag", "1"), ("id", "30")], missing: "电费页面读取失败，请稍后重试或使用网页版", RechargeDesk.parseElectricity
         )
         let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder])
         if let last { desk.choose(last: last) }
@@ -66,9 +66,9 @@ extension SchoolClient {
 
     /// 充电费。除了玉兰卡，都只是开单。用玉兰卡会立刻扣卡里的钱，要用户确认过再调用。
     func openElectricRecharge(_ amount: String, by way: PayWay, at desk: RechargeDesk) async throws -> RechargeOrder {
-        guard let campus = desk.campus, let meter = desk.meter else { throw SchoolError.unavailable("先选校区，查到电表才能充") }
+        guard let campus = desk.campus, let meter = desk.meter else { throw SchoolError.unavailable("请先选择校区") }
         // 盘锦一间宿舍有两块表，要在网页里自己选。
-        guard campus != "E003" else { throw SchoolError.unavailable("盘锦校区要先选是哪间房，点右上角打开网页版充") }
+        guard campus != "E003" else { throw SchoolError.unavailable("盘锦校区需要选择房间，请使用网页版充值") }
         let params = [
             "txamt": amount, "payWay": way.code(for: .electricity), "idserial": desk.holder, "factorycode": campus,
             // 学校查得到电表时，网页上的房间那栏空着，发的就是这几个字。

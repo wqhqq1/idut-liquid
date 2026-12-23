@@ -161,7 +161,7 @@ struct ServiceTile: View {
         .buttonStyle(PressScale())
         .contextMenu {
             let isPinned = model.pinned.contains(service.id)
-            Button(isPinned ? "移出首页" : "放到首页", systemImage: isPinned ? "pin.slash" : "pin") { model.togglePin(service) }
+            Button(isPinned ? "移出首页" : "添加到首页", systemImage: isPinned ? "pin.slash" : "pin") { model.togglePin(service) }
         }
     }
 }

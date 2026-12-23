@@ -58,7 +58,7 @@ enum AppAction: String, CaseIterable {
 enum ActionPlace: CaseIterable {
     case home, icon
 
-    var title: String { self == .home ? "首页快捷按钮" : "长按图标的菜单" }
+    var title: String { self == .home ? "首页快捷按钮" : "图标长按菜单" }
     var key: String { self == .home ? Preference.homeActions : Preference.quickActions }
 
     /// 图标菜单系统最多显示四个，首页那排可以左右滑，不限。
@@ -66,8 +66,8 @@ enum ActionPlace: CaseIterable {
 
     var hint: String {
         switch self {
-        case .home: "就是首页最上面那一排，多了可以左右滑。按住右边的把手拖动可以换顺序。"
-        case .icon: "在桌面上长按 i大工 的图标就能看到。系统最多显示 4 个，按住右边的把手拖动可以换顺序。"
+        case .home: "显示在首页顶部，可左右滑动。拖动右侧把手调整顺序。"
+        case .icon: "长按主屏幕上的 i大工 图标时显示，最多 4 个。拖动右侧把手调整顺序。"
         }
     }
 

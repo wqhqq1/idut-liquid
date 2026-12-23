@@ -40,19 +40,19 @@ final class SportsDoor: NSObject {
         do {
             if route == .tunnel {
                 try await passGateway()
-                mark("过了 WebVPN")
-            } else { mark("在校园网里，直接连体育平台") }
+                mark("已通过 WebVPN")
+            } else { mark("处于校园网，直接连接体育平台") }
             try await reachPlatform(entry.map { $0.signedURL(verify: verify) } ?? SportsPlatform.runPage)
-            mark(entry == nil ? "没找到学校的入口，直接进了平台" : "从学校的入口进了平台")
+            mark(entry == nil ? "未找到学校入口，直接进入平台" : "已从学校入口进入平台")
             let seen = try await waitForRequest()
-            mark("平台给出了数据")
+            mark("已获取数据")
             var found = try await count(seen, userID: studentNumber, now: now)
             found.pass.entry = entry
             found.pass.isExamined = true
             found.pass.recipe = .learn(
                 pages: pages, calls: calls, headers: found.pass.headers, userID: found.pass.userID, studentNumber: studentNumber, now: now
             )
-            mark(found.pass.recipe.map { $0.call == nil ? "记下了令牌在网址里" : "记下了令牌从哪个接口来" } ?? "没看出令牌从哪来")
+            mark(found.pass.recipe.map { $0.call == nil ? "已记录令牌来源：网址" : "已记录令牌来源：接口" } ?? "未识别令牌来源")
             return found
         } catch {
             mark("停在 " + SportsAttempt.place(web.url))
@@ -75,9 +75,9 @@ final class SportsDoor: NSObject {
             guard let url = web.url, !web.isLoading else { continue }
             if url.absoluteString.hasPrefix(SportsPlatform.gateway), !url.path.hasPrefix("/login") { return }
             loginSightings += 1
-            if loginSightings >= 12 { throw SchoolError.needLogin("学校的 WebVPN 没认出登录状态，请重新登录") }
+            if loginSightings >= 12 { throw SchoolError.needLogin("WebVPN 登录已失效，请重新登录") }
         }
-        throw SchoolError.unavailable("学校的 WebVPN 没有响应，请稍后重试")
+        throw SchoolError.unavailable("WebVPN 没有响应，请稍后重试")
     }
 
     private func reachPlatform(_ entry: String) async throws {
@@ -93,14 +93,14 @@ final class SportsDoor: NSObject {
             stays = stops == nil ? 0 : stays + 1
             if stays >= 2, rounds < 6, let next = stops?.first {
                 (stays, rounds) = (0, rounds + 1)
-                mark("停在 WebVPN 自己的页面，再走第 \(rounds) 次")
+                mark("停留在 WebVPN 页面，第 \(rounds) 次重试")
                 load(next)
             } else if attempt == 34 {
                 // 学校给的入口没把人带到时，直接去长跑页面。
                 load(route.address(SportsPlatform.runPage))
             }
         }
-        throw SchoolError.unavailable("体育平台一直没打开，请稍后重试")
+        throw SchoolError.unavailable("体育平台加载超时，请稍后重试")
     }
 
     /// 平台首页不会读长跑数据，要转到长跑页面才会带着凭据发请求。
@@ -114,7 +114,7 @@ final class SportsDoor: NSObject {
             if web.url?.fragment?.contains("ogin") == true {
                 // 平台的登录页不会自己变，看准了就从头再来，不在这里干等。
                 loginSightings += 1
-                if loginSightings >= 7 { throw SchoolError.unavailable("体育平台没认出登录状态，请再试一次") }
+                if loginSightings >= 7 { throw SchoolError.unavailable("体育平台登录失败，请重试") }
                 continue
             }
             // 刚进来时平台还在换登录状态，太早转去长跑页面会被它打回登录页。
@@ -122,7 +122,7 @@ final class SportsDoor: NSObject {
                 _ = await web.text(from: "if (!/extExercise/.test(location.hash)) location.hash = '#/extExercise'; ''")
             }
         }
-        throw SchoolError.unavailable("体育平台没有给出数据，请稍后重试")
+        throw SchoolError.unavailable("打卡次数读取失败，请稍后重试")
     }
 
     private func count(_ seen: JSON, userID: String, now: Date) async throws -> (count: SportsCount, pass: SportsPass) {
@@ -138,7 +138,7 @@ final class SportsDoor: NSObject {
                 return (count, await pass(base, headers, userID))
             }
         }
-        guard let rule else { throw SchoolError.unavailable("体育平台没有给出打卡次数，请稍后重试") }
+        guard let rule else { throw SchoolError.unavailable("打卡次数读取失败，请稍后重试") }
         return (rule, await pass(bases[0], headers, userID))
     }
 
@@ -257,7 +257,7 @@ extension SportsDoor: WKNavigationDelegate {
         // 再换回去只会来回转个没完，所以由它去，后面也都直接连。
         if let opening, SportsPlatform.isTunneled(opening), opening.path.hasSuffix(url.path) {
             route = .campus
-            mark("在校园网里，直接连体育平台")
+            mark("处于校园网，直接连接体育平台")
             return decisionHandler(.allow)
         }
         decisionHandler(.cancel)

@@ -32,7 +32,7 @@ struct URLSessionTransport: HTTPTransport {
             if error.code == .cancelled { throw CancellationError() }
             throw SchoolError.network(Self.describe(error))
         }
-        guard let http = response as? HTTPURLResponse else { throw SchoolError.network("没有收到学校服务器的回应") }
+        guard let http = response as? HTTPURLResponse else { throw SchoolError.network("学校服务器没有响应") }
 
         var fields: [String: String] = [:]
         for (key, value) in http.allHeaderFields {
@@ -50,10 +50,10 @@ struct URLSessionTransport: HTTPTransport {
     private static func describe(_ error: URLError) -> String {
         switch error.code {
         case .notConnectedToInternet, .dataNotAllowed: SchoolError.offline
-        case .timedOut: "学校服务器响应太慢，请稍后重试"
-        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: "连不上学校服务器，可能要用校园网"
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate: "学校服务器的安全证书有问题，已停止连接"
-        default: "网络出了问题，请稍后重试"
+        case .timedOut: "学校服务器响应超时，请稍后重试"
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: "无法连接学校服务器，可能需要校园网"
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate: "学校服务器证书异常，已停止连接"
+        default: "网络异常，请稍后重试"
         }
     }
 }

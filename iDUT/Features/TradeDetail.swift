@@ -28,8 +28,8 @@ struct TradeDetail: View {
                     VStack(spacing: 0) {
                         row("类型", trade.kind ?? (trade.isIncome ? "收入" : "消费"))
                         row("交易时间", trade.fullTime)
-                        if let uploaded = trade.uploadedAt { row("上传到学校", CardTrade.fullTime(uploaded)) }
-                        if let visits { row("最近在这里", visits) }
+                        if let uploaded = trade.uploadedAt { row("上传时间", CardTrade.fullTime(uploaded)) }
+                        if let visits { row("近期消费", visits) }
                     }
                 }
                 .padding(20)

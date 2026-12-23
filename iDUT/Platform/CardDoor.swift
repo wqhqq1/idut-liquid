@@ -31,7 +31,7 @@ struct CardDoor {
             guard web.url?.host == "card.m.dlut.edu.cn", let home = await web.text(from: "document.documentElement.outerHTML"), CardPass(home: home) != nil else { return nil }
             return home
         }
-        guard let home else { throw SchoolError.unavailable("没能进入学校的玉兰卡系统，请稍后重试，或先打开网页版") }
+        guard let home else { throw SchoolError.unavailable("暂时无法进入玉兰卡系统，请稍后重试或使用网页版") }
         return home
     }
 }
@@ -44,6 +44,6 @@ struct NetworkDoor {
             guard web.url?.host == "lightapp.m.dlut.edu.cn", web.url?.path.hasPrefix("/nethelp") == true, !web.isLoading else { return nil }
             return true
         }
-        guard isInside == true else { throw SchoolError.unavailable("没能进入学校的网络自助，请稍后重试，或先打开网页版") }
+        guard isInside == true else { throw SchoolError.unavailable("暂时无法进入网络自助，请稍后重试或使用网页版") }
     }
 }

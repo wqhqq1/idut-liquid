@@ -17,7 +17,7 @@ struct ElectricityView: View {
                     } else if model.electricity.isLoading {
                         ProgressView("正在读取电量").frame(maxWidth: .infinity).padding(.vertical, 60)
                     }
-                    Text("学校只给剩余电量，每天用多少是应用自己记下来算的。中间充过电的那一段不算。")
+                    Text("用电量根据每次读取的剩余电量估算，不含充值时段。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,15 +66,15 @@ struct ElectricityView: View {
     private func details(_ power: Electricity, _ use: PowerUse, _ now: Date) -> some View {
         VStack(spacing: 12) {
             if let days = use.daysLeft(power.degrees), let last = SchoolCalendar.calendar.date(byAdding: .day, value: days, to: now) {
-                row("还够用", days < 999 ? "约 \(days) 天，到 \(SchoolCalendar.monthDay(last))" : "很久")
+                row("预计可用", days < 999 ? "约 \(days) 天，到 \(SchoolCalendar.monthDay(last))" : "999 天以上")
                 Divider()
             }
             if let perDay = use.perDay {
-                row("最近每天约用", "\(Electricity.text(perDay)) 度")
+                row("日均用电", "\(Electricity.text(perDay)) 度")
                 Divider()
             }
             if let today = use.days.last?.used {
-                row("今天用了", "\(Electricity.text(today)) 度")
+                row("今日用电", "\(Electricity.text(today)) 度")
                 Divider()
             }
             if let room = power.room {

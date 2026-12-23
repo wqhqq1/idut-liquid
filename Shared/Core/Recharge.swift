@@ -52,7 +52,7 @@ enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
     /// 学校写明的停用时段，只用来提醒，能不能付由学校的系统决定。
     func closedNotice(at now: Date) -> String? {
         guard let opens = Bathroom.moment(Self.opensAt, on: now), let closes = Bathroom.moment(closesAt, on: now) else { return nil }
-        return now >= opens && now <= closes ? nil : "学校写明\(title)的开放时间是 \(Self.opensAt) 到 \(closesAt)，现在可能付不了"
+        return now >= opens && now <= closes ? nil : "\(title)的服务时间为 \(Self.opensAt) 至 \(closesAt)，当前可能无法支付"
     }
 }
 
@@ -236,14 +236,14 @@ extension SchoolClient {
 
     func rechargeDesk() async throws -> RechargeDesk {
         try await cardPage(
-            "/cardpay/openCardPayNew", [("displayflag", "1"), ("id", "28")], missing: "学校的充值页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parse
+            "/cardpay/openCardPayNew", [("displayflag", "1"), ("id", "28")], missing: "充值页面读取失败，请稍后重试或使用网页版", RechargeDesk.parse
         )
     }
 
     /// 网费充值的页面、上次选的校区和付款方式，还有那个校区的网费余额。
     func networkDesk() async throws -> RechargeDesk {
         var desk = try await cardPage(
-            "/netpay/openNetPay", [("displayflag", "1"), ("id", "29")], missing: "学校的网费页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parseNetwork
+            "/netpay/openNetPay", [("displayflag", "1"), ("id", "29")], missing: "网费页面读取失败，请稍后重试或使用网页版", RechargeDesk.parseNetwork
         )
         // 上次的选择读不到也不要紧，还能自己选。
         if let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder]) { desk.choose(last: last) }
@@ -256,19 +256,19 @@ extension SchoolClient {
         if let campus, let holder = session?.studentNumber, let amount = try? await networkBalance(of: holder, in: campus) {
             return NetworkFee(amount: amount, campus: campus, readAt: now)
         }
-        guard let fee = NetworkFee(try await networkDesk(), readAt: now) else { throw SchoolError.unavailable("还没选过校区，打开网费充值选一次就好") }
+        guard let fee = NetworkFee(try await networkDesk(), readAt: now) else { throw SchoolError.unavailable("请先在网费充值中选择校区") }
         return fee
     }
 
     func networkBalance(of holder: String, in campus: String) async throws -> String {
         try await askCard(
-            "/channel/queryNetAccBalance", ["netaccno": holder, "factorycode": campus], missing: "学校没有返回网费余额，请稍后重试"
+            "/channel/queryNetAccBalance", ["netaccno": holder, "factorycode": campus], missing: "网费余额读取失败，请稍后重试"
         ) { $0["netaccbal"].string }
     }
 
     /// 充网费。除了玉兰卡，都只是开单。用玉兰卡会立刻扣卡里的钱，要用户确认过再调用。
     func openNetworkRecharge(_ amount: String, by way: PayWay, at desk: RechargeDesk) async throws -> RechargeOrder {
-        guard let campus = desk.campus, let balance = desk.balance else { throw SchoolError.unavailable("先选校区，读到网费余额才能充") }
+        guard let campus = desk.campus, let balance = desk.balance else { throw SchoolError.unavailable("请先选择校区") }
         let params = [
             "txamt": amount, "payWay": way.code(for: .network), "idserial": desk.holder, "factorycode": campus,
             "payorderno": "", "netbalance": RechargeDesk.fen(balance)
@@ -305,7 +305,7 @@ extension SchoolClient {
         case .ccb:
             return RechargeOrder(way: way, amount: amount, door: .page(try await form("/ccbpay/transferFromCcb2Card", params)))
         case .campusCard:
-            throw SchoolError.unavailable("不能用玉兰卡给玉兰卡充值")
+            throw SchoolError.unavailable("不支持用玉兰卡为自身充值")
         }
     }
 
@@ -317,7 +317,7 @@ extension SchoolClient {
         return "<form method=\"post\" action=\"https://card.m.dlut.edu.cn\(path)\">\(inputs)</form><script>document.forms[0].submit();</script>"
     }
 
-    static let noOrder = SchoolError.unavailable("学校没有返回付款地址，请稍后重试，或打开网页版")
+    static let noOrder = SchoolError.unavailable("下单失败，请稍后重试或使用网页版")
 
     func order(_ way: PayWay, _ amount: String, _ door: RechargeOrder.Door, _ result: JSON) -> RechargeOrder {
         RechargeOrder(way: way, amount: amount, door: door, serial: result["partnerjourno"].string, returnURL: result["returnurl"].string)

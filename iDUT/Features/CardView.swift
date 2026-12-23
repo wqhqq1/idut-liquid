@@ -82,7 +82,7 @@ struct CardView: View {
     private var waterTitle: String {
         if model.isFetchingWaterCode { return "正在读取" }
         if model.isWaterShown { return "关闭用水码" }
-        return model.waterCode?.isValid(at: AppClock.now) == true ? "放到灵动岛" : "用水码"
+        return model.waterCode?.isValid(at: AppClock.now) == true ? "显示在灵动岛" : "用水码"
     }
 }
 
@@ -137,7 +137,7 @@ private struct MagnoliaCard: View {
                 if let balance = model.balance.value {
                     BalanceText(amount: balance.amount, size: 42, low: model.isLow(.card) ? Palette.warningOnArt : nil)
                 } else {
-                    Text(model.balance.isLoading ? "正在读取余额" : "余额没读到").font(.title2.weight(.semibold))
+                    Text(model.balance.isLoading ? "正在读取余额" : "余额读取失败").font(.title2.weight(.semibold))
                 }
                 Text(model.name + "  " + model.studentNumber).font(.footnote).opacity(0.85)
             }

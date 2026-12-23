@@ -192,11 +192,11 @@ private struct HomeHeader: View {
             HStack(spacing: 10) {
                 ForEach(model.actions(in: .home)) { action in
                     chip(action).contextMenu {
-                        Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
+                        Button("编辑快捷按钮", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
                         Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(action, in: .home) } }
                     }
                 }
-                Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
+                Button("编辑快捷按钮", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
                     .labelStyle(.iconOnly)
             }
             // 海面上的蓝字看不清，换成随玻璃明暗变化的黑白字。
@@ -333,7 +333,7 @@ struct PlaceholderRows: View {
 
 /// 卡片最下面那行更新时间。
 private func updateLine<Value>(_ content: Loadable<Value>, now: Date) -> String {
-    if content.error != nil { return "这次没更新成功" }
+    if content.error != nil { return "更新失败" }
     guard let date = content.updatedAt else { return "" }
     return SchoolCalendar.days(from: date, to: now) == 0
         ? "\(SchoolCalendar.time(date)) 更新" : "\(SchoolCalendar.monthDay(date))更新"
@@ -353,8 +353,8 @@ private struct BalanceTile: View {
                     Text("今日支出 " + spent).font(.subheadline.weight(.medium)).monospacedDigit()
                     Text(updateLine(model.balance, now: now)).font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Text(model.balance.isLoading ? "读取中" : "没读到").font(.title3.weight(.semibold))
-                    if model.balance.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                    Text(model.balance.isLoading ? "读取中" : "读取失败").font(.title3.weight(.semibold))
+                    if model.balance.error != nil { Text("轻点查看原因").font(.caption).foregroundStyle(.secondary) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -365,7 +365,7 @@ private struct BalanceTile: View {
 
     private var spent: String {
         if let amount = model.trades.value?.spending?.amount(on: now) { return amount }
-        return model.trades.isLoading ? "读取中" : model.trades.error == nil ? "待更新" : "没读到"
+        return model.trades.isLoading ? "读取中" : model.trades.error == nil ? "待更新" : "读取失败"
     }
 }
 
@@ -384,8 +384,8 @@ private struct NextExamTile: View {
                 } else if model.exams.value != nil {
                     Text("暂无安排").font(.title3.weight(.semibold))
                 } else {
-                    Text(model.exams.isLoading ? "读取中" : "没读到").font(.title3.weight(.semibold))
-                    if model.exams.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                    Text(model.exams.isLoading ? "读取中" : "读取失败").font(.title3.weight(.semibold))
+                    if model.exams.error != nil { Text("轻点查看原因").font(.caption).foregroundStyle(.secondary) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -422,7 +422,7 @@ private struct NetworkTile: View {
                         Text(usage.paceText).font(.subheadline.weight(.medium)).foregroundStyle(usage.pace == .fine ? AnyShapeStyle(.secondary) : AnyShapeStyle(Palette.warning))
                     }
                     PaceBar(usage: usage, now: now)
-                    pair(Text(usage.isOver ? "已用 \(NetworkUsage.text(usage.usedGB)) GB" : "每天还能用 \(NetworkUsage.text(usage.dailyGB(at: now))) GB")) {
+                    pair(Text(usage.isOver ? "已用 \(NetworkUsage.text(usage.usedGB)) GB" : "日均可用 \(NetworkUsage.text(usage.dailyGB(at: now))) GB")) {
                         if let fee = model.networkBalance {
                             let isLow = model.isLow(.network)
                             HStack(spacing: 4) {
@@ -436,7 +436,7 @@ private struct NetworkTile: View {
                     .monospacedDigit()
                 } else {
                     Text(status).font(.title3.weight(.semibold))
-                    if !model.usage.isLoading, model.usage.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                    if !model.usage.isLoading, model.usage.error != nil { Text("轻点查看原因").font(.caption).foregroundStyle(.secondary) }
                 }
             }
             .animation(.smooth, value: model.usage.value)
@@ -458,8 +458,8 @@ private struct NetworkTile: View {
 
     private var status: String {
         if model.usage.isLoading { return "读取中" }
-        if model.usage.error != nil { return "没读到" }
-        return model.usage.value == nil ? "还没读过" : "新的一月，等更新"
+        if model.usage.error != nil { return "读取失败" }
+        return model.usage.value == nil ? "尚未读取" : "本月待更新"
     }
 }
 
@@ -488,8 +488,8 @@ private struct ElectricityTile: View {
                         PowerBars(use: use, tint: isLow ? Palette.warning : Palette.power).frame(width: 104, height: 48)
                     }
                 } else {
-                    Text(model.electricity.isLoading ? "读取中" : model.electricity.error == nil ? "还没读过" : "没读到").font(.title3.weight(.semibold))
-                    if !model.electricity.isLoading, model.electricity.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                    Text(model.electricity.isLoading ? "读取中" : model.electricity.error == nil ? "尚未读取" : "读取失败").font(.title3.weight(.semibold))
+                    if !model.electricity.isLoading, model.electricity.error != nil { Text("轻点查看原因").font(.caption).foregroundStyle(.secondary) }
                 }
             }
             .animation(.smooth, value: model.electricity.value)
@@ -536,12 +536,12 @@ private struct SportsTile: View {
 
     private var status: String {
         if model.sports.isLoading { return "读取中" }
-        return model.sports.error == nil ? "还没读过" : "没读到"
+        return model.sports.error == nil ? "尚未读取" : "读取失败"
     }
 
     private var hint: String {
-        if model.sports.isLoading { return "第一次要登录体育平台，十几秒" }
-        return model.sports.error == nil ? "点开读一次" : "点开查看原因"
+        if model.sports.isLoading { return "首次登录约需十几秒" }
+        return model.sports.error == nil ? "轻点读取" : "轻点查看原因"
     }
 }
 
@@ -560,7 +560,7 @@ private struct PinnedSection: View {
             } else if let error = model.services.error {
                 LoadIssue(error: error) { await model.refreshServices() }
             } else {
-                Text(model.services.isLoading ? "正在读取学校的服务列表" : "在“服务”里长按一个图标，就能放到这里")
+                Text(model.services.isLoading ? "正在读取服务列表" : "在“服务”中长按图标即可添加")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .card()

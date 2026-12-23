@@ -21,9 +21,9 @@ struct TimetableView: View {
                     ProgressView("正在读取课表").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ContentUnavailableView {
-                        Label("课表还没读到", systemImage: "calendar.badge.exclamationmark")
+                        Label("课表读取失败", systemImage: "calendar.badge.exclamationmark")
                     } description: {
-                        Text(model.timetable.error?.message ?? "点下面的按钮再试一次")
+                        Text(model.timetable.error?.message ?? "请重新读取")
                     } actions: {
                         Button("重新读取") { Task { await model.refreshTimetable() } }.buttonStyle(.glassProminent).tint(Palette.action)
                         Button("打开网页版") { openWebVersion() }.buttonStyle(.glass)
@@ -76,10 +76,10 @@ struct TimetableView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarLeading) {
-                Button("加一门课", systemImage: "plus") { editing = newCourse(table) }
+                Button("添加课程", systemImage: "plus") { editing = newCourse(table) }
                 Menu("显示方式", systemImage: "ellipsis") {
                     Toggle("列表显示", systemImage: "list.bullet", isOn: $prefersList)
-                    Toggle("总是显示周末", systemImage: "calendar", isOn: $showWeekend)
+                    Toggle("始终显示周末", systemImage: "calendar", isOn: $showWeekend)
                     Divider()
                     Button("重新读取", systemImage: "arrow.clockwise") { Task { await model.refreshTimetable() } }
                     Button("打开网页版", systemImage: "safari") { openWebVersion() }

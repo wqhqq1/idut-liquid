@@ -26,7 +26,7 @@ struct WaterCodeBanner: View {
                 Spacer(minLength: 12)
                 DoneButton()
             }
-            Text(isExpired ? "这个码不能再用了" : "按“确认”后输入，再按“确认”暂停，按“取消”结束")
+            Text(isExpired ? "此码已失效" : "按“确认”后输入，再按“确认”暂停，按“取消”结束")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.75))
         }
@@ -91,7 +91,7 @@ struct WaterCodeDigits: View {
 private struct DoneButton: View {
     var body: some View {
         Button(intent: EndWaterCodeIntent()) {
-            Text("用完了")
+            Text("关闭")
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)

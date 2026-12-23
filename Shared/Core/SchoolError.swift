@@ -15,7 +15,7 @@ enum SchoolError: Error, Equatable {
     var message: String {
         switch self {
         case .needLogin(let text), .rejected(let text), .network(let text), .unavailable(let text), .refused(let text): text
-        case .captchaRequired: "学校要求输入图片验证码"
+        case .captchaRequired: "请输入图片验证码"
         }
     }
 
@@ -26,9 +26,9 @@ enum SchoolError: Error, Equatable {
             && has(["无效", "失效", "过期", "超时", "未", "请", "重新", "错误", "不存在", "为空", "invalid", "expired"])
     }
 
-    static let offline = "没有网络连接，请检查网络后重试"
+    static let offline = "无网络连接，请检查网络后重试"
 
     static func describe(_ error: Error) -> String {
-        (error as? SchoolError)?.message ?? "出了点问题，请稍后重试"
+        (error as? SchoolError)?.message ?? "发生错误，请稍后重试"
     }
 }

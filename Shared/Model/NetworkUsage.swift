@@ -104,8 +104,8 @@ struct NetworkUsage: Codable, Equatable, Sendable {
     var paceText: String {
         switch pace {
         case .over: "已超出，约 ¥\(Self.text(extraGB * Self.extraFeePerGB))"
-        case .fast: "照这样约超 \(Self.text((projectedGB ?? 0) - quotaGB)) GB"
-        case .fine: projectedGB == nil ? "新的一月" : "照这样够用"
+        case .fast: "预计超出 \(Self.text((projectedGB ?? 0) - quotaGB)) GB"
+        case .fine: projectedGB == nil ? "本月刚开始" : "预计够用"
         }
     }
 

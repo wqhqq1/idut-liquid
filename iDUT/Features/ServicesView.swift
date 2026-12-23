@@ -19,7 +19,7 @@ struct ServicesView: View {
                             }
                         }
                     } else if model.services.isLoading {
-                        ProgressView("正在读取学校的服务列表").frame(maxWidth: .infinity).padding(.top, 80)
+                        ProgressView("正在读取服务列表").frame(maxWidth: .infinity).padding(.top, 80)
                     }
                 }
                 .padding(16)
@@ -100,11 +100,11 @@ struct PinEditor: View {
                 }
                 .onMove { model.movePins(from: $0, to: $1) }
             } header: {
-                Text("首页显示的（\(model.pinnedServices.count)/\(AppModel.pinLimit)）")
+                Text("已显示（\(model.pinnedServices.count)/\(AppModel.pinLimit)）")
             } footer: {
-                Text("按住右边的把手拖动可以换顺序")
+                Text("拖动右侧把手调整顺序")
             }
-            Section("可以添加的") {
+            Section("可添加") {
                 ForEach((model.services.value ?? []).filter { !model.pinned.contains($0.id) }) { service in
                     row(service, symbol: "plus.circle.fill", color: .green)
                 }

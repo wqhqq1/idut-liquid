@@ -28,7 +28,7 @@ struct PaceBar: View {
         }
         .frame(height: height + 8)
         .accessibilityElement()
-        .accessibilityLabel("流量用了 \(Int((usage.progress * 100).rounded()))%，这个月过了 \(Int((today * 100).rounded()))%")
+        .accessibilityLabel("流量已用 \(Int((usage.progress * 100).rounded()))%，本月已过 \(Int((today * 100).rounded()))%")
     }
 }
 
@@ -56,7 +56,7 @@ struct NetworkFigure: View {
 /// 网费一句话：余额，还够用几天。
 enum NetworkFeeText {
     static func line(_ fee: String, now: Date) -> String {
-        "网费 ¥\(fee)" + (NetworkUsage.days(for: fee, from: now).map { " · 够 \($0) 天" } ?? "")
+        "网费 ¥\(fee)" + (NetworkUsage.days(for: fee, from: now).map { " · 可用 \($0) 天" } ?? "")
     }
 }
 
@@ -80,7 +80,7 @@ struct NetworkWidgetContent: View {
             default: small(usage)
             }
         } else {
-            WidgetNotice(family: family, symbol: "wifi", title: usage == nil ? "还没读到流量" : "新的一月，等更新")
+            WidgetNotice(family: family, symbol: "wifi", title: usage == nil ? "暂无流量" : "本月待更新")
         }
     }
 
@@ -102,7 +102,7 @@ struct NetworkWidgetContent: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if let fee {
                             feeText("网费 ¥\(fee)")
-                            faint([NetworkUsage.days(for: fee, from: now).map { "够 \($0) 天" }, time(usage)].compactMap { $0 }.joined(separator: " · "))
+                            faint([NetworkUsage.days(for: fee, from: now).map { "可用 \($0) 天" }, time(usage)].compactMap { $0 }.joined(separator: " · "))
                         } else {
                             faint(updated(usage))
                         }
@@ -139,11 +139,11 @@ struct NetworkWidgetContent: View {
                 }
                 Spacer(minLength: 2)
                 VStack(spacing: 5) {
-                    if !usage.isOver { part("每天还能用", "calendar", "\(NetworkUsage.text(usage.dailyGB(at: now))) GB") }
+                    if !usage.isOver { part("日均可用", "calendar", "\(NetworkUsage.text(usage.dailyGB(at: now))) GB") }
                     if let projected = usage.projectedGB { part("月底预计", "chart.line.uptrend.xyaxis", "\(NetworkUsage.text(projected)) GB") }
                     if let fee, !offersRecharge {
                         part("网费", "yensign.circle.fill", "¥\(fee)").privacySensitive()
-                        if let day = NetworkUsage.lastDay(for: fee, from: now) { part("够用到", "hourglass", SchoolCalendar.monthDay(day), isLow: isLow) }
+                        if let day = NetworkUsage.lastDay(for: fee, from: now) { part("可用至", "hourglass", SchoolCalendar.monthDay(day), isLow: isLow) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -152,7 +152,7 @@ struct NetworkWidgetContent: View {
                         if let fee {
                             VStack(alignment: .leading, spacing: 1) {
                                 feeText("网费 ¥\(fee)")
-                                if let day = NetworkUsage.lastDay(for: fee, from: now) { faint("够用到 " + SchoolCalendar.monthDay(day)) }
+                                if let day = NetworkUsage.lastDay(for: fee, from: now) { faint("可用至 " + SchoolCalendar.monthDay(day)) }
                             }
                         }
                         Spacer(minLength: 0)

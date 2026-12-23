@@ -7,7 +7,7 @@ extension SchoolClient {
     func networkUsage() async throws -> NetworkUsage {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         await renewKeyIfNeeded()
-        let stuck = "没能进入学校的网络自助，请稍后重试，或先打开网页版"
+        let stuck = "暂时无法进入网络自助，请稍后重试或使用网页版"
         do {
             // 出错时重新进一次；还不行就用保存的密码重新登录。
             return try await retrying(.network) { _ in
@@ -37,10 +37,10 @@ extension SchoolClient {
             "\(Self.networkHost)/api/nethelp/internetselfhelpdata/getUserInfoByAccount?stu_code=\(FormEncoding.encode(holder))",
             agent: WebAgent.campus.userAgent, extra: ["Referer": Self.networkHost + "/nethelp"]
         )
-        if response.status >= 500 { throw SchoolError.unavailable("学校的网络自助暂时不可用（\(response.status)），请稍后重试") }
+        if response.status >= 500 { throw SchoolError.unavailable("网络自助暂时不可用（\(response.status)），请稍后重试") }
         guard response.isSuccess, let root = JSON(text: response.body), root["errcode"].int == 0 else { return nil }
         guard let usage = NetworkUsage.parse(root["data"]["result"], now: now()) else {
-            throw SchoolError.unavailable("学校的网络自助没有返回流量，请稍后重试")
+            throw SchoolError.unavailable("流量读取失败，请稍后重试")
         }
         return usage
     }

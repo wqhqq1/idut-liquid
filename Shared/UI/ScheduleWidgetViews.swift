@@ -20,7 +20,7 @@ struct ScheduleWidgetContent: View {
             default: SmallSchedule(table: table, moment: moment)
             }
         } else {
-            WidgetNotice(family: family, symbol: "calendar", title: "还没有课表")
+            WidgetNotice(family: family, symbol: "calendar", title: "暂无课表")
         }
     }
 }
@@ -41,7 +41,7 @@ struct WidgetNotice: View {
     var title: String
 
     /// 共享容器拿不到时，说清楚是签名的原因，免得以为是应用坏了。
-    private var detail: String { SharedStore().isAvailable ? "打开 i大工 读取一次" : "当前签名不支持共享数据" }
+    private var detail: String { SharedStore().isAvailable ? "打开 i大工 获取课表" : "当前签名不支持共享数据" }
 
     var body: some View {
         switch family {
@@ -165,12 +165,12 @@ private struct NoClassLine: View {
     var body: some View {
         if let next = moment.next, moment.today.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                Text("下一次上课").font(.caption).foregroundStyle(.secondary)
+                Text("下次上课").font(.caption).foregroundStyle(.secondary)
                 Text(next.meeting.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text("\(SchoolCalendar.relativeDay(next.start, now: moment.date)) \(SchoolCalendar.time(next.start))").font(.caption).foregroundStyle(.secondary)
             }
         } else {
-            Text(moment.next == nil ? "接下来一周没有课" : "没有课").font(.subheadline).foregroundStyle(.secondary)
+            Text(moment.next == nil ? "未来一周没有课" : "没有课").font(.subheadline).foregroundStyle(.secondary)
         }
     }
 }
@@ -205,7 +205,7 @@ private struct InlineSchedule: View {
         if let session = moment.today.first ?? moment.next {
             Label("\(prefix(session))\(SchoolCalendar.time(session.start)) \(session.meeting.name)", systemImage: "calendar")
         } else {
-            Label("一周内没有课", systemImage: "calendar")
+            Label("未来一周没有课", systemImage: "calendar")
         }
     }
 
@@ -254,7 +254,7 @@ private struct RectangularSchedule: View {
                 Text(session.meeting.room ?? "地点未公布").font(.caption).lockEdge()
             } else {
                 Text("课表").font(.caption).foregroundStyle(.secondary)
-                Text("接下来一周没有课").font(.headline)
+                Text("未来一周没有课").font(.headline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

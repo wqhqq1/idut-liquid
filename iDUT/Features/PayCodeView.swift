@@ -126,12 +126,12 @@ struct PayCodeView: View {
                     .clipShape(.rect(cornerRadius: 26, style: .continuous))
                     .onTapGesture { renew() }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(image == nil ? "正在取付款码" : "付款码，给刷卡机扫")
+                    .accessibilityLabel(image == nil ? "正在获取付款码" : "付款码")
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityHint("点一下换一张")
+                    .accessibilityHint("轻点刷新")
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let left = Int(expiresAt.timeIntervalSinceNow.rounded(.up))
-                    Label(left > 0 && image != nil ? "\(left) 秒后自动换新" : "每分钟自动换新", systemImage: "arrow.clockwise")
+                    Label(left > 0 && image != nil ? "\(left) 秒后自动刷新" : "每分钟自动刷新", systemImage: "arrow.clockwise")
                         .font(.subheadline)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -146,12 +146,12 @@ struct PayCodeView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(isExpanded ? "玉兰卡余额" : "余额").foregroundStyle(.secondary)
                 Spacer()
-                BalanceSlot(amount: isReadingBalance ? nil : model.balance.value?.amount, size: 28, low: model.isLow(.card) ? Palette.warning : nil, note: isReadingBalance ? nil : "没读到")
+                BalanceSlot(amount: isReadingBalance ? nil : model.balance.value?.amount, size: 28, low: model.isLow(.card) ? Palette.warning : nil, note: isReadingBalance ? nil : "读取失败")
             }
             .padding(.horizontal, isExpanded ? 16 : 4)
             .padding(.vertical, isExpanded ? 16 : 0)
             .background { if isExpanded { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.fill.tertiary) } }
-            if isExpanded, model.mode == .demo { Text("演示用的码，不能付款").font(.footnote).foregroundStyle(.secondary) }
+            if isExpanded, model.mode == .demo { Text("演示付款码，无法付款").font(.footnote).foregroundStyle(.secondary) }
         }
     }
 
@@ -194,10 +194,10 @@ struct PayCodeView: View {
     private func resultButtons(_ outcome: PayOutcome) -> some View {
         HStack(spacing: 12) {
             if outcome.isPaid {
-                Button { renew() } label: { Text("再出一张码").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                Button { dismiss() } label: { Text("好").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(Palette.action)
+                Button { renew() } label: { Text("再次出示").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { dismiss() } label: { Text("完成").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(Palette.action)
             } else {
-                Button { renew() } label: { Text("再出一张码").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(Palette.action)
+                Button { renew() } label: { Text("再次出示").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).tint(Palette.action)
             }
         }
         .buttonBorderShape(.capsule)

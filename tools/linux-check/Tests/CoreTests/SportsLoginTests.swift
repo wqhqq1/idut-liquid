@@ -142,7 +142,7 @@ final class SportsLoginTests: XCTestCase {
         XCTAssertTrue(SportsPlatform.isInside(URL(string: SportsRoute.campus.address(page))!))
         // 转去登录页不算在校园网里，记录里写清楚转去了哪。
         do { _ = try await SportsReader(transport: campus).count(with: pass(), required: nil, now: now); XCTFail() } catch {
-            XCTAssertEqual(SchoolError.describe(error), "WebVPN 的登录过期了（302，转去 webvpn.dlut.edu.cn/login）")
+            XCTAssertEqual(SchoolError.describe(error), "WebVPN 登录已过期（302，跳转至 webvpn.dlut.edu.cn/login）")
         }
     }
 
@@ -192,9 +192,9 @@ final class SportsLoginTests: XCTestCase {
             do { _ = try await client.renewSports(pass, required: nil); return nil } catch { return SchoolError.describe(error) }
         }
         campus.token = "TOKEN-0002"; campus.tokenInAddress = false
-        let unknown = await reason(pass()); XCTAssertEqual(unknown, "还不知道体育平台的令牌从哪来")
+        let unknown = await reason(pass()); XCTAssertEqual(unknown, "尚未记录体育平台的令牌来源")
         campus.knowsVerify = false
-        let lost = await reason(pass()); XCTAssertEqual(lost, "学校的入口没把人带到体育平台")
+        let lost = await reason(pass()); XCTAssertEqual(lost, "未能从学校入口进入体育平台")
 
         let once = pass().paused(at: now)
         XCTAssertFalse(once.canRenew(at: now + 1790)); XCTAssertTrue(once.canRenew(at: now + 1800))

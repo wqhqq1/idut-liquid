@@ -25,29 +25,29 @@ struct CourseEditor: View {
             Form {
                 Section {
                     TextField("课程名", text: $course.name).focused($typesName).submitLabel(.done)
-                    TextField("老师（可以不填）", text: $course.teachers).submitLabel(.done)
+                    TextField("老师（选填）", text: $course.teachers).submitLabel(.done)
                 }
                 ForEach($course.times) { $time in
                     Section {
                         TimeRows(time: $time, slots: table?.slots ?? TimeSlot.standard)
                         if course.times.count > 1 {
-                            Button("去掉这个时段", role: .destructive) { withAnimation { course.times.removeAll { $0.id == time.id } } }
+                            Button("删除时段", role: .destructive) { withAnimation { course.times.removeAll { $0.id == time.id } } }
                         }
                     } header: {
                         Text(course.times.count > 1 ? "时段 \((course.times.firstIndex { $0.id == time.id } ?? 0) + 1)" : "上课时间")
                     }
                 }
                 Section {
-                    Button("再加一个时段", systemImage: "plus") { withAnimation { addTime() } }
+                    Button("添加时段", systemImage: "plus") { withAnimation { addTime() } }
                 } footer: {
-                    if !clashes.isEmpty { Text("和\(clashes.prefix(3).map { "“\($0)”" }.joined(separator: "、"))撞时间，课表里会并排显示。") }
+                    if !clashes.isEmpty { Text("与\(clashes.prefix(3).map { "“\($0)”" }.joined(separator: "、"))时间冲突，将并排显示。") }
                 }
                 Section {
                     WeekPicker(weeks: $course.weeks, count: max(table?.weekCount ?? 18, course.weeks.max() ?? 0), current: table?.week(on: AppClock.now))
                 } header: {
-                    Text("哪几周上")
+                    Text("上课周次")
                 } footer: {
-                    if course.weeks.isEmpty { Text("至少选一周").foregroundStyle(Palette.warning) }
+                    if course.weeks.isEmpty { Text("请至少选择一周").foregroundStyle(Palette.warning) }
                 }
                 if !isNew {
                     Section {
@@ -61,7 +61,7 @@ struct CourseEditor: View {
                     }
                 }
             }
-            .navigationTitle(isNew ? "加一门课" : "编辑课程")
+            .navigationTitle(isNew ? "添加课程" : "编辑课程")
             .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -104,7 +104,7 @@ private struct TimeRows: View {
         Picker("星期", selection: $time.weekday) {
             ForEach(1...7, id: \.self) { Text(SchoolCalendar.weekdayName($0)).tag($0) }
         }
-        Picker("从", selection: Binding { time.startUnit } set: { unit in
+        Picker("开始", selection: Binding { time.startUnit } set: { unit in
             // 往后挪时长度不变，不用再改一次结束。
             let length = max(0, time.endUnit - time.startUnit)
             time.startUnit = unit
@@ -112,10 +112,10 @@ private struct TimeRows: View {
         }) {
             ForEach(slots, id: \.index) { Text("第 \($0.index) 节  \($0.startText)").tag($0.index) }
         }
-        Picker("到", selection: $time.endUnit) {
+        Picker("结束", selection: $time.endUnit) {
             ForEach(slots.filter { $0.index >= time.startUnit }, id: \.index) { Text("第 \($0.index) 节  \($0.endText)").tag($0.index) }
         }
-        TextField("地点（可以不填）", text: $time.room).submitLabel(.done)
+        TextField("地点（选填）", text: $time.room).submitLabel(.done)
     }
 }
 

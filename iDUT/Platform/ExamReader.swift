@@ -31,7 +31,7 @@ final class ExamReader {
             case .needLogin:
                 // 统一认证要跳好几次，刚看到登录页时先等等。
                 loginSightings += 1
-                if loginSightings >= 6 { throw SchoolError.needLogin("教务系统的登录状态失效了，请重新登录") }
+                if loginSightings >= 6 { throw SchoolError.needLogin("教务系统登录已过期，请重新登录") }
             case .waiting(let next):
                 if let next, !jumped, attempt >= 3, next != address {
                     jumped = true
@@ -40,7 +40,7 @@ final class ExamReader {
                 }
             }
         }
-        throw SchoolError.unavailable("考试安排一直没加载出来，请稍后重试或打开网页版")
+        throw SchoolError.unavailable("考试安排加载超时，请稍后重试或使用网页版")
     }
 
     private func load(_ address: String) {

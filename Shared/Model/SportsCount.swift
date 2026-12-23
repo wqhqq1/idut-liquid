@@ -18,7 +18,7 @@ struct SportsCount: Codable, Equatable, Sendable {
     var left: Int { max(required - done, 0) }
     var isFinished: Bool { left == 0 }
     var progress: Double { required > 0 ? min(Double(done) / Double(required), 1) : 0 }
-    var leftText: String { isFinished ? "这学期已完成" : "还差 \(left) 次" }
+    var leftText: String { isFinished ? "本学期已完成" : "还差 \(left) 次" }
 
     /// 到期了，可以再读一次。
     func isDue(at now: Date) -> Bool { now.timeIntervalSince(readAt) >= WidgetSnapshot.refreshInterval - 60 }

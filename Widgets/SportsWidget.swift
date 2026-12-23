@@ -8,7 +8,7 @@ struct SportsWidget: Widget {
             SportsEntryView(entry: entry)
         }
         .configurationDisplayName("体育打卡")
-        .description("这学期打了几次卡，还差几次。")
+        .description("本学期的打卡次数。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 

@@ -41,7 +41,7 @@ struct PayOutcome: Equatable, Sendable {
 extension SchoolClient {
     func payCode() async throws -> PayCode {
         try await cardPage(
-            "/virtualcard/openVirtualcard", [("displayflag", "1"), ("id", "19")], missing: "学校这次没有给付款码，请再试一次，或打开网页版", PayCode.parse
+            "/virtualcard/openVirtualcard", [("displayflag", "1"), ("id", "19")], missing: "付款码获取失败，请重试或使用网页版", PayCode.parse
         )
     }
 

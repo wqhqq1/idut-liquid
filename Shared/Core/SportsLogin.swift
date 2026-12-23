@@ -18,33 +18,33 @@ extension SchoolClient {
         }
 
         do { try await passSportsGateway() } catch SchoolError.needLogin(let message) {
-            mark("WebVPN 没认出学校的登录，先重新登录学校")
+            mark("WebVPN 登录已失效，正在重新登录学校账号")
             guard await forceRenewal() else { throw SchoolError.needLogin(message) }
             try await passSportsGateway()
         }
-        mark("重新登录了 WebVPN")
+        mark("已重新登录 WebVPN")
         do { return try await read(.tunnel) } catch SchoolError.needLogin(let message) { mark(message) }
 
         let route = await sportsRoute()
         if route == .campus {
-            mark("在校园网里，直接连体育平台")
+            mark("处于校园网，直接连接体育平台")
             do { return try await read(route) } catch SchoolError.needLogin(let message) { mark(message) }
         }
 
         var pages = try await enterSports(&pass, route)
         if !pages.contains(where: SportsPlatform.isInside), await signInAgain() {
-            mark("学校的入口没认出登录，重新登录学校后再进一次")
+            mark("学校入口登录已失效，重新登录后再次进入")
             if route == .tunnel { try await passSportsGateway() }
             pages = try await enterSports(&pass, route)
         }
-        guard pages.contains(where: SportsPlatform.isInside) else { throw SchoolError.needLogin("学校的入口没把人带到体育平台") }
-        mark("从学校的入口进了平台")
+        guard pages.contains(where: SportsPlatform.isInside) else { throw SchoolError.needLogin("未能从学校入口进入体育平台") }
+        mark("已从学校入口进入平台")
         guard let headers = try await sportsHeaders(pass, pages, session.studentNumber, route) else {
-            throw SchoolError.needLogin(pass.recipe == nil ? "还不知道体育平台的令牌从哪来" : "体育平台没给新的令牌")
+            throw SchoolError.needLogin(pass.recipe == nil ? "尚未记录体育平台的令牌来源" : "体育平台未返回新令牌")
         }
         pass.headers = headers
         let found = try await read(route)
-        mark("平台给了新的登录")
+        mark("体育平台登录已更新")
         return found
     }
 
@@ -71,16 +71,16 @@ extension SchoolClient {
         dropCookies(of: "webvpn.dlut.edu.cn")
         let page = try await visit(SportsPlatform.gatewayLogin, agent: WebAgent.campus.userAgent).last
         guard page.url.absoluteString.hasPrefix(SportsPlatform.gateway), !page.url.path.hasPrefix("/login") else {
-            throw SchoolError.needLogin("学校的 WebVPN 没认出登录状态")
+            throw SchoolError.needLogin("WebVPN 登录已失效")
         }
-        guard page.status < 500 else { throw SchoolError.unavailable("学校的 WebVPN 暂时不可用（\(page.status)）") }
+        guard page.status < 500 else { throw SchoolError.unavailable("WebVPN 暂时不可用（\(page.status)）") }
     }
 
     /// 从学校服务列表里的入口走进平台，返回一路上经过的网址。
     private func enterSports(_ pass: inout SportsPass, _ route: SportsRoute) async throws -> [URL] {
         await renewKeyIfNeeded()
         if pass.entry == nil { pass.entry = SportsPlatform.entry(in: try await services()) }
-        guard let entry = pass.entry else { throw SchoolError.unavailable("学校的服务里没找到体育平台的入口") }
+        guard let entry = pass.entry else { throw SchoolError.unavailable("服务列表中未找到体育平台入口") }
         var address = entry.signedURL(verify: session?.verify), pages: [URL] = []
         for _ in 0..<4 {
             let trip = try await visit(route.address(address), agent: WebAgent.campus.userAgent, fix: route.address)

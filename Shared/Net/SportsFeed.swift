@@ -25,8 +25,8 @@ actor SportsFeed {
             }
             if isAutomatic { ReloadLog().add(.sports, at: now, problem: nil) }
         } catch {
-            var problem = "最近一次没读到：\(SchoolError.describe(error))"
-            if case SchoolError.needLogin = error { problem += "，过会儿再试，打开应用也会重新登录" }
+            var problem = "上次更新失败：\(SchoolError.describe(error))"
+            if case SchoolError.needLogin = error { problem += "，稍后自动重试" }
             if isAutomatic { ReloadLog().add(.sports, at: now, problem: problem) }
             return old
         }

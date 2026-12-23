@@ -13,7 +13,7 @@ struct LockBalanceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.lockBalance, provider: BalanceTimeline(place: .lock)) { LockBalanceEntryView(entry: $0) }
             .configurationDisplayName("玉兰卡余额")
-            .description("余额和当天支出，点一下显示 30 秒，不会让旁人一眼看到数字。")
+            .description("余额和今日支出，轻点后显示 30 秒。")
             .supportedFamilies([.accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 }

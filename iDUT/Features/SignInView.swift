@@ -22,7 +22,7 @@ struct WelcomeView: View {
                         }
                         .buttonStyle(.glassProminent).tint(Palette.action)
                         Button { model.enterDemo() } label: {
-                            Text("先看看演示").frame(maxWidth: .infinity)
+                            Text("体验演示").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glass)
                         .tint(Color.primary)
@@ -89,7 +89,7 @@ struct SignInView: View {
                 Section {
                     Toggle("记住密码", isOn: $remembers)
                 } footer: {
-                    Text("存在这台设备的钥匙串里，登录过期时应用和小组件用它自动重新登录。关掉后，过期时要手动输入。")
+                    Text("密码保存在本机钥匙串中，用于登录过期后自动重新登录。")
                 }
                 Section {
                     Button(action: submit) {
@@ -137,7 +137,7 @@ struct SignInView: View {
                 }
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("验证码图片，点按换一张")
+            .accessibilityLabel("验证码图片，轻点刷新")
         }
     }
 
@@ -154,7 +154,7 @@ struct SignInView: View {
                     password: password, captcha: captcha.trimmingCharacters(in: .whitespaces), remember: remembers
                 )
             } catch SchoolError.captchaRequired(let image) {
-                problem = needsCaptcha ? "验证码不对，换一张再试" : "学校要求输入图片验证码"
+                problem = needsCaptcha ? "验证码错误，请重新输入" : "请输入图片验证码"
                 needsCaptcha = true
                 captcha = ""
                 captchaImage = Self.decode(image)

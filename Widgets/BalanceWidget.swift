@@ -8,7 +8,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("余额、当天支出、网费和电费，会自己更新。加上以后长按它，点“编辑小组件”，可以选按钮。")
+        .description("余额、今日支出、网费和电费。长按小组件可选择按钮。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

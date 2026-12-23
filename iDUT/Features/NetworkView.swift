@@ -17,7 +17,7 @@ struct NetworkView: View {
                         ProgressView("正在读取流量").frame(maxWidth: .infinity).padding(.vertical, 60)
                     }
                     if let fee = model.networkBalance { money(fee, now) }
-                    Text("套餐每月 20 元，按天扣，含 150 GB，超出后每 GB 1 元。够用几天是按这个估的，没有算超出的流量。")
+                    Text("套餐每月 20 元，按天扣费，含 150 GB，超出后每 GB 1 元。可用天数不含超出流量的费用。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,7 +55,7 @@ struct NetworkView: View {
             }
             .font(.subheadline.weight(.medium))
             .monospacedDigit()
-            Text("竖线是今天在这个月里的位置，浅色是照这样到月底会用到的地方。").font(.footnote).foregroundStyle(.secondary)
+            Text("竖线表示本月进度，浅色表示预计月底用量。").font(.footnote).foregroundStyle(.secondary)
         }
         .card(padding: 20)
         .animation(.smooth, value: usage)
@@ -64,13 +64,13 @@ struct NetworkView: View {
     private func details(_ usage: NetworkUsage, _ now: Date) -> some View {
         VStack(spacing: 12) {
             if usage.isOver {
-                row("超出的流量约要", "¥\(NetworkUsage.text(usage.extraGB * NetworkUsage.extraFeePerGB))")
+                row("超出费用约", "¥\(NetworkUsage.text(usage.extraGB * NetworkUsage.extraFeePerGB))")
             } else {
-                row("每天还能用", "\(NetworkUsage.text(usage.dailyGB(at: now))) GB")
+                row("日均可用", "\(NetworkUsage.text(usage.dailyGB(at: now))) GB")
             }
             if let projected = usage.projectedGB {
                 Divider()
-                row("月底预计用到", "\(NetworkUsage.text(projected)) GB")
+                row("预计月底用量", "\(NetworkUsage.text(projected)) GB")
             }
             Divider()
             row("更新时间", model.usage.isLoading ? "正在更新" : SchoolCalendar.time(usage.readAt))
@@ -94,10 +94,10 @@ struct NetworkView: View {
             }
             if let days = NetworkUsage.days(for: fee, from: now), let last = NetworkUsage.lastDay(for: fee, from: now) {
                 Divider()
-                row("还够用", "\(days) 天，到 \(SchoolCalendar.monthDay(last))", isLow: isLow)
+                row("预计可用", "\(days) 天，到 \(SchoolCalendar.monthDay(last))", isLow: isLow)
             }
             Divider()
-            row("每天扣", String(format: "约 ¥%.2f", NetworkUsage.dailyFee(on: now)))
+            row("每日扣费", String(format: "约 ¥%.2f", NetworkUsage.dailyFee(on: now)))
         }
         .card()
     }

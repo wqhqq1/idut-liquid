@@ -15,12 +15,12 @@ struct WidgetGuide: View {
                     if let kind = UserDefaults.standard.string(forKey: Preference.startWidgetButtons) { WidgetButtonSamples(kind: kind, now: now) }
                     #endif
                     if !SharedStore().isAvailable {
-                        Label("这次安装的签名不支持共享数据，小组件读不到课表和余额。灵动岛不受影响。", systemImage: "exclamationmark.triangle.fill")
+                        Label("当前签名不支持共享数据，小组件无法显示课表和余额。", systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量、电量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。\n\n长按已经放好的玉兰卡、校园网或电费小组件，点“编辑小组件”，可以选充值这些按钮。") {
+                    section("桌面", "长按主屏幕空白处，轻点“编辑”，再搜索“i大工”。小组件约每 20 分钟更新一次，0:00 至 6:00 暂停，实际时间由系统决定。\n\n长按已添加的玉兰卡、校园网或电费小组件，轻点“编辑小组件”，可设置按钮。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -36,7 +36,7 @@ struct WidgetGuide: View {
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
-                    section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n" + lockHint) {
+                    section("锁屏", "长按锁屏，轻点“自定”，再轻点时间下方的区域。锁屏底部的按钮也可换成用水码。\n\n" + lockHint) {
                         VStack(spacing: 14) {
                             HStack(spacing: 6) {
                                 schedule(.accessoryCircular, now).frame(width: 64, height: 64)
@@ -70,11 +70,11 @@ struct WidgetGuide: View {
                         .foregroundStyle(.white)
                         .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
                         .environment(\.colorScheme, .dark)
-                        Toggle("“玉兰卡余额”不用点，一直显示", isOn: $alwaysShowsLockBalance)
+                        Toggle("始终显示“玉兰卡余额”", isOn: $alwaysShowsLockBalance)
                             .card()
                             .onChange(of: alwaysShowsLockBalance) { model.publish() }
                     }
-                    section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用下面第二种大字布局。" + (model.waterCode == nil ? "图里的数字是示例。" : "")) {
+                    section("用水码", "获取后显示在灵动岛和锁屏，Apple Watch 使用下方第二种布局。" + (model.waterCode == nil ? "图中数字为示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
                         WaterCodeBanner(code: code)
                             .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
@@ -101,13 +101,13 @@ struct WidgetGuide: View {
     /// 锁屏余额有两种，第二种锁着时藏不藏，要看这次签名带没带“数据保护”权限。
     private var lockHint: String {
         let state = if Provisioning.protectsBalance {
-            "这次的签名带了，会藏。"
+            "当前签名支持。"
         } else if Provisioning.allowsDataProtection {
-            "这次的描述文件允许，但签名工具没有写进去，所以锁着也看得到。"
+            "描述文件支持，但签名时未写入，锁定时也会显示。"
         } else {
-            "这次的描述文件不带，所以锁着也看得到。"
+            "当前签名不支持，锁定时也会显示。"
         }
-        return "余额有两种。“玉兰卡余额”盖着数字，点一下显示 30 秒。“玉兰卡余额（数据保护）”不用点，数字一直在，签名带“数据保护”（Data Protection）权限时，锁着由系统藏起来。\(state)"
+        return "“玉兰卡余额”轻点后显示 30 秒。“玉兰卡余额（数据保护）”解锁后直接显示，锁定时由系统隐藏，需要签名带有“数据保护”权限。\(state)"
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {

@@ -47,13 +47,13 @@ struct LowNotice: Equatable, Sendable {
         self.bill = bill
         switch bill {
         case .card:
-            (title, body) = ("玉兰卡余额不多了", "还有 ¥\(snapshot.balance?.amount ?? "0")，点开就能充")
+            (title, body) = ("玉兰卡余额不足", "剩余 ¥\(snapshot.balance?.amount ?? "0")，轻点充值")
         case .network:
             let fee = snapshot.networkBalance ?? "0"
-            (title, body) = ("网费快用完了", "还有 ¥\(fee)" + (NetworkUsage.days(for: fee, from: now).map { "，够 \($0) 天" } ?? "") + "，点开就能充")
+            (title, body) = ("网费余额不足", "剩余 ¥\(fee)" + (NetworkUsage.days(for: fee, from: now).map { "，可用 \($0) 天" } ?? "") + "，轻点充值")
         case .electricity:
             let left = snapshot.electricity?.degrees ?? 0
-            (title, body) = ("宿舍电快用完了", "还有 \(Electricity.text(left)) 度" + (use.daysLeft(left).map { "，约够 \($0) 天" } ?? "") + "，点开就能充")
+            (title, body) = ("宿舍电量不足", "剩余 \(Electricity.text(left)) 度" + (use.daysLeft(left).map { "，约可用 \($0) 天" } ?? "") + "，轻点充值")
         }
     }
 

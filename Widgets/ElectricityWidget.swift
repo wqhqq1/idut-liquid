@@ -8,7 +8,7 @@ struct ElectricityWidget: Widget {
             ElectricityEntryView(entry: entry)
         }
         .configurationDisplayName("电费")
-        .description("宿舍还剩多少电，最近每天用多少，约够几天。加上以后长按它，点“编辑小组件”，可以选什么时候显示充值按钮。")
+        .description("宿舍剩余电量、日均用电和可用天数。长按小组件可设置充值按钮。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 

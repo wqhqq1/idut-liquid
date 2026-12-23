@@ -11,7 +11,7 @@ struct WaterCodeControl: ControlWidget {
             }
         }
         .displayName("洗浴用水码")
-        .description("读取今天的用水码并放到灵动岛，再点一下收掉。")
+        .description("在灵动岛显示今天的用水码，再次轻点关闭。")
     }
 
     struct Provider: ControlValueProvider {

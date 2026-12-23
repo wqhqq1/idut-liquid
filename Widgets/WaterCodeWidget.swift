@@ -10,7 +10,7 @@ struct WaterCodeWidget: Widget {
                 .widgetURL(AppLink.waterCode.url)
         }
         .configurationDisplayName("洗浴用水码")
-        .description("点一下，今天的用水码就会出现在灵动岛上。")
+        .description("轻点后在灵动岛显示今天的用水码。")
         .supportedFamilies([.accessoryCircular])
     }
 

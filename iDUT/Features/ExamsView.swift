@@ -13,7 +13,7 @@ struct ExamsView: View {
                 if let board = model.exams.value {
                     let upcoming = board.upcoming(at: now), finished = board.finished(at: now)
                     if board.exams.isEmpty {
-                        ContentUnavailableView("还没有考试安排", systemImage: "checkmark.seal", description: Text("学校公布后会出现在这里"))
+                        ContentUnavailableView("暂无考试安排", systemImage: "checkmark.seal", description: Text("学校公布后会显示在这里"))
                             .padding(.top, 60)
                     }
                     ForEach(upcoming) { ExamCard(exam: $0, now: now) }
@@ -22,7 +22,7 @@ struct ExamsView: View {
                         ForEach(finished) { ExamCard(exam: $0, now: now).opacity(0.6) }
                     }
                 } else if model.exams.isLoading {
-                    ProgressView("正在读取考试安排，可能要十几秒").frame(maxWidth: .infinity).padding(.top, 80)
+                    ProgressView("正在读取考试安排，约需十几秒").frame(maxWidth: .infinity).padding(.top, 80)
                 }
             }
             .padding(16)

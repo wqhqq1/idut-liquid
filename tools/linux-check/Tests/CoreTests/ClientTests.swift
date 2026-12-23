@@ -144,7 +144,7 @@ final class ClientTests: XCTestCase {
 
     func testWrongPasswordIsNotCaptcha() async {
         do { _ = try await make().login(studentNumber: "S", password: "bad", remember: true); XCTFail() }
-        catch { XCTAssertEqual(error as? SchoolError, .rejected("学号或密码不对，请重新输入")) }
+        catch { XCTAssertEqual(error as? SchoolError, .rejected("学号或密码错误，请重新输入")) }
         XCTAssertNil(store.credentials); XCTAssertNil(store.session)
     }
 

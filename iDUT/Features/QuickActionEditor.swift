@@ -30,7 +30,7 @@ struct QuickActionEditor: View {
 
     private var heading: String {
         let count = model.actions(in: place).count
-        return place.limit.map { "菜单里显示的（\(count)/\($0)）" } ?? "首页显示的（\(count)）"
+        return place.limit.map { "已显示（\(count)/\($0)）" } ?? "已显示（\(count)）"
     }
 
     private var others: [QuickAction] {

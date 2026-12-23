@@ -32,7 +32,7 @@ struct BalanceWidgetContent: View {
             default: SmallBalance(balance: balance, spent: spent, bills: bills, isLow: isLow(.card), updated: updated, showsRecharge: showsRecharge)
             }
         } else {
-            WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
+            WidgetNotice(family: family, symbol: "creditcard", title: "暂无余额")
                 .foregroundStyle(family == .systemSmall || family == .systemMedium ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         }
     }
@@ -286,7 +286,7 @@ struct LockBalanceEntryView: View {
 struct CoveredBalance: View {
     var family: WidgetFamily
 
-    private let label = "玉兰卡余额，点一下显示"
+    private let label = "玉兰卡余额，轻点显示"
 
     var body: some View { content.unredacted() }
 
@@ -310,7 +310,7 @@ struct CoveredBalance: View {
         VStack(alignment: .leading, spacing: 1) {
             Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
             Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable()
-            Text("点一下显示").font(.caption2).foregroundStyle(.secondary).lockEdge()
+            Text("轻点显示").font(.caption2).foregroundStyle(.secondary).lockEdge()
         }
         .lockRow()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

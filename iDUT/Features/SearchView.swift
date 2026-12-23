@@ -21,7 +21,7 @@ struct SearchView: View {
             }
             .overlay {
                 if !keyword.isEmpty && services.isEmpty && courses.isEmpty && exams.isEmpty {
-                    ContentUnavailableView("没有找到“\(keyword)”", systemImage: "magnifyingglass", description: Text("换个词，或者检查有没有打错"))
+                    ContentUnavailableView("没有找到“\(keyword)”", systemImage: "magnifyingglass", description: Text("请尝试其他关键词"))
                 }
             }
             .navigationTitle("搜索")

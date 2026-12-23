@@ -83,7 +83,7 @@ final class PowerTests: XCTestCase {
         let low = snapshot(card: "12.30", fee: "36.50", power: "8.2"), use = PowerUse(SampleData.readings(now: now), now: now)
         let first = LowNotice.review(low, told: [], use: use, now: now)
         XCTAssertEqual(first.send.map(\.bill), [.card, .electricity]); XCTAssertEqual(first.recovered, [.network])
-        XCTAssertEqual(first.send.last?.body, "还有 8.2 度，约够 1 天，点开就能充")
+        XCTAssertEqual(first.send.last?.body, "剩余 8.2 度，约可用 1 天，轻点充值")
         XCTAssertEqual(LowNotice.review(low, told: [.card, .electricity], use: use, now: now).send, [])
         // 没读到的保持原样，不当成充过了。
         XCTAssertEqual(LowNotice.review(snapshot(card: nil, fee: nil, power: "60"), told: [.card, .electricity], use: use, now: now).recovered, [.electricity])

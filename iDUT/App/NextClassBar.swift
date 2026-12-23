@@ -79,13 +79,13 @@ private struct BarState {
             if model.timetable.isLoading {
                 self.init(title: "正在读取课表", symbol: "arrow.triangle.2.circlepath")
             } else {
-                self.init(title: "课表还没读到", detail: "点这里再试一次", symbol: "exclamationmark.circle")
+                self.init(title: "课表读取失败", detail: "轻点重试", symbol: "exclamationmark.circle")
                 canRetry = true
             }
             return
         }
         guard let session = table.currentOrNext(after: now) else {
-            self.init(title: "接下来一周没有课", symbol: "sun.max.fill")
+            self.init(title: "未来一周没有课", symbol: "sun.max.fill")
             return
         }
         let name = session.meeting.name

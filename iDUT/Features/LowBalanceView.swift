@@ -10,24 +10,24 @@ struct LowBalanceView: View {
     var body: some View {
         List {
             Section {
-                Toggle("不足时发通知", isOn: Binding { model.notifiesLow } set: { model.setNotifiesLow($0) })
+                Toggle("余额不足时通知", isOn: Binding { model.notifiesLow } set: { model.setNotifiesLow($0) })
                 if model.notifiesLow, permission == .denied {
-                    Label("系统里关掉了 i大工 的通知", systemImage: "bell.slash.fill").foregroundStyle(Palette.warning)
-                    Button("去系统设置打开") {
+                    Label("i大工 的通知未开启", systemImage: "bell.slash.fill").foregroundStyle(Palette.warning)
+                    Button("前往设置") {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
                 }
             } footer: {
-                Text("每次不足只提醒一条，充上以后重新算。晚上 11 点到早上 8 点之间读到的，早上 8 点再提醒。")
+                Text("每次不足仅提醒一次。23:00 至次日 8:00 的提醒会推迟到 8:00。")
             }
             Section {
                 picker("玉兰卡", \.card, LowLimits.cardChoices) { "少于 ¥\($0)" }
-                picker("网费", \.networkDays, LowLimits.dayChoices) { "不够 \($0) 天" }
+                picker("网费", \.networkDays, LowLimits.dayChoices) { "少于 \($0) 天" }
                 picker("电费", \.electricity, LowLimits.electricityChoices) { "少于 \($0) 度" }
             } header: {
-                Text("多少算不足")
+                Text("提醒条件")
             } footer: {
-                Text("不足时，应用和小组件上的数字会变成橙色，旁边多一个小叹号。")
+                Text("余额不足时，应用和小组件中的数字会变为橙色。")
             }
         }
         .navigationTitle("余额不足提醒")

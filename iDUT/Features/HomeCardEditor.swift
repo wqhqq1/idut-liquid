@@ -10,13 +10,13 @@ struct HomeCardEditor: View {
                 ForEach(model.homeCards) { row($0, isShown: true) }
                     .onMove { model.moveHomeCards(from: $0, to: $1) }
             } header: {
-                Text("首页显示的（\(model.homeCards.count)）")
+                Text("已显示（\(model.homeCards.count)）")
             } footer: {
-                Text("按住右边的把手拖动可以换顺序。玉兰卡和考试挨着时会并排放。最上面那排快捷按钮，还有常用服务里放哪些图标，都在“我的”里改。")
+                Text("拖动右侧把手调整顺序。玉兰卡和考试相邻时并排显示。")
             }
             let hidden = HomeCard.allCases.filter { !model.homeCards.contains($0) }
             if !hidden.isEmpty {
-                Section("没有显示的") { ForEach(hidden) { row($0, isShown: false) } }
+                Section("未显示") { ForEach(hidden) { row($0, isShown: false) } }
             }
         }
         .environment(\.editMode, .constant(.active))

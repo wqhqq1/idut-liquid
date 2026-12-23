@@ -28,8 +28,8 @@ struct Bathroom: Codable, Equatable, Sendable {
     /// 不能申请的时段里给用户的说明。开放时为空。
     func closedNotice(at now: Date) -> String? {
         guard let opens = Self.moment(opensAt, on: now), let closes = Self.moment(closesAt, on: now) else { return nil }
-        if now < opens { return "用水码 \(opensAt) 才开放，到时候再来申请" }
-        if now >= closes { return "今天的用水码 \(closesAt) 已停用，明天 \(opensAt) 以后可以申请新的" }
+        if now < opens { return "用水码 \(opensAt) 起开放申请" }
+        if now >= closes { return "今天的用水码已于 \(closesAt) 停用，明天 \(opensAt) 起可重新申请" }
         return nil
     }
 
@@ -62,7 +62,7 @@ extension SchoolClient {
     }
 
     private func readBathroom() async throws -> Bathroom {
-        let found = try await askCard("/bathroom/queryBoilingBathroom", [:], missing: "没读到浴室的开放时间，请稍后重试", Bathroom.parse)
+        let found = try await askCard("/bathroom/queryBoilingBathroom", [:], missing: "浴室开放时间读取失败，请稍后重试", Bathroom.parse)
         bathroom = found
         return found
     }
@@ -81,7 +81,7 @@ extension SchoolClient {
         if let code = order.flatMap({ bathroom.code(from: $0, now: now()) }) { return (code, true) }
         // 回应里没有码时，以申请记录为准，免得明明申请到了却说失败。
         if let code = try? await todaysWaterCode(at: bathroom) { return (code, true) }
-        let reason = reply["message"].string ?? reply["resultData"]["message"].string ?? "学校没有说明原因"
-        throw SchoolError.unavailable("用水码没申请到：\(reason)")
+        let reason = reply["message"].string ?? reply["resultData"]["message"].string ?? "学校未说明原因"
+        throw SchoolError.unavailable("用水码申请失败：\(reason)")
     }
 }

@@ -29,7 +29,7 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
         ClassAlert(name: trialName, room: "示例楼 A203", start: now + 128, end: now + 278, showsAt: now + 8)
     }
 
-    private static let trialName = "试一下上岛"
+    private static let trialName = "灵动岛测试"
     var isTrial: Bool { name == Self.trialName }
 
     /// 提前几分钟上岛，可以选这几种。

@@ -76,7 +76,7 @@ extension SchoolClient {
         await renewKeyIfNeeded()
         let page = try await enter(SchoolLinks.cardHome) { CardPass(home: $0.body) != nil }
         guard var pass = CardPass(home: page.body) else {
-            throw SchoolError.unavailable("没能进入学校的玉兰卡系统，请稍后重试，或先打开网页版")
+            throw SchoolError.unavailable("暂时无法进入玉兰卡系统，请稍后重试或使用网页版")
         }
         pass.enteredAt = now()
         cardPass = pass
@@ -88,7 +88,7 @@ extension SchoolClient {
         let agent = WebAgent.campus.userAgent
         let page = try await follow(address, agent: agent)
         guard !isInside(page), let key = HTMLInput.value(of: "ssokey", in: page.body) else { return page }
-        guard !key.isEmpty else { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
+        guard !key.isEmpty else { throw SchoolError.needLogin("登录已过期，请重新登录") }
         let form = ["schoolcode", "username", "password", "ssokey"].map { ($0, HTMLInput.value(of: $0, in: page.body) ?? "") }
         return try await follow(page.url.absoluteString, post: Post(body: FormEncoding.query(form), headers: [
             "Content-Type": "application/x-www-form-urlencoded",
@@ -115,7 +115,7 @@ extension SchoolClient {
         try await withCardPass { pass in
             let reply = try await sendToCard(path, params, numbers: numbers, pass: pass)
             guard reply["success"].bool == true else {
-                throw reply["message"].string.map(SchoolError.refused) ?? .unavailable("学校的玉兰卡系统没有返回内容，请稍后重试")
+                throw reply["message"].string.map(SchoolError.refused) ?? .unavailable("玉兰卡系统没有响应，请稍后重试")
             }
             guard let value = read(reply["resultData"]) else { throw SchoolError.unavailable(missing) }
             return value
@@ -130,9 +130,9 @@ extension SchoolClient {
         guard let reply = try? await post(path, params, numbers: numbers, pass: pass) else { return nil }
         do { try Self.checkLogin(reply) } catch {
             forgetVisits()
-            throw SchoolError.refused("学校没认出登录，这次没有办成。登录已经换新，再点一次就好")
+            throw SchoolError.refused("登录已过期，本次未提交，请再试一次")
         }
-        guard reply["success"].bool == true else { throw SchoolError.refused(reply["message"].string ?? "学校没有办成，也没说原因") }
+        guard reply["success"].bool == true else { throw SchoolError.refused(reply["message"].string ?? "操作失败，学校未说明原因") }
         return reply["resultData"]
     }
 
@@ -152,7 +152,7 @@ extension SchoolClient {
                 "https://card.m.dlut.edu.cn\(path)?\(query)", agent: WebAgent.campus.userAgent,
                 extra: ["Referer": "https://card.m.dlut.edu.cn/homerj/openHomePage"]
             )
-            if page.status >= 500 { throw SchoolError.unavailable("学校的玉兰卡系统暂时不可用（\(page.status)），请稍后重试") }
+            if page.status >= 500 { throw SchoolError.unavailable("玉兰卡系统暂时不可用（\(page.status)），请稍后重试") }
             guard page.isSuccess, page.url.host?.hasPrefix("api.m.") != true, !carriesPass || CardPass(home: page.body) != nil else {
                 throw Self.cardExpired
             }
@@ -163,7 +163,7 @@ extension SchoolClient {
         }
     }
 
-    private static let cardExpired = SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录")
+    private static let cardExpired = SchoolError.needLogin("玉兰卡登录已过期，请重新登录")
 
     /// 带着通行证做一件事。出错时先重新进一次卡系统，和把应用划掉重开一样；还不行就重新登录学校，再不行才报错。
     private func withCardPass<Value>(_ work: (CardPass) async throws -> Value) async throws -> Value {
@@ -196,7 +196,7 @@ extension SchoolClient {
     /// 有时登录过期了，学校照样正常回话，只在说明里写一句“openid无效”。
     private static func checkLogin(_ reply: JSON) throws {
         guard reply["success"].bool != true, let message = reply["message"].string, SchoolError.soundsLikeLogin(message) else { return }
-        throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录（学校说：\(message)）")
+        throw SchoolError.needLogin("玉兰卡登录已过期，请重新登录（\(message)）")
     }
 
     private func post(_ path: String, _ params: [String: String], numbers: [String: Int], pass: CardPass) async throws -> JSON {
@@ -204,7 +204,7 @@ extension SchoolClient {
         for (key, value) in numbers { params[key] = value }
         params["openid"] = pass.openID
         guard let text = JSON.encode(params), let sealed = envelope.seal(text), let body = JSON.encode(["datajson": sealed]) else {
-            throw SchoolError.unavailable("请求没有生成，请重启应用后再试")
+            throw SchoolError.unavailable("请求生成失败，请重启应用后重试")
         }
         let base = "https://card.m.dlut.edu.cn"
         let response = try await follow(
@@ -217,7 +217,7 @@ extension SchoolClient {
         )
         // 登录过期时会回到登录页，或者直接拒绝。
         guard response.isSuccess, let root = JSON(text: envelope.openBody(response.body) ?? response.body), root.object != nil else {
-            if response.status >= 500 { throw SchoolError.unavailable("学校的玉兰卡系统暂时不可用（\(response.status)），请稍后重试") }
+            if response.status >= 500 { throw SchoolError.unavailable("玉兰卡系统暂时不可用（\(response.status)），请稍后重试") }
             throw Self.cardExpired
         }
         return root

@@ -56,8 +56,8 @@ struct PowerBars: View {
 
 /// 电量的几句话。
 enum PowerText {
-    static func days(_ power: Electricity, _ use: PowerUse) -> String { use.daysLeft(power.degrees).map { "约够 \($0) 天" } ?? "从今天开始记用量" }
-    static func perDay(_ use: PowerUse) -> String? { use.perDay.map { "每天约 \(Electricity.text($0)) 度" } }
+    static func days(_ power: Electricity, _ use: PowerUse) -> String { use.daysLeft(power.degrees).map { "约可用 \($0) 天" } ?? "正在统计用量" }
+    static func perDay(_ use: PowerUse) -> String? { use.perDay.map { "日均 \(Electricity.text($0)) 度" } }
 }
 
 /// 电费小组件的内容。
@@ -83,7 +83,7 @@ struct ElectricityWidgetContent: View {
             default: small(power)
             }
         } else {
-            WidgetNotice(family: family, symbol: "bolt.fill", title: "还没读到电量")
+            WidgetNotice(family: family, symbol: "bolt.fill", title: "暂无电量")
         }
     }
 
@@ -131,7 +131,7 @@ struct ElectricityWidgetContent: View {
                 }
                 PowerBars(use: use, tint: tint, spacing: 7, showsDays: true).frame(maxHeight: .infinity)
                 HStack(spacing: 6) {
-                    faint(PowerText.perDay(use) ?? "记满一天后显示")
+                    faint(PowerText.perDay(use) ?? "满一天后显示日均")
                     if offersRecharge {
                         Spacer(minLength: 0)
                         recharge

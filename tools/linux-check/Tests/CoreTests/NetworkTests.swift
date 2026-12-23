@@ -25,7 +25,7 @@ final class NetworkTests: XCTestCase {
         XCTAssertEqual(calm.projectedGB!, 75 / (22.0 + 10.0 / 24) * 31, accuracy: 0.001); XCTAssertEqual(calm.pace, .fine)
         XCTAssertEqual(calm.dailyGB(at: now), 75.0 / 9, accuracy: 0.001, "今天也算一天")
         let fast = NetworkUsage(used: 130 * 1024, readAt: now)
-        XCTAssertEqual(fast.pace, .fast); XCTAssertEqual(fast.paceText, "照这样约超 29.8 GB")
+        XCTAssertEqual(fast.pace, .fast); XCTAssertEqual(fast.paceText, "预计超出 29.8 GB")
         // 月初看不出快慢；上个月的数到这个月作废。
         let early = NetworkUsage(used: 20 * 1024, readAt: Fixture.date(2027, 1, 2, 8, 0))
         XCTAssertNil(early.projectedGB); XCTAssertEqual(early.pace, .fine)

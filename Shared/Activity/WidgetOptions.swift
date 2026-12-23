@@ -25,7 +25,7 @@ enum WidgetButton: String, AppEnum {
 /// 长按玉兰卡小组件点“编辑小组件”时能改的。中号选按钮，小号地方小，只有充值按钮的开关。
 struct BalanceOptions: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "玉兰卡小组件"
-    static let description = IntentDescription("选小组件上放哪些按钮。")
+    static let description = IntentDescription("选择要显示的按钮。")
     static let isDiscoverable = false
 
     @Parameter(title: "显示充值按钮", default: true)
@@ -62,13 +62,13 @@ struct BalanceOptions: WidgetConfigurationIntent {
 /// 长按校园网小组件点“编辑小组件”时能改的。
 struct NetworkOptions: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "校园网小组件"
-    static let description = IntentDescription("选什么时候显示网费充值按钮。")
+    static let description = IntentDescription("设置何时显示充值按钮。")
     static let isDiscoverable = false
 
     @Parameter(title: "显示充值按钮", default: true)
     var showsRecharge: Bool
 
-    @Parameter(title: "网费快用完时自动显示", default: true)
+    @Parameter(title: "网费不足时自动显示", default: true)
     var showsWhenLow: Bool
 
     static var parameterSummary: some ParameterSummary {
@@ -82,13 +82,13 @@ struct NetworkOptions: WidgetConfigurationIntent {
 /// 长按电费小组件点“编辑小组件”时能改的。
 struct ElectricityOptions: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "电费小组件"
-    static let description = IntentDescription("选什么时候显示电费充值按钮。")
+    static let description = IntentDescription("设置何时显示充值按钮。")
     static let isDiscoverable = false
 
     @Parameter(title: "显示充值按钮", default: true)
     var showsRecharge: Bool
 
-    @Parameter(title: "电快用完时自动显示", default: true)
+    @Parameter(title: "电量不足时自动显示", default: true)
     var showsWhenLow: Bool
 
     static var parameterSummary: some ParameterSummary {

@@ -87,7 +87,7 @@ final class WebPageController: NSObject {
             return
         }
         guard let url = URL(string: address) else {
-            problem = "学校给的网页地址不对，暂时打不开。"
+            problem = "网页地址无效，无法打开。"
             return
         }
         web.load(URLRequest(url: url))
@@ -177,7 +177,7 @@ final class WebPageController: NSObject {
             try? await Task.sleep(for: .seconds(1.5))
             guard isAtLogin, !web.isLoading else { return }
         }
-        notice = "登录过期了，请在这一页里登录，或到“我的”里重新登录"
+        notice = "登录已过期，请在此页登录，或前往“我的”重新登录"
     }
 
     private var isAtLogin: Bool { web.url.map(LoginPage.matches) ?? false }
@@ -201,7 +201,7 @@ final class WebPageController: NSObject {
             try? await Task.sleep(for: .milliseconds(700))
             guard web.url?.host == "card.m.dlut.edu.cn" else { return }
         }
-        notice = "没找到“\(route.title)”的入口，请在玉兰卡首页里点"
+        notice = "未找到“\(route.title)”入口，请在玉兰卡首页中选择"
     }
 
     private static func linkScript(_ target: String) -> String {
@@ -308,7 +308,7 @@ extension WebPageController: WKNavigationDelegate {
         // 支付宝、微信这类链接交给系统打开对应的应用。
         decisionHandler(.cancel)
         UIApplication.shared.open(PaymentApp.address(url, returningTo: AppLink.scheme), options: [:]) { [weak self] opened in
-            if !opened { self?.notice = "没有能打开这个链接的应用" }
+            if !opened { self?.notice = "没有可打开此链接的应用" }
         }
     }
 
@@ -343,7 +343,7 @@ extension WebPageController: WKNavigationDelegate {
         let code = (error as NSError).code
         recorder?.note("打开失败", "\(code) \(error.localizedDescription)")
         guard code != NSURLErrorCancelled, code != 102 else { return }
-        problem = "学校网页没有响应。有些服务只能在校园网里打开，可以连上校园网再试。"
+        problem = "网页没有响应。部分服务需要连接校园网。"
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }

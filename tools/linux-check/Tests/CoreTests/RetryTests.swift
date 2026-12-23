@@ -55,7 +55,7 @@ final class RetryTests: XCTestCase {
     func testGivesUpAndRestsWhenNothingHelps() async throws {
         let client = try await client { [card, stale] in card.sealed($1, stale) }
         let first = await failure { try await client.askCard(self.path, [:]) }
-        XCTAssertEqual(first, .needLogin("玉兰卡的登录状态失效了，请重新登录（学校说：openid无效）"))
+        XCTAssertEqual(first, .needLogin("玉兰卡登录已过期，请重新登录（openid无效）"))
         XCTAssertEqual([tally.logins, tally.asks], [2, 3])
         // 三分钟内不再反复登录，过后再试。
         _ = await failure { try await client.askCard(self.path, [:]) }
@@ -107,7 +107,7 @@ final class RetryTests: XCTestCase {
         let client = try await client { [card, fine, stale] in card.sealed($1, $0.entries < 2 ? stale : fine) }
         let refused = await failure { try await client.askCardOnce(self.path, [:]) }
         guard case .refused(let text) = refused else { return XCTFail("\(String(describing: refused))") }
-        XCTAssertTrue(text.contains("再点一次")); XCTAssertEqual(tally.asks, 1, "扣钱的请求不自动重发")
+        XCTAssertTrue(text.contains("再试一次")); XCTAssertEqual(tally.asks, 1, "扣钱的请求不自动重发")
         let paid = try await client.askCardOnce(path, [:])
         XCTAssertEqual(paid?["ok"].int, 1); XCTAssertEqual([tally.logins, tally.entries, tally.asks], [1, 2, 2])
         // 放久了的通行证，发之前先换。

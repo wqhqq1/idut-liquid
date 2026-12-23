@@ -54,7 +54,7 @@ struct SportsWidgetContent: View {
             default: small(count)
             }
         } else {
-            WidgetNotice(family: family, symbol: "figure.run", title: "还没读到打卡次数")
+            WidgetNotice(family: family, symbol: "figure.run", title: "暂无打卡次数")
         }
     }
 

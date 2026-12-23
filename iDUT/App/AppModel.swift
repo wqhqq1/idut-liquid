@@ -198,7 +198,7 @@ final class AppModel {
 
     /// 快捷指令用。刚付完款学校可能慢几秒才更新，余额没变就隔一会儿再读，系统只给三十秒左右。
     func refreshWidgetsFromShortcut() async throws -> String {
-        guard mode == .signedIn else { throw SchoolError.needLogin("先打开 i大工 登录，才能刷新小组件") }
+        guard mode == .signedIn else { throw SchoolError.needLogin("请先在 i大工 中登录") }
         await queueClasses()
         await restoreSession()
         let before = balance.value?.amount
@@ -607,7 +607,7 @@ final class AppModel {
         }
         guard mode == .signedIn else { return }
         guard range.dayCount <= TradeRange.longestDays else {
-            rangedTrades.error = .unavailable("一次最多看一年，把日期选短一些")
+            rangedTrades.error = .unavailable("最多可查看一年，请缩短日期范围")
             return
         }
         rangedTrades.isLoading = true
@@ -727,7 +727,7 @@ final class AppModel {
                 sportsAttempt?.isDone = true
                 return count
             } catch {
-                sportsAttempt?.problem = error is CancellationError ? "这次没有重新登录，等下次" : SchoolError.describe(error)
+                sportsAttempt?.problem = error is CancellationError ? "本次未重新登录" : SchoolError.describe(error)
                 throw error
             }
         }
@@ -740,11 +740,11 @@ final class AppModel {
             let reader = SportsReader(transport: URLSessionTransport(timeout: 12))
             do {
                 let count = try await reader.count(with: pass, required: sports.value?.required, now: AppClock.now)
-                sportsAttempt?.mark("用上次的登录直接读到")
+                sportsAttempt?.mark("沿用上次登录，读取成功")
                 if byWeb, pass.isExamined != true { learnSports() }
                 return count
             } catch {
-                sportsAttempt?.mark("用上次的登录没读到：\(SchoolError.describe(error))")
+                sportsAttempt?.mark("沿用上次登录，读取失败：\(SchoolError.describe(error))")
                 if (error as? SchoolError) == .network(SchoolError.offline) { throw error }
                 // 用户自己点的刷新不受“先歇一会儿”的限制。
                 if asked || pass.canRenew(at: .now) {
@@ -753,7 +753,7 @@ final class AppModel {
                 }
             }
         } else {
-            sportsAttempt?.mark("没有存下来的登录")
+            sportsAttempt?.mark("没有已保存的登录")
         }
         guard byWeb else { throw CancellationError() }
 
@@ -767,7 +767,7 @@ final class AppModel {
                 return try await enterSports(canTellRoute ? await client.sportsRoute() : .tunnel)
             } catch let error as SchoolError {
                 canTellRoute = true
-                sportsAttempt?.mark("第 \(round) 遍没成：\(error.message)")
+                sportsAttempt?.mark("第 \(round) 次失败：\(error.message)")
                 if case .needLogin = error {
                     guard !hasRenewed, await client.forceRenewal() else { throw error }
                     hasRenewed = true
@@ -785,10 +785,10 @@ final class AppModel {
                 Task { @MainActor [weak self] in self?.sportsAttempt?.mark(step) }
             }
             store.saveSports(found.pass)
-            sportsAttempt?.mark("没用网页，自己重新登录了")
+            sportsAttempt?.mark("已在后台重新登录")
             return found.count
         } catch {
-            sportsAttempt?.mark("自己重新登录没成：\(SchoolError.describe(error))")
+            sportsAttempt?.mark("后台重新登录失败：\(SchoolError.describe(error))")
             if case SchoolError.network = error { return nil }
             store.saveSports(pass.paused(at: .now))
             return nil
@@ -803,7 +803,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(2))
             guard mode == .signedIn, !sports.isLoading else { return }
             sportsAttempt = SportsAttempt(at: .now)
-            sportsAttempt?.mark("再用网页登录一遍，好记下以后怎么自己登录")
+            sportsAttempt?.mark("通过网页登录，以记录登录方式")
             await prepareWeb()
             do {
                 _ = try await enterSports(await client.sportsRoute())
@@ -890,7 +890,7 @@ final class AppModel {
         guard mode == .signedIn, let campus = desk.campus else { return desk }
         if desk.kind == .electricity {
             guard let meter = try await throughCard({ try await self.client.electricMeter(of: desk.holder, in: campus) }) else {
-                throw SchoolError.unavailable("学校没查到你在这个校区的宿舍")
+                throw SchoolError.unavailable("该校区未查到你的宿舍")
             }
             desk.fill(meter)
         } else {
@@ -923,7 +923,7 @@ final class AppModel {
 
     func cardRoute(_ title: String, _ page: SchoolLinks.CardPage) -> WebRoute? {
         guard mode == .signedIn else {
-            notice = "演示模式不打开学校网页，登录后可用"
+            notice = "演示模式不支持打开网页，请先登录"
             return nil
         }
         return WebRoute(title: title, url: SchoolLinks.cardHome, cardPage: page)
@@ -975,7 +975,7 @@ final class AppModel {
         if pinned.contains(service.id) {
             setPinned(pinned.filter { $0 != service.id })
         } else if pinned.count >= Self.pinLimit {
-            notice = "首页最多放 \(Self.pinLimit) 个，先移出一个再加"
+            notice = "首页最多显示 \(Self.pinLimit) 个，请先移出一个"
         } else {
             setPinned(pinned + [service.id])
         }
@@ -1004,7 +1004,7 @@ final class AppModel {
             return false
         }
         switch mode {
-        case .signedOut: throw SchoolError.needLogin("登录后才能申请用水码")
+        case .signedOut: throw SchoolError.needLogin("请先登录")
         case .demo:
             if let closed = bathroom.closedNotice(at: now) { throw SchoolError.unavailable(closed) }
             keep(DemoData.waterCode(now: now))
@@ -1060,7 +1060,7 @@ final class AppModel {
     private func shortReason() -> String {
         if mode == .signedOut { return "请先登录" }
         if bathroom.closedNotice(at: AppClock.now) != nil { return "\(bathroom.opensAt) 开放" }
-        return WaterCodeActivity.isEnabled ? "没成功" : "实时活动没开"
+        return WaterCodeActivity.isEnabled ? "申请失败" : "实时活动已关"
     }
 
     /// 只看今天有没有码，不申请，也不动灵动岛。读不到就算了，按钮还在。
@@ -1086,9 +1086,9 @@ final class AppModel {
         defer { isFetchingWaterCode = false }
         do {
             let isNew = try await showWaterCode()
-            notice = isNew ? "申请到了，码在灵动岛和锁屏上" : "今天的码已经放到灵动岛"
+            notice = isNew ? "申请成功，已显示在灵动岛和锁屏" : "已显示在灵动岛和锁屏"
             // 学校到点就停水，快到时间时提醒一下。
-            if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "码已上岛，再过 \(minutes) 分钟就停水，注意时间" }
+            if let minutes = waterCode?.minutesLeft(at: AppClock.now), minutes <= 20 { notice = "已显示在灵动岛，\(minutes) 分钟后停水" }
         } catch { notice = SchoolError.describe(error) }
         checkWaterShown()
     }
@@ -1168,7 +1168,7 @@ final class AppModel {
         if ids.contains(action.id) {
             setActions(ids.filter { $0 != action.id }, in: place)
         } else if let limit = place.limit, actions(in: place).count >= limit {
-            notice = "菜单最多放 \(limit) 个，先移出一个再加"
+            notice = "菜单最多显示 \(limit) 个，请先移出一个"
         } else {
             setActions(ids + [action.id], in: place)
         }
@@ -1237,11 +1237,11 @@ final class AppModel {
 
     func open(_ service: SchoolService) {
         guard mode == .signedIn else {
-            notice = "演示模式不打开学校网页，登录后可用"
+            notice = "演示模式不支持打开网页，请先登录"
             return
         }
         guard service.canOpen else {
-            notice = "学校没有给“\(service.name)”提供网页，暂时打不开"
+            notice = "“\(service.name)”没有可打开的网页"
             return
         }
         web = WebRoute(title: service.name, url: service.url, service: service)
@@ -1249,7 +1249,7 @@ final class AppModel {
 
     func openPage(_ title: String, _ url: String, agent: WebAgent = .campus) {
         guard mode == .signedIn else {
-            notice = "演示模式不打开学校网页，登录后可用"
+            notice = "演示模式不支持打开网页，请先登录"
             return
         }
         web = WebRoute(title: title, url: url, agent: agent)
@@ -1267,7 +1267,7 @@ final class AppModel {
     /// 录一次玉兰卡里的操作，照着它做原生界面。
     func recordCard() async {
         guard mode == .signedIn else {
-            notice = "登录后才能录"
+            notice = "请先登录"
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
@@ -1276,7 +1276,7 @@ final class AppModel {
     /// 录一次网络自助，看看流量和网费从哪里读。
     func recordNetworkHelp() async {
         guard mode == .signedIn else {
-            notice = "登录后才能录"
+            notice = "请先登录"
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.networkHelp, recorder: await recorder())

@@ -18,7 +18,7 @@ struct CourseDetail: View {
                         row("mappin.and.ellipse", meeting.room ?? "地点未公布", nil)
                         row("person", meeting.teachers ?? "老师未公布", nil)
                         row("calendar", meeting.weeksText, nil)
-                        if meeting.ownID != nil { row("hand.point.up.left", "自己加的课", nil) }
+                        if meeting.ownID != nil { row("hand.point.up.left", "自行添加", nil) }
                     }
                     WeekDots(weeks: Set(meeting.weeks), count: table?.weekCount ?? 18, current: table?.week(on: AppClock.now), tint: tint)
                 }

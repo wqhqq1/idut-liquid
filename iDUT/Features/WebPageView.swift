@@ -42,12 +42,12 @@ private struct WebPageBody: View {
                 .ignoresSafeArea(edges: .bottom)
                 .overlay {
                     if page?.isRenewing == true {
-                        ProgressView("登录过期了，正在重新登录")
+                        ProgressView("登录已过期，正在重新登录")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(Palette.page)
                     } else if let page, let problem = page.problem {
                         ContentUnavailableView {
-                            Label("网页没打开", systemImage: "wifi.exclamationmark")
+                            Label("网页加载失败", systemImage: "wifi.exclamationmark")
                         } description: {
                             Text(problem)
                         } actions: {
@@ -110,7 +110,7 @@ private struct WebPageBody: View {
 
     private func startRecording() async {
         page?.record(with: await model.startRecordingPages())
-        model.notice = "开始记录了。退出来重新点进网页也接着记，记好了点“结束记录”"
+        model.notice = "已开始记录，退出网页后仍会继续，完成后轻点“结束记录”"
     }
 
     private func endRecording() {

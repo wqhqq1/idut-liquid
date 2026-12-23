@@ -134,7 +134,7 @@ actor SchoolClient {
 
     private func requestLogin(studentNumber: String, password: String, captcha: String, clientID: String? = nil) async throws -> SchoolSession {
         guard let encrypted = try? encryptor.encrypt(password) else {
-            throw SchoolError.unavailable("密码加密失败，请重启应用后再试")
+            throw SchoolError.unavailable("密码加密失败，请重启应用后重试")
         }
         let query = FormEncoding.query([
             ("m", "user"), ("a", "userLoginCas"), ("school", "dlut"),
@@ -145,7 +145,7 @@ actor SchoolClient {
             ("verfiy_image_code", captcha), ("identity", "")
         ])
         guard let url = URL(string: SchoolLinks.api + "?" + query) else {
-            throw SchoolError.unavailable("登录请求没有生成，请检查学号")
+            throw SchoolError.unavailable("登录请求生成失败，请检查学号")
         }
         var headers = ["User-Agent": "Android/\(device.systemVersion)", "Accept": "application/json"]
         headers["Cookie"] = loginJar.header(for: url, now: now())
@@ -154,7 +154,7 @@ actor SchoolClient {
         let response = try await transport.send(HTTPRequest(url: url, headers: headers))
         for cookie in response.setCookies { loginJar.store(cookie, now: now()) }
         guard let root = JSON(text: response.body), root.object != nil else {
-            throw SchoolError.unavailable("学校服务器返回了看不懂的内容（\(response.status)），请稍后再试")
+            throw SchoolError.unavailable("学校服务器返回异常（\(response.status)），请稍后重试")
         }
         signer.calibrate(with: root)
 
@@ -164,7 +164,7 @@ actor SchoolClient {
         let data = root["data"]
         let info = data["my_info"].object != nil ? data["my_info"] : data
         guard let skey = info["skey"].string else {
-            throw SchoolError.unavailable("登录成功了，但学校没有返回登录凭据，请稍后再试")
+            throw SchoolError.unavailable("未获取到登录凭据，请稍后重试")
         }
         loginJar.removeAll()
         let current = now()
@@ -188,11 +188,11 @@ actor SchoolClient {
     private func loginError(_ code: Int, _ root: JSON) -> SchoolError {
         // 只有 60061 才是要验证码；密码错误时服务器也会顺手带一张图。
         if code == 60061 { return .captchaRequired(root["data"]["image"].string ?? "") }
-        let wrongPassword = SchoolError.rejected("学号或密码不对，请重新输入")
+        let wrongPassword = SchoolError.rejected("学号或密码错误，请重新输入")
         if let message = root["errmsg"].string { return code == 94003 && !message.contains("密码") ? wrongPassword : .rejected(message) }
         switch code {
         case 94003, 401: return wrongPassword
-        case 404: return .unavailable("学校服务器暂时不可用，请稍后再试")
+        case 404: return .unavailable("学校服务器暂时不可用，请稍后重试")
         default: return .rejected("登录失败（错误码 \(code)）")
         }
     }
@@ -427,7 +427,7 @@ actor SchoolClient {
         }
         try page.checkAcademic()
         guard let info = TimetableParser.page(page.body) else {
-            throw SchoolError.unavailable("教务系统的课表页面变了，暂时读不出来，可以先用网页版")
+            throw SchoolError.unavailable("课表页面读取失败，请稍后重试或使用网页版")
         }
 
         let dataPage = try await follow(
@@ -435,7 +435,7 @@ actor SchoolClient {
         )
         try dataPage.checkAcademic()
         guard let data = TimetableParser.courseData(dataPage.body), let lessonIDs = data["lessonIds"].raw as? [Any] else {
-            throw SchoolError.unavailable("课表数据没读到，请稍后重试")
+            throw SchoolError.unavailable("课表读取失败，请稍后重试")
         }
         let current = now()
         let firstMonday = data["currentWeek"].int.flatMap { week in
@@ -457,11 +457,11 @@ actor SchoolClient {
         let request: [String: Any] = [
             "lessonIds": lessonIDs, "studentId": NSNull(), "stdPersonId": person, "weekIndex": NSNull()
         ]
-        guard let body = JSON.encode(request) else { throw SchoolError.unavailable("课表数据没读到，请稍后重试") }
+        guard let body = JSON.encode(request) else { throw SchoolError.unavailable("课表读取失败，请稍后重试") }
         let datum = try await follow(SchoolLinks.academicBase + "/ws/schedule-table/datum", post: .academic(body))
         try datum.checkAcademic()
         guard let meetings = TimetableParser.meetings(datum.body, courseData: data, slots: slots) else {
-            throw SchoolError.unavailable("课表数据没读到，请稍后重试")
+            throw SchoolError.unavailable("课表读取失败，请稍后重试")
         }
         return Timetable(semesterName: info.semesterName, meetings: meetings, slots: slots, firstMonday: firstMonday)
     }
@@ -507,7 +507,7 @@ actor SchoolClient {
             pages.append(url)
             post = nil
         }
-        throw SchoolError.unavailable("学校的登录跳转次数过多，请稍后重试")
+        throw SchoolError.unavailable("登录跳转次数过多，请稍后重试")
     }
 
     // MARK: 玉兰卡
@@ -526,11 +526,11 @@ actor SchoolClient {
             if let balance = CardBalance.parse(response.body) { return balance }
             // 令牌失效时这个接口也返回 200，只是带一个错误码。
             if let code = JSON(text: response.body)?["errcode"].int, code != 0 {
-                throw SchoolError.needLogin("登录状态失效了，请重新登录")
+                throw SchoolError.needLogin("登录已过期，请重新登录")
             }
         }
-        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
-        throw SchoolError.unavailable("余额没读到，可能是学校接口暂时不可用，可以先打开网页版玉兰卡")
+        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录已过期，请重新登录") }
+        throw SchoolError.unavailable("余额读取失败，请稍后重试或使用网页版")
     }
 
     // MARK: 服务列表
@@ -564,7 +564,7 @@ actor SchoolClient {
             }
             if !services.isEmpty { return services }
         }
-        throw SchoolError.unavailable("学校这次没有返回服务列表，请稍后重试")
+        throw SchoolError.unavailable("服务列表读取失败，请稍后重试")
     }
 
     private func servicePage(_ variant: String, offset: Int) async throws -> (services: [SchoolService], total: Int?)? {
@@ -585,14 +585,14 @@ actor SchoolClient {
         ]
         headers.merge(signer.headers(for: query, now: now())) { $1 }
         let response = try await transport.send(HTTPRequest(url: url, headers: headers))
-        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
+        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录已过期，请重新登录") }
         guard response.isSuccess, let root = JSON(text: response.body) else {
-            throw SchoolError.unavailable("服务列表暂时拉取不到，请稍后重试")
+            throw SchoolError.unavailable("服务列表读取失败，请稍后重试")
         }
         signer.calibrate(with: root)
         let code = root["errcode"].int ?? 0
         if code == 10000 || code == 10001 || (root["errmsg"].string ?? "").lowercased().contains("verify") {
-            throw SchoolError.needLogin("登录状态失效了，请重新登录")
+            throw SchoolError.needLogin("登录已过期，请重新登录")
         }
         guard code == 0, (root["ret"].int ?? 0) == 0 else { return nil }
         return SchoolService.parsePage(root)
@@ -611,7 +611,7 @@ private extension HTTPResponse {
 
     func checkAcademic() throws {
         if isLoginPage || status == 401 || status == 403 {
-            throw SchoolError.needLogin("教务系统的登录状态失效了，请重新登录")
+            throw SchoolError.needLogin("教务系统登录已过期，请重新登录")
         }
         if status >= 400 { throw SchoolError.unavailable("教务系统暂时不可用（\(status)），请稍后重试") }
     }

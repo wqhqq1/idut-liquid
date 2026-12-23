@@ -31,7 +31,7 @@ final class SportsTests: XCTestCase {
         XCTAssertEqual(SportsPlatform.count(results: #"{"status":"PASS","data":{"enduranceNum":5}}"#, required: 24, now: now)?.left, 19)
         XCTAssertNil(SportsPlatform.count(results: #"{"status":"FAIL","msg":"您的会话已经过期"}"#, required: nil, now: now))
         XCTAssertNil(SportsPlatform.count(results: "<html>", required: nil, now: now))
-        XCTAssertEqual(SportsCount(done: 34, readAt: now).progress, 1); XCTAssertEqual(SportsCount(done: 34, readAt: now).leftText, "这学期已完成")
+        XCTAssertEqual(SportsCount(done: 34, readAt: now).progress, 1); XCTAssertEqual(SportsCount(done: 34, readAt: now).leftText, "本学期已完成")
     }
 
     func testCountsFromRunPage() {
@@ -66,7 +66,7 @@ final class SportsTests: XCTestCase {
             do { _ = try await SportsReader(transport: sports).count(with: pass, required: nil, now: now); return nil } catch { return SchoolError.describe(error) }
         }
         let gateway = await reason([:]), platform = await reason(["selectResultList": #"{"status":"FAIL"}"#, "findExeRule": #"{"status":"FAIL"}"#])
-        XCTAssertEqual(gateway, "WebVPN 的登录过期了（302）"); XCTAssertEqual(platform, "体育平台的登录过期了")
+        XCTAssertEqual(gateway, "WebVPN 登录已过期（302）"); XCTAssertEqual(platform, "体育平台登录已过期")
     }
 
     func testAttemptHidesSecretsAndKeepsNewest() {
