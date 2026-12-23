@@ -98,7 +98,7 @@ struct WidgetGuide: View {
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {
-        ScheduleWidgetContent(table: model.timetable.value, now: now, family: family)
+        ScheduleWidgetContent(table: model.schedule, now: now, family: family)
     }
 
     private func balance(_ family: WidgetFamily, _ now: Date) -> some View {

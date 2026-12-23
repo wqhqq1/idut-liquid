@@ -41,6 +41,7 @@ struct HomeView: View {
                 case .widgetReads: WidgetReadHistory(source: .balance)
                 case .sports: SportsView()
                 case .reminders: ExamReminderView()
+                case .classIsland: ClassIslandView()
                 }
             }
         }
@@ -163,7 +164,7 @@ private struct HomeHeader: View {
 
     private var dateLine: String {
         var parts = ["\(SchoolCalendar.monthDay(now)) \(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: now)))"]
-        if let week = model.timetable.value?.week(on: now) { parts.append("第 \(week) 周") }
+        if let week = model.schedule?.week(on: now) { parts.append("第 \(week) 周") }
         if model.mode == .demo { parts.append("演示数据") }
         return parts.joined(separator: " · ")
     }
@@ -222,7 +223,7 @@ private struct TodaySection: View {
             if let error = model.timetable.error {
                 LoadIssue(error: error) { await model.refreshTimetable() }
             }
-            if let table = model.timetable.value {
+            if let table = model.schedule {
                 let sessions = table.sessions(on: now)
                 if sessions.isEmpty {
                     empty(table)

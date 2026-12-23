@@ -15,6 +15,12 @@ enum Preference {
     static let remindsExams = "remindsExams"
     static let examReminders = "examReminders"
     static let clientID = "clientID"
+    static let showsClassIsland = "showsClassIsland"
+    static let classIslandMinutes = "classIslandMinutes"
+    /// 已经排过的课，用来认出哪些是用户自己划掉的。
+    static let classIslandPlanned = "classIslandPlanned"
+    /// 直接打开加课程的页面。
+    static let startCourseEditor = "startCourseEditor"
     static let demo = "demo"
     static let demoNow = "demoNow"
     static let startTab = "startTab"
@@ -28,6 +34,10 @@ enum Preference {
     static let startTradeDetail = "startTradeDetail"
     static let startSheet = "startSheet"
     static let startPaying = "startPaying"
+    /// 一打开充值就把键盘叫出来。
+    static let startTyping = "startTyping"
+    /// 停在正在读取的样子。
+    static let startLoading = "startLoading"
     /// 弹窗一打开就是展开的样子。
     static let startExpanded = "startExpanded"
     static let startAtBottom = "startAtBottom"

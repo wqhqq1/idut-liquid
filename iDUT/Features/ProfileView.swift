@@ -33,6 +33,9 @@ struct ProfileView: View {
                             NavigationLink(place.title) { QuickActionEditor(place: place) }
                         }
                         NavigationLink("小组件和灵动岛") { WidgetGuide() }
+                        NavigationLink { ClassIslandView() } label: {
+                            LabeledContent("课前上岛", value: model.showsClassIsland ? "提前 \(model.classIslandMinutes) 分钟" : "关")
+                        }
                         NavigationLink { ExamReminderView() } label: {
                             LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
                         }
@@ -66,7 +69,7 @@ struct ProfileView: View {
                             ) {
                                 Button(model.mode == .demo ? "退出演示" : "退出并清除本机数据", role: .destructive) { Task { await model.signOut() } }
                             } message: {
-                                Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表和流水都会删除，学校那边的数据不受影响。")
+                                Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表、自己加的课和流水都会删除，学校那边的数据不受影响。")
                             }
                     }
                 }
