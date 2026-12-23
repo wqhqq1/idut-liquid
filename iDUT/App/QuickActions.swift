@@ -37,12 +37,35 @@ enum AppAction: String, CaseIterable {
     }
 }
 
-/// 长按图标菜单里的一项：应用自带的功能，或者学校的某个服务。
+/// 可以自己挑快捷操作的两个地方：首页顶上那排按钮，和长按应用图标的菜单。
+enum ActionPlace: CaseIterable {
+    case home, icon
+
+    var title: String { self == .home ? "首页快捷按钮" : "长按图标的菜单" }
+    var key: String { self == .home ? Preference.homeActions : Preference.quickActions }
+
+    /// 图标菜单系统最多显示四个，首页那排可以左右滑，不限。
+    var limit: Int? { self == .home ? nil : 4 }
+
+    var hint: String {
+        switch self {
+        case .home: "就是首页最上面那一排，多了可以左右滑。按住右边的把手拖动可以换顺序。"
+        case .icon: "在桌面上长按 i大工 的图标就能看到。系统最多显示 4 个，按住右边的把手拖动可以换顺序。"
+        }
+    }
+
+    var usual: [String] {
+        let actions: [AppAction] = switch self {
+        case .home: [.payCode, .waterCode, .recharge, .sports, .grades, .map, .network]
+        case .icon: [.payCode, .waterCode, .timetable, .card]
+        }
+        return actions.map { QuickAction.id(of: $0) }
+    }
+}
+
+/// 一个快捷操作：应用自带的功能，或者学校的某个服务。
 struct QuickAction: Identifiable, Equatable {
     enum Target: Equatable { case app(AppAction), service(SchoolService) }
-
-    static let limit = 4
-    static let usual = [AppAction.payCode, .waterCode, .timetable, .card].map { id(of: $0) }
 
     var target: Target
 

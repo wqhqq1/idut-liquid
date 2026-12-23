@@ -15,7 +15,6 @@ struct PayCodeView: View {
     @State private var round = 0
     @State private var isLoading = false
     @State private var web: WebRoute?
-    @State private var screen = ScreenGlow()
 
     var body: some View {
         NavigationStack {
@@ -42,9 +41,9 @@ struct PayCodeView: View {
         .overlay(alignment: .top) { NoticeBanner() }
         .fullScreenCover(item: $web) { WebPageView(route: $0) }
         .task(id: Round(number: round, isActive: scenePhase == .active && web == nil)) { await run() }
-        .onAppear { screen.brighten() }
-        .onDisappear { screen.restore() }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { screen.brighten() } else { screen.restore() } }
+        // 出示时不自动锁屏。不动系统亮度，免得打断自动亮度，白底靠 HDR 变亮。
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sensoryFeedback(.success, trigger: outcome?.isPaid == true) { _, isPaid in isPaid }
     }
 
@@ -93,7 +92,8 @@ struct PayCodeView: View {
                 qrCode
                     .frame(width: 252, height: 252)
                     .padding(18)
-                    .background(.white, in: .rect(cornerRadius: 26, style: .continuous))
+                    .background { plate }
+                    .clipShape(.rect(cornerRadius: 26, style: .continuous))
                     .onTapGesture { renew() }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(image == nil ? "正在取付款码" : "付款码，给刷卡机扫")
@@ -123,11 +123,21 @@ struct PayCodeView: View {
         }
     }
 
+    /// 码周围的白边，要和码一样亮，不然能看出一圈接缝。
+    @ViewBuilder private var plate: some View {
+        if image != nil, let white = PayCodeImage.white {
+            Image(uiImage: white).resizable().allowedDynamicRange(.high)
+        } else {
+            Color.white
+        }
+    }
+
     @ViewBuilder private var qrCode: some View {
         if let image {
             Image(uiImage: image)
                 .interpolation(.none)
                 .resizable()
+                .allowedDynamicRange(.high)
                 .scaledToFit()
                 // 切到后台时遮住，应用切换器里看不到。
                 .blur(radius: scenePhase == .active ? 0 : 24)
@@ -165,27 +175,5 @@ struct PayCodeView: View {
         outcome = nil
         expiresAt = .distantPast
         round += 1
-    }
-}
-
-/// 出示付款码时把屏幕调亮、不自动锁屏，离开时恢复原样。
-@MainActor
-private final class ScreenGlow {
-    private var before: CGFloat?
-
-    private var screen: UIScreen? { UIApplication.shared.activeWindow?.windowScene?.screen }
-
-    func brighten() {
-        guard before == nil, let screen else { return }
-        before = screen.brightness
-        screen.brightness = max(screen.brightness, 0.9)
-        UIApplication.shared.isIdleTimerDisabled = true
-    }
-
-    func restore() {
-        guard let before else { return }
-        screen?.brightness = before
-        self.before = nil
-        UIApplication.shared.isIdleTimerDisabled = false
     }
 }

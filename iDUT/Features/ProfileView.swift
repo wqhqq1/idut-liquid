@@ -10,51 +10,55 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section { identity }
-                if model.needsSignIn {
-                    Section {
-                        Label("登录状态失效了，有些内容更新不了", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
-                        Button("重新登录") { model.isSigningIn = true }
-                    }
-                }
-                Section("显示") {
-                    Picker("外观", selection: $appearance) {
-                        ForEach(Appearance.allCases) { Text($0.title).tag($0) }
-                    }
-                    Toggle("课表总是显示周末", isOn: $showWeekend)
-                    Toggle("课表用列表显示", isOn: $asList)
-                    NavigationLink("首页常用服务") { PinEditor() }
-                    NavigationLink("长按图标的菜单") { QuickActionEditor() }
-                    NavigationLink("小组件和灵动岛") { WidgetGuide() }
-                    NavigationLink { ExamReminderView() } label: {
-                        LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
-                    }
-                }
-                Section("内容更新时间") {
-                    updated("课表", model.timetable.updatedAt)
-                    updated("考试", model.exams.updatedAt)
-                    updated("玉兰卡余额", model.balance.updatedAt)
-                    updated("交易流水", model.trades.updatedAt)
-                    updated("服务列表", model.services.updatedAt)
-                    if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
-                    if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
-                    LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示")
-                }
-                Section {
-                    NavigationLink("关于") { AboutView() }
-                    Button(model.mode == .demo ? "退出演示" : "退出登录", role: .destructive) { confirmsSignOut = true }
-                        .confirmationDialog(
-                            model.mode == .demo ? "退出演示？" : "退出登录？", isPresented: $confirmsSignOut, titleVisibility: .visible
-                        ) {
-                            Button(model.mode == .demo ? "退出演示" : "退出并清除本机数据", role: .destructive) { Task { await model.signOut() } }
-                        } message: {
-                            Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表和流水都会删除，学校那边的数据不受影响。")
+            ScrollViewReader { proxy in
+                List {
+                    Section { identity }
+                    if model.needsSignIn {
+                        Section {
+                            Label("登录状态失效了，有些内容更新不了", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+                            Button("重新登录") { model.isSigningIn = true }
                         }
+                    }
+                    Section("显示") {
+                        Picker("外观", selection: $appearance) {
+                            ForEach(Appearance.allCases) { Text($0.title).tag($0) }
+                        }
+                        Toggle("课表总是显示周末", isOn: $showWeekend)
+                        Toggle("课表用列表显示", isOn: $asList)
+                        NavigationLink("首页常用服务") { PinEditor() }
+                        ForEach(ActionPlace.allCases, id: \.self) { place in
+                            NavigationLink(place.title) { QuickActionEditor(place: place) }
+                        }
+                        NavigationLink("小组件和灵动岛") { WidgetGuide() }
+                        NavigationLink { ExamReminderView() } label: {
+                            LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
+                        }
+                    }
+                    Section("内容更新时间") {
+                        updated("课表", model.timetable.updatedAt)
+                        updated("考试", model.exams.updatedAt)
+                        updated("玉兰卡余额", model.balance.updatedAt)
+                        updated("交易流水", model.trades.updatedAt)
+                        updated("服务列表", model.services.updatedAt)
+                        if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
+                        if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
+                        LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
+                    }
+                    Section {
+                        NavigationLink("关于") { AboutView() }
+                        Button(model.mode == .demo ? "退出演示" : "退出登录", role: .destructive) { confirmsSignOut = true }
+                            .confirmationDialog(
+                                model.mode == .demo ? "退出演示？" : "退出登录？", isPresented: $confirmsSignOut, titleVisibility: .visible
+                            ) {
+                                Button(model.mode == .demo ? "退出演示" : "退出并清除本机数据", role: .destructive) { Task { await model.signOut() } }
+                            } message: {
+                                Text(model.mode == .demo ? "会回到开始页面。" : "本机保存的密码、登录凭据、课表和流水都会删除，学校那边的数据不受影响。")
+                            }
+                    }
                 }
+                .task { if UserDefaults.standard.bool(forKey: Preference.startAtBottom) { proxy.scrollTo("锁屏余额", anchor: .center) } }
+                .navigationTitle("我的")
             }
-            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
-            .navigationTitle("我的")
         }
     }
 

@@ -9,7 +9,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, widgets, shortcuts, sports, reminders
+    case exams, card, widgets, shortcuts, homeActions, sports, reminders
 }
 
 /// 从哪里都能弹出来的页面。
@@ -66,7 +66,7 @@ final class AppModel {
     private(set) var pinned: [String] = []
     private(set) var remindsExams = true
     private(set) var examReminders = ExamReminder.usual
-    private var quickActionIDs = QuickAction.usual
+    private var actionIDs: [ActionPlace: [String]] = [:]
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
     private var waterNotice: WaterNotice?
@@ -103,7 +103,7 @@ final class AppModel {
             cardCipher: CardCipher()
         )
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
-        quickActionIDs = defaults.stringArray(forKey: Preference.quickActions) ?? QuickAction.usual
+        for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
         remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
         if let minutes = defaults.array(forKey: Preference.examReminders) as? [Int] { examReminders = minutes.map { ExamReminder(minutes: $0) } }
         sheet = defaults.string(forKey: Preference.startSheet).flatMap(AppSheet.init)
@@ -169,8 +169,8 @@ final class AppModel {
             ReloadLog().clear()
             store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
-            defaults.removeObject(forKey: Preference.quickActions)
-            quickActionIDs = QuickAction.usual
+            for place in ActionPlace.allCases { defaults.removeObject(forKey: place.key) }
+            actionIDs = [:]
         }
         await WaterCodeActivity.end()
         resetContent()
@@ -478,7 +478,7 @@ final class AppModel {
 
     func payCode() async throws -> PayCode {
         guard mode == .signedIn else {
-            return PayCode(id: "demo", image: PayCodeImage.draw("i大工 演示付款码，不能付款")?.pngData() ?? Data())
+            return PayCode(id: "demo", image: PayCodeImage.sample("i大工 演示付款码，不能付款"))
         }
         await restoreSession()
         return try await throughCard { try await self.client.payCode() }
@@ -702,35 +702,40 @@ final class AppModel {
         AppAction.allCases.map { QuickAction(target: .app($0)) } + (services.value ?? []).map { QuickAction(target: .service($0)) }
     }
 
-    var quickActions: [QuickAction] {
+    func actions(in place: ActionPlace) -> [QuickAction] {
         let all = availableQuickActions
-        return quickActionIDs.compactMap { id in all.first { $0.id == id } }
+        return ids(in: place).compactMap { id in all.first { $0.id == id } }
     }
 
-    func toggleQuickAction(_ action: QuickAction) {
-        if quickActionIDs.contains(action.id) {
-            setQuickActions(quickActionIDs.filter { $0 != action.id })
-        } else if quickActions.count >= QuickAction.limit {
-            notice = "菜单最多放 \(QuickAction.limit) 个，先移出一个再加"
+    func toggle(_ action: QuickAction, in place: ActionPlace) {
+        let ids = ids(in: place)
+        if ids.contains(action.id) {
+            setActions(ids.filter { $0 != action.id }, in: place)
+        } else if let limit = place.limit, actions(in: place).count >= limit {
+            notice = "菜单最多放 \(limit) 个，先移出一个再加"
         } else {
-            setQuickActions(quickActions.map(\.id) + [action.id])
+            setActions(ids + [action.id], in: place)
         }
     }
 
-    func moveQuickActions(from source: IndexSet, to destination: Int) {
-        var ids = quickActions.map(\.id)
-        ids.move(fromOffsets: source, toOffset: destination)
-        setQuickActions(ids)
+    func moveActions(in place: ActionPlace, from source: IndexSet, to destination: Int) {
+        var shown = actions(in: place).map(\.id)
+        let hidden = ids(in: place).filter { !shown.contains($0) }
+        shown.move(fromOffsets: source, toOffset: destination)
+        // 学校暂时没给的服务不显示，但留在后面，等它回来。
+        setActions(shown + hidden, in: place)
     }
 
-    private func setQuickActions(_ ids: [String]) {
-        quickActionIDs = ids
-        if mode == .signedIn { defaults.set(ids, forKey: Preference.quickActions) }
-        updateIconMenu()
+    private func ids(in place: ActionPlace) -> [String] { actionIDs[place] ?? place.usual }
+
+    private func setActions(_ ids: [String], in place: ActionPlace) {
+        actionIDs[place] = ids
+        if mode == .signedIn { defaults.set(ids, forKey: place.key) }
+        if place == .icon { updateIconMenu() }
     }
 
     private func updateIconMenu() {
-        UIApplication.shared.shortcutItems = mode == .signedOut ? [] : quickActions.map { action in
+        UIApplication.shared.shortcutItems = mode == .signedOut ? [] : actions(in: .icon).map { action in
             UIApplicationShortcutItem(
                 type: action.id, localizedTitle: action.title, localizedSubtitle: nil,
                 icon: UIApplicationShortcutIcon(systemImageName: action.symbol)

@@ -7,6 +7,7 @@ enum Preference {
     static let timetableAsList = "timetableAsList"
     static let pinned = "pinnedServices"
     static let quickActions = "quickActions"
+    static let homeActions = "homeActions"
     static let alwaysShowsLockBalance = "alwaysShowsLockBalance"
     static let payWay = "payWay"
     static let remindsExams = "remindsExams"
