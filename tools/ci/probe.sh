@@ -11,7 +11,7 @@ begin=$SECONDS; kind=now; [ "$1" = f ] && kind=later
 sim 60 launch --terminate-running-process "$phone" "$bundle" -demo YES -startClassTrial $kind > /dev/null; sleep 5
 [ "$1" != i ] && sim 60 terminate "$phone" "$bundle" && echo "关掉了 $(date +%T)" >> out/env.txt
 sim 60 launch "$phone" com.apple.Preferences > /dev/null
-while [ $((SECONDS-begin)) -lt 260 ]; do sim 30 io "$phone" screenshot --type=png "out/s-$(date +%H%M%S).png" > /dev/null 2>&1; sleep 5; done
-sim 60 spawn "$phone" log show --last 6m --style compact --predicate 'eventMessage CONTAINS "idutprobe"' > out/probe.txt 2>&1
-sim 60 spawn "$phone" log show --last 6m --style compact --predicate 'process == "nsurlsessiond" AND eventMessage CONTAINS "idut"' 2>&1 | tail -80 | cut -c1-300 > out/daemon.txt
+while [ $((SECONDS-begin)) -lt 370 ]; do sim 30 io "$phone" screenshot --type=png "out/s-$(date +%H%M%S).png" > /dev/null 2>&1; sleep 5; done
+sim 60 spawn "$phone" log show --last 8m --style compact --predicate 'eventMessage CONTAINS "idutprobe"' > out/probe.txt 2>&1
+sim 60 spawn "$phone" log show --last 8m --style compact --predicate 'eventMessage CONTAINS[c] "stale"' 2>&1 | tail -80 | cut -c1-400 > out/daemon.txt
 cat out/probe.txt

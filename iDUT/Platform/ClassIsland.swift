@@ -33,7 +33,9 @@ enum ClassIsland {
         for activity in Live.activities where isKept(activity.activityState) {
             let alert = activity.attributes.alert
             // 已经上岛的只看课还在不在，没上岛的连时间也要对。
-            let isRight = activity.activityState == .pending ? wanted.contains(alert) : plan.contains { $0.id == alert.id }
+            // 0.8.5 把过期的时间约在了下课，换成约在上课。
+            let isOld = activity.content.staleDate.map { $0 >= alert.end } ?? false
+            let isRight = activity.activityState == .pending ? wanted.contains(alert) && (!isOld || alert.beginsAtOnce) : plan.contains { $0.id == alert.id }
             if isRight || alert.isTrial || ending.contains(alert.id), placed.insert(alert.id).inserted { continue }
             await activity.end(nil, dismissalPolicy: .immediate)
         }
@@ -54,12 +56,12 @@ enum ClassIsland {
             .end(nil, dismissalPolicy: .immediate)
     }
 
-    /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛，四十五秒后上课。
+    /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛。
     static func test(startsNow: Bool = false) async throws {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         if Live.activities.count + WaterCodeActivity.count >= limit { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
-        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 45, .now + 130) }
+        if startsNow { alert.showsAt = .now }
         try request(alert, now: .now)
         await keepWakeCalls()
     }
@@ -72,7 +74,8 @@ enum ClassIsland {
     private static func isKept(_ state: ActivityState) -> Bool { [.active, .pending, .stale].contains(state) }
 
     private static func request(_ alert: ClassAlert, now: Date) throws {
-        let attributes = ClassAttributes(alert: alert), content = ActivityContent(state: ClassAttributes.ContentState(), staleDate: alert.end)
+        let state = ClassAttributes.ContentState(hasBegun: alert.beginsAtOnce)
+        let attributes = ClassAttributes(alert: alert), content = ActivityContent(state: state, staleDate: alert.beginsAtOnce ? alert.end : alert.start)
         guard alert.showsAt > now else {
             _ = try Live.request(attributes: attributes, content: content, pushType: nil)
             return

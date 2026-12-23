@@ -7,7 +7,7 @@ enum ClassIslandKeeper {
     private static func isShown(_ state: ActivityState) -> Bool { [.active, .stale].contains(state) }
 
     static func tidy(at now: Date = .now) async {
-        func states() -> String { Activity<ClassAttributes>.activities.map { "课:\($0.activityState)" }.joined(separator: ",") }
+        func states() -> String { Activity<ClassAttributes>.activities.map { "课:\($0.activityState) 上课\($0.content.state.hasBegun) 下课\($0.content.state.isOver ?? false) 过期\($0.content.staleDate.map { Int($0.timeIntervalSince(now)) } ?? -1)" }.joined(separator: ",") }
         let end = Activity<ClassAttributes>.activities.map { now.timeIntervalSince($0.attributes.alert.end) }.max() ?? 0
         NSLog("idutprobe 收拾前 \(states()) 离下课 \(Int(end)) 秒")
         defer { NSLog("idutprobe 收拾后 \(states())") }
@@ -16,7 +16,9 @@ enum ClassIslandKeeper {
             // 叫醒应用的那一下可能早到一点点。
             if alert.closesAt <= now + 2 {
                 await activity.end(nil, dismissalPolicy: .immediate)
-            } else if alert.start <= now, alert.end > now, !activity.content.state.hasBegun {
+            } else if alert.end <= now + 2 {
+                if activity.content.state.isOver != true { await activity.update(ActivityContent(state: .init(hasBegun: true, isOver: true), staleDate: nil)) }
+            } else if alert.start <= now + 2, !activity.content.state.hasBegun {
                 await activity.update(ActivityContent(state: .init(hasBegun: true), staleDate: alert.end))
             }
         }
@@ -63,7 +65,10 @@ enum ClassIslandKeeper {
         Task {
             for await state in activity.activityStateUpdates where isShown(state) {
                 NSLog("idutprobe 变成 \(state)")
-                if state == .stale { try? await Task.sleep(for: .seconds(max(0, activity.attributes.alert.closesAt.timeIntervalSinceNow))) }
+                await tidy()
+                let alert = activity.attributes.alert
+                guard state == .stale, alert.end <= .now else { continue }
+                try? await Task.sleep(for: .seconds(max(0, alert.closesAt.timeIntervalSinceNow)))
                 await tidy()
             }
             watched?.remove(activity.id)
