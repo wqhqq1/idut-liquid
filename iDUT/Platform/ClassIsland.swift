@@ -58,6 +58,7 @@ enum ClassIsland {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         if Live.activities.count >= limit { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
+        alert.teachers = UserDefaults.standard.string(forKey: "way")
         if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 32, .now + 60) }
         try request(alert, now: .now)
     }
@@ -65,7 +66,9 @@ enum ClassIsland {
     private static func request(_ alert: ClassAlert, now: Date) throws {
         let attributes = ClassAttributes(alert: alert), content = ActivityContent(state: ClassAttributes.ContentState(), staleDate: alert.end)
         guard alert.showsAt > now else {
-            _ = try Live.request(attributes: attributes, content: content, pushType: nil)
+            let made = try Live.request(attributes: attributes, content: content, pushType: nil)
+            NSLog("idutprobe 状态 \(made.activityState) 过期时间 \(String(describing: content.staleDate))")
+            Task { for await state in made.activityStateUpdates { NSLog("idutprobe 状态变成 \(state)") } }
             return
         }
         let notice = AlertConfiguration(
