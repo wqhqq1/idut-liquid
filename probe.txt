@@ -1,0 +1,40 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 06:37:32.755 Df iDUT[9930:8049] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 06:37:32.760 Df iDUT[9930:8049] (Foundation) idutprobe 收拾后
+2026-12-23 06:37:48.896 Df iDUT[10472:85bf] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 06:37:48.901 Df iDUT[10472:85bf] (Foundation) idutprobe 收拾后
+2026-12-23 06:37:49.345 Df iDUT[10472:85c1] (Foundation) idutprobe 约好 2026-12-23 06:39:53 +0000
+2026-12-23 06:37:49.362 Df iDUT[10472:85c1] (Foundation) idutprobe 约好 2026-12-23 06:42:58 +0000
+2026-12-23 06:37:49.606 Df iDUT[10472:85bc] (Foundation) idutprobe 变成 active
+2026-12-23 06:37:49.612 Df iDUT[10472:8616] (Foundation) idutprobe 收拾前 课:active 上课false 下课false 过期124 离下课 -269 秒
+2026-12-23 06:37:49.620 Df iDUT[10472:8616] (Foundation) idutprobe 收拾后 课:active 上课false 下课false 过期124
+2026-12-23 06:40:02.628 Df iDUT[15449:b753] (Foundation) idutprobe 被叫醒了
+2026-12-23 06:40:03.290 Df iDUT[15449:b753] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-9 离下课 -135 秒
+2026-12-23 06:40:03.331 Df iDUT[15449:b749] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-9 离下课 -135 秒
+2026-12-23 06:40:03.399 Df iDUT[15449:b75b] (Foundation) idutprobe 收拾前 课:active 上课true 下课false 过期135 离下课 -135 秒
+2026-12-23 06:40:03.406 Df iDUT[15449:b753] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:40:03.408 Df iDUT[15449:b749] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:40:03.408 Df iDUT[15449:b75b] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:40:03.411 Df iDUT[15449:b6f1] (Foundation) idutprobe 变成 stale
+2026-12-23 06:40:03.413 Df iDUT[15449:b749] (Foundation) idutprobe 收拾前 课:active 上课true 下课false 过期135 离下课 -135 秒
+2026-12-23 06:40:03.415 Df iDUT[15449:b749] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:40:03.430 Df iDUT[15449:b75b] (Foundation) idutprobe 收拾前 课:active 上课true 下课false 过期135 离下课 -135 秒
+2026-12-23 06:40:03.432 Df iDUT[15449:b75b] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:40:03.433 Df iDUT[15449:b6f1] (Foundation) idutprobe 变成 active
+2026-12-23 06:40:03.491 Df iDUT[15449:b749] (Foundation) idutprobe 收拾前 课:active 上课true 下课false 过期135 离下课 -135 秒
+2026-12-23 06:40:03.497 Df iDUT[15449:b749] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期135
+2026-12-23 06:43:08.962 Df iDUT[15449:b6f1] (Foundation) idutprobe 变成 stale
+2026-12-23 06:43:08.981 Df iDUT[15449:bfae] (Foundation) idutprobe 收拾前 课:stale 上课true 下课false 过期-50 离下课 50 秒
+2026-12-23 06:43:09.041 Df iDUT[15449:bfae] (Foundation) idutprobe 收拾后 课:active 上课true 下课true 过期-1
+2026-12-23 06:43:18.063 Df iDUT[15449:b751] (Foundation) idutprobe 被叫醒了
+2026-12-23 06:43:20.671 Df iDUT[15449:10168] (Foundation) idutprobe 收拾前 课:active 上课true 下课true 过期-1 离下课 60 秒
+2026-12-23 06:43:41.031 Df iDUT[15449:107bd] (Foundation) idutprobe 收拾前  离下课 63 秒
+2026-12-23 06:43:41.031 Df iDUT[15449:b751] (Foundation) idutprobe 收拾前  离下课 82 秒
+2026-12-23 06:43:41.032 Df iDUT[15449:10168] (Foundation) idutprobe 收拾后
+2026-12-23 06:43:41.033 Df iDUT[15449:b6f1] (Foundation) idutprobe 变成 active
+2026-12-23 06:43:41.035 Df iDUT[15449:107bd] (Foundation) idutprobe 收拾后
+2026-12-23 06:43:41.036 Df iDUT[15449:b751] (Foundation) idutprobe 收拾后
+2026-12-23 06:43:41.038 Df iDUT[15449:110c9] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 06:43:41.044 Df iDUT[15449:110c9] (Foundation) idutprobe 收拾后
+2026-12-23 06:44:00.222 Df log[25744:0] [com.apple.log:] log run noninteractively, parent: 1966 (launchd_sim), args: 'log' 'show' '--last' '8m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "idutprobe"'
