@@ -29,8 +29,8 @@ struct ClassCountdown: View {
     }
 }
 
-/// 核心信息都在这个圆环里：上岛后橙色的一圈慢慢走完就上课，上课后换成蓝色，走满就下课。
-/// 两段都由系统自己走，不用应用更新。
+/// 核心信息都在这个圆环里：上岛后橙色的一圈慢慢走完，走到顶上的蓝点就上课；上课后从蓝点开始填蓝色，走满就下课。
+/// 两段叠在一起，都由系统自己走，不用应用更新。
 struct ClassRing: View {
     var alert: ClassAlert
     var hasBegun = false
@@ -44,11 +44,18 @@ struct ClassRing: View {
                 Circle().stroke(Palette.soon.opacity(0.25), lineWidth: 7).padding(3.5)
                 Circle().trim(from: 0, to: 0.86).stroke(Palette.soon, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                     .rotationEffect(.degrees(-90)).padding(3.5)
+                Circle().fill(Palette.lesson).frame(width: 7, height: 7).frame(maxHeight: .infinity, alignment: .top)
             } else {
-                ring(alert.start...max(alert.start, alert.end), countsDown: false, tint: Palette.lesson)
-                if !hasBegun, alert.start.timeIntervalSince(alert.showsAt) > 1 {
-                    ring(alert.showsAt...alert.start, countsDown: true, tint: Palette.soon)
+                ZStack {
+                    ring(alert.start...max(alert.start, alert.end), countsDown: false, tint: Palette.lesson)
+                    if !hasBegun, alert.start.timeIntervalSince(alert.showsAt) > 1 {
+                        // 橙色走完后还剩一个点和淡淡的底，点挖掉，底只在比蓝色亮的地方才看得见。
+                        ring(alert.showsAt...alert.start, countsDown: true, tint: Palette.soon)
+                            .mask { RingStart().fill(style: FillStyle(eoFill: true)) }
+                            .blendMode(.lighten)
+                    }
                 }
+                .compositingGroup()
             }
             if showsTime {
                 ClassCountdown(alert: alert, hasBegun: hasBegun)
@@ -66,10 +73,19 @@ struct ClassRing: View {
     }
 }
 
+/// 整块地方，只挖掉圆环顶上那个点。
+private struct RingStart: Shape {
+    func path(in rect: CGRect) -> Path {
+        let size = min(rect.width, rect.height), dot = size * 0.13
+        var path = Path(rect)
+        path.addEllipse(in: CGRect(x: rect.midX - dot / 2, y: rect.midY - size * 0.447 - dot / 2, width: dot, height: dot))
+        return path
+    }
+}
+
 extension ClassAlert {
     var hours: String { "\(SchoolCalendar.time(start)) – \(SchoolCalendar.time(end))" }
     var place: String { room ?? "地点未公布" }
-
 }
 
 /// 不想看了就收掉。这节课不会再弹出来，下一节照常。
@@ -99,21 +115,6 @@ struct ClassOverRow: View {
             CloseClassButton()
         }
         .font(.subheadline)
-        .foregroundStyle(.white)
-    }
-}
-
-/// 下课一分钟后弹出来的一行。
-struct ClassEndRow: View {
-    var alert: ClassAlert
-
-    var body: some View {
-        HStack {
-            Text(alert.name).fontWeight(.semibold).lineLimit(1)
-            Spacer(minLength: 12)
-            Text("下课了").foregroundStyle(Palette.lesson)
-        }
-        .font(.headline)
         .foregroundStyle(.white)
     }
 }

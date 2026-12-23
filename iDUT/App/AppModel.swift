@@ -82,7 +82,6 @@ final class AppModel {
     private(set) var showsClassIsland = true
     private(set) var classIslandMinutes = ClassAlert.usual
     /// 下课时叫醒应用来收掉，要多占一个名额。
-    private(set) var closesClassIsland = true
     /// 系统里已经排好的课，设置页显示用。
     private(set) var islandWaiting: [ClassAlert] = []
     /// 排不上岛、改用普通通知的课。
@@ -137,7 +136,6 @@ final class AppModel {
         for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
         homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
         showsClassIsland = defaults.object(forKey: Preference.showsClassIsland) as? Bool ?? true
-        closesClassIsland = defaults.object(forKey: Preference.closesClassIsland) as? Bool ?? true
         classIslandMinutes = defaults.object(forKey: Preference.classIslandMinutes) as? Int ?? ClassAlert.usual
         remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
         if let minutes = defaults.array(forKey: Preference.examReminders) as? [Int] { examReminders = minutes.map { ExamReminder(minutes: $0) } }
@@ -371,12 +369,6 @@ final class AppModel {
         scheduleClassIsland()
     }
 
-    func setClosesClassIsland(_ isOn: Bool) {
-        closesClassIsland = isOn
-        defaults.set(isOn, forKey: Preference.closesClassIsland)
-        scheduleClassIsland()
-    }
-
     /// 接下来几天要上岛的课。
     func upcomingClasses(now: Date) -> [ClassAlert] {
         schedule.map { ClassAlert.upcoming(in: $0, minutesBefore: classIslandMinutes, now: now) } ?? []
@@ -392,7 +384,7 @@ final class AppModel {
             // 课表还没读到时先不动，免得把排好的都取消了。
             let isOff = mode == .signedOut || !showsClassIsland
             guard isOff || schedule != nil else { return }
-            let rest = await ClassIsland.sync(isOff ? [] : upcomingClasses(now: .now), closes: closesClassIsland)
+            let rest = await ClassIsland.sync(isOff ? [] : upcomingClasses(now: .now))
             islandWaiting = ClassIsland.waiting
             noticeWaiting = await ClassNotice.schedule(rest)
         }

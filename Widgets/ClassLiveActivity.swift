@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// 课前到点自己上岛。应用在后台时没法准时把它收掉，所以约好下课一分钟后叫醒它来收；没约上的，下课那一刻先把内容清空，等应用下次被叫醒再真正结束。
+/// 课前到点自己上岛。下课那一刻换成“下课了”，一分钟后由应用收掉。应用这时多半睡着，要靠 WakeCall 叫醒。
 struct ClassLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassAttributes.self) { context in
@@ -10,7 +10,6 @@ struct ClassLiveActivity: Widget {
                 .widgetURL(AppLink.timetable.url)
         } dynamicIsland: { context in
             let alert = context.attributes.alert, hasBegun = context.state.hasBegun, isOver = context.isStale
-            let staysAfterEnd = context.state.staysAfterEnd == true
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if !isOver { ClassRing(alert: alert, hasBegun: hasBegun).frame(width: 80, height: 80).padding(.leading, 4) }
@@ -28,20 +27,18 @@ struct ClassLiveActivity: Widget {
                     if isOver { ClassOverRow(alert: alert).padding(.horizontal, 6) }
                 }
             } compactLeading: {
-                if !isOver {
-                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false).frame(width: 22, height: 22)
-                } else if staysAfterEnd {
+                if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
+                } else {
+                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false).frame(width: 22, height: 22)
                 }
             } compactTrailing: {
-                if !isOver || staysAfterEnd {
-                    Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
-                }
+                Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
             } minimal: {
-                if !isOver {
-                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false)
-                } else if staysAfterEnd {
+                if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
+                } else {
+                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false)
                 }
             }
             .keylineTint(isOver ? nil : Palette.lesson)

@@ -52,6 +52,11 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   # later 要看应用关掉以后到点还会不会上岛。
   [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
   sim 60 launch "$device" com.apple.Preferences > /dev/null
+  # 到点弹开的样子只有几秒，连拍几张，留下黑色最多的那张。
+  if [ "$kind" = later ]; then
+    local n; for n in 1 2 3 4 5 6 7 8 9 10; do sim 40 io "$device" screenshot --type=png "out/burst-$n.png" > /dev/null 2>&1; done
+    python3 tools/ci/darkest.py "out/$2.png" out/burst-*.png; note "$2"; return
+  fi
   while [ $# -gt 1 ]; do sleep "$1"; sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1; note "$2"; shift 2; done
 }
 
