@@ -58,7 +58,7 @@ enum ClassIsland {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         if Live.activities.count >= limit { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
-        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 25) }
+        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 32, .now + 60) }
         try request(alert, now: .now)
     }
 

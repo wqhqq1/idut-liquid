@@ -155,7 +155,10 @@ final class AppModel {
 
     func start() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
-        if let trial = defaults.string(forKey: Preference.startClassTrial) { try? await ClassIsland.test(startsNow: trial == "now") }
+        if let trial = defaults.string(forKey: Preference.startClassTrial) {
+            try? await Task.sleep(for: .seconds(2))
+            do { try await ClassIsland.test(startsNow: trial == "now"); NSLog("idutprobe 排上了") } catch { NSLog("idutprobe 没排上 \(error)") }
+        }
         if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
         await restoreSession()
         updateIconMenu()

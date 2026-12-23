@@ -20,9 +20,8 @@ struct IDUTApp: App {
         AppHooks.endClassIsland = { await ClassIslandKeeper.closeShown() }
         // 到点上岛时系统也会在后台启动应用，趁这时把上一节收掉，再重新核对后面的课。
         Task {
-            let isSetUp = UserDefaults.standard.bool(forKey: "probeIsland")
-            if isSetUp { try? await Task.sleep(for: .seconds(2)) }
-            await IslandProbe.run(isSetUp: isSetUp)
+            await ClassIslandKeeper.tidy()
+            model.scheduleClassIsland()
         }
     }
 
