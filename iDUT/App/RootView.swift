@@ -19,7 +19,8 @@ struct RootView: View {
         .sheet(item: $bindable.sheet) { sheet in
             switch sheet {
             case .payCode: PayCodeView()
-            case .recharge: RechargeView()
+            case .recharge: RechargeView(kind: .card)
+            case .network: RechargeView(kind: .network)
             }
         }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }

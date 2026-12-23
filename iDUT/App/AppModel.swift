@@ -14,7 +14,7 @@ enum HomePage: String, Hashable {
 
 /// 从哪里都能弹出来的页面。
 enum AppSheet: String, Identifiable {
-    case payCode, recharge
+    case payCode, recharge, network
     var id: String { rawValue }
 }
 
@@ -78,8 +78,8 @@ final class AppModel {
     var homePath: [HomePage] = []
     var web: WebRoute?
     var sheet: AppSheet?
-    /// 充值按钮自己弹的弹窗开着。
-    var isRecharging = false
+    /// 充值按钮自己弹出来的弹窗，开着哪一个。
+    var recharging: RechargeKind?
     var isSigningIn = false
     /// 一句短提示，几秒后自动消失。
     var notice: String?
@@ -559,15 +559,25 @@ final class AppModel {
         return try? await client.outcome(of: code)
     }
 
-    func rechargeDesk() async throws -> RechargeDesk {
-        guard mode == .signedIn else { return RechargeDesk(holder: studentNumber) }
+    func rechargeDesk(_ kind: RechargeKind) async throws -> RechargeDesk {
+        guard mode == .signedIn else { return .sample(kind) }
         await restoreSession()
-        return try await throughCard { try await self.client.rechargeDesk() }
+        return try await throughCard { kind == .card ? try await self.client.rechargeDesk() : try await self.client.networkDesk() }
+    }
+
+    func networkBalance(_ desk: RechargeDesk) async throws -> String? {
+        guard mode == .signedIn else { return desk.balance }
+        guard let campus = desk.campus else { return nil }
+        return try await throughCard { try await self.client.networkBalance(of: desk.holder, in: campus) }
     }
 
     /// 只开单，不付款。开单失败不自动重来，免得多开。
-    func openRecharge(_ amount: String, by way: PayWay, for holder: String) async throws -> RechargeOrder {
-        try await client.openRecharge(amount, by: way, for: holder)
+    func openRecharge(_ amount: String, by way: PayWay, at desk: RechargeDesk) async throws -> RechargeOrder {
+        guard desk.kind == .network else { return try await client.openRecharge(amount, by: way, for: desk.holder) }
+        // 单子里要带着充之前的余额。顺便确认登录还有效，扣玉兰卡的请求只能发一次。
+        var desk = desk
+        desk.balance = try await networkBalance(desk)
+        return try await client.openNetworkRecharge(amount, by: way, at: desk)
     }
 
     func result(of order: RechargeOrder) async -> RechargeResult {
@@ -751,7 +761,7 @@ final class AppModel {
         case .recharge: present(.recharge)
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
         case .map: openPage("校园地图", SchoolLinks.campusMap)
-        case .network: openPage("网络自助", SchoolLinks.networkHelp)
+        case .network: present(.network)
         case .waterCode:
             show(.card)
             Task { await requestWaterCode() }
@@ -760,9 +770,9 @@ final class AppModel {
 
     /// 充值按钮自己弹的弹窗开着时，最外层弹不出别的，要等它先收起来。
     private func present(_ next: AppSheet) {
-        guard isRecharging else { return sheet = next }
-        guard next != .recharge else { return }
-        isRecharging = false
+        guard let recharging else { return sheet = next }
+        guard next != (recharging == .card ? .recharge : .network) else { return }
+        self.recharging = nil
         Task {
             try? await Task.sleep(for: .milliseconds(700))
             sheet = next
@@ -854,13 +864,13 @@ final class AppModel {
         web = WebRoute(title: "录制中", url: entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage, recorder: await recorder())
     }
 
-    /// 录一次玉兰卡里的某个页面，照着它做原生界面。
-    func recordCardPage(_ page: SchoolLinks.CardPage) async {
+    /// 录一次玉兰卡里的操作，照着它做原生界面。
+    func recordCard() async {
         guard mode == .signedIn else {
             notice = "登录后才能录"
             return
         }
-        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: page, recorder: await recorder())
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
     }
 
     /// 姓名、学号和登录凭据都要先抹掉再存。

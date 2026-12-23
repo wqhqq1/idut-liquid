@@ -1,20 +1,25 @@
 import SwiftUI
 
-/// 原生的充值页面。这里只向学校开单，钱在微信、支付宝或银行那边付。
+/// 原生的充值页面，给玉兰卡和网费共用。这里只向学校开单，钱在微信、支付宝或银行那边付。
+/// 只有用玉兰卡充网费是当场扣卡里的钱，所以要先确认一次。
 ///
 /// 半屏时是系统的液态玻璃弹窗，只放最常用的几样；往上拉满，系统会换成不透明的整页，这时显示全部内容。
 struct RechargeView: View {
+    var kind: RechargeKind
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @AppStorage(Preference.payWay) private var way = PayWay.wechat
+    @AppStorage private var way: PayWay
     @State private var desk: RechargeDesk?
-    @State private var chosen: Int? = 50
+    @State private var chosen: Int?
     @State private var typed = ""
     @State private var problem: SchoolError?
     @State private var step = Step.choosing
     @State private var before: Decimal?
+    /// 用玉兰卡付会当场扣钱，先问一句。
+    @State private var confirms = false
+    @State private var isReadingBalance = false
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
     @State private var web: WebRoute?
@@ -23,6 +28,12 @@ struct RechargeView: View {
 
     /// iPad 的弹窗本来就矮，一半高放不下，直接给够高度。
     private static let half: PresentationDetent = UIDevice.current.userInterfaceIdiom == .pad ? .height(450) : .medium
+
+    init(kind: RechargeKind) {
+        self.kind = kind
+        _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, kind == .card ? Preference.payWay : Preference.networkPayWay)
+        _chosen = State(initialValue: kind == .card ? 50 : 20)
+    }
 
     private enum Step: Equatable {
         case choosing, ordering
@@ -33,17 +44,26 @@ struct RechargeView: View {
         case done(RechargeOrder)
     }
 
-    private var amount: String? { chosen.map(String.init) ?? RechargeDesk.amount(typed) }
-    private var ways: [PayWay] { desk?.ways ?? PayWay.allCases }
-    private var amounts: [Int] { desk?.amounts ?? RechargeDesk.usualAmounts }
+    private var amount: String? { chosen.map(String.init) ?? RechargeDesk.amount(typed, upTo: kind.largest) }
+    private var ways: [PayWay] { desk?.ways ?? kind.ways }
+    private var amounts: [Int] { desk?.amounts ?? kind.usualAmounts }
     private var isExpanded: Bool { detent == .large || sizeClass == .regular }
 
     /// 半屏只放几个常用金额，已经选中的一定在里面。
     private var fewAmounts: [Int] {
-        let usual = amounts.filter { [20, 50, 100].contains($0) }
+        let usual = amounts.filter { (kind == .card ? [20, 50, 100] : [10, 20, 50]).contains($0) }
         let few = usual.isEmpty ? Array(amounts.prefix(3)) : usual
         guard let chosen, !few.contains(chosen) else { return few }
         return (few + [chosen]).sorted()
+    }
+
+    /// 充的那边现在有多少钱。
+    private var balance: String? { kind == .card ? model.balance.value?.amount : desk?.balance }
+
+    /// 用玉兰卡充网费时，卡里的钱够不够。没读到余额就让学校去判断。
+    private var isShort: Bool {
+        guard way.paysAtOnce, let amount = amount.flatMap({ Decimal(string: $0) }), let card = model.balance.value.flatMap({ Decimal(string: $0.amount) }) else { return false }
+        return amount > card
     }
 
     var body: some View {
@@ -53,11 +73,11 @@ struct RechargeView: View {
                 case .choosing, .ordering: form
                 case .paying(let order): status(order, "arrow.up.forward.app.fill", "付完款回到这里", "回来后会自动查结果") { checkButton(order) }
                 case .checking(let order): status(order, nil, "正在查有没有到账", "一般几秒就好") { EmptyView() }
-                case .unsure(let order, let reason): status(order, "clock.badge.questionmark.fill", "还没查到付款", unsureText(reason)) { checkButton(order) }
+                case .unsure(let order, let reason): status(order, "clock.badge.questionmark.fill", order.way.paysAtOnce ? "还不知道充上没有" : "还没查到付款", unsureText(order, reason)) { checkButton(order) }
                 case .done(let order): done(order)
                 }
             }
-            .navigationTitle("充值")
+            .navigationTitle(kind.title)
             .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -65,8 +85,8 @@ struct RechargeView: View {
                 if isExpanded {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu("更多", systemImage: "ellipsis") {
-                            Button("自动充值设置", systemImage: "arrow.triangle.2.circlepath") { web = model.cardRoute("自动充值", .autoRecharge) }
-                            Button("打开网页版", systemImage: "safari") { web = model.cardRoute("充值", .recharge) }
+                            if kind == .card { Button("自动充值设置", systemImage: "arrow.triangle.2.circlepath") { web = model.cardRoute("自动充值", .autoRecharge) } }
+                            Button("打开网页版", systemImage: "safari") { web = model.cardRoute(kind.title, kind == .card ? .recharge : .netPay) }
                         }
                     }
                 }
@@ -95,10 +115,13 @@ struct RechargeView: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: isExpanded ? 24 : 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(isExpanded ? "现在的余额" : "余额").foregroundStyle(.secondary)
-                    Spacer()
-                    if let balance = model.balance.value { BalanceText(amount: balance.amount, size: 28) } else { Text("读取中").foregroundStyle(.secondary) }
+                VStack(spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(kind == .network ? "网费余额" : isExpanded ? "现在的余额" : "余额").foregroundStyle(.secondary)
+                        Spacer()
+                        if let balance, !isReadingBalance { BalanceText(amount: balance, size: 28) } else { Text(balanceNote).foregroundStyle(.secondary) }
+                    }
+                    if let desk, !desk.campuses.isEmpty, isExpanded || desk.campus == nil { campusPicker(desk) }
                 }
                 .padding(.horizontal, isExpanded ? 16 : 4)
                 .padding(.vertical, isExpanded ? 16 : 0)
@@ -111,7 +134,7 @@ struct RechargeView: View {
                     }
                     amountField
                     if chosen == nil, !typed.isEmpty, amount == nil {
-                        Text("填 0.01 到 1000 之间的金额，最多两位小数").font(.footnote).foregroundStyle(Palette.warning)
+                        Text("填 0.01 到 \(String(kind.largest)) 之间的金额，最多两位小数").font(.footnote).foregroundStyle(Palette.warning)
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
@@ -128,6 +151,7 @@ struct RechargeView: View {
                     }
                     .padding(isExpanded ? 6 : 0)
                     .background { surface }
+                    if isShort { Label("玉兰卡里只有 ¥\(model.balance.value?.amount ?? "0")，不够充这么多", systemImage: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(Palette.warning) }
                     if let notice = way.closedNotice(at: AppClock.now) {
                         Label(notice, systemImage: "moon.zzz.fill").font(.footnote).foregroundStyle(.secondary)
                     }
@@ -143,13 +167,28 @@ struct RechargeView: View {
         .safeAreaBar(edge: .bottom) { payButton }
     }
 
+    private var balanceNote: String { problem != nil && !isReadingBalance ? "没读到" : desk != nil && desk?.campus == nil && kind == .network ? "先选校区" : "读取中" }
+
+    private func campusPicker(_ desk: RechargeDesk) -> some View {
+        HStack {
+            Text("校区").foregroundStyle(.secondary)
+            Spacer()
+            Picker("校区", selection: Binding { desk.campus } set: { campus in Task { await move(to: campus) } }) {
+                if desk.campus == nil { Text("请选择").tag(String?.none) }
+                ForEach(desk.campuses) { Text($0.name).tag(String?.some($0.id)) }
+            }
+            .labelsHidden()
+            .disabled(isReadingBalance || step == .ordering)
+        }
+    }
+
     /// 半透明的底，放在玻璃上和不透明的整页上都看得清。
     private var surface: some View { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.fill.tertiary) }
 
     private var amountField: some View {
         HStack {
             Text("¥").font(.title3.weight(.semibold)).foregroundStyle(typed.isEmpty ? .tertiary : .primary)
-            TextField("自己填，最多 1000", text: $typed)
+            TextField("自己填，最多 \(String(kind.largest))", text: $typed)
                 .keyboardType(.decimalPad)
                 .focused($isTyping)
                 .font(.title3.weight(.semibold))
@@ -207,7 +246,7 @@ struct RechargeView: View {
                 wayIcon(option)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(option.title).font(.body.weight(.medium))
-                    Text(option.paysInApp ? "跳到应用里付" : "在银行的网页里付").font(.footnote).foregroundStyle(.secondary)
+                    Text(hint(option)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
@@ -222,6 +261,11 @@ struct RechargeView: View {
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
+    private func hint(_ option: PayWay) -> String {
+        if option.paysAtOnce { return "直接扣卡里的钱" + (model.balance.value.map { "，现在有 ¥\($0.amount)" } ?? "") }
+        return option.paysInApp ? "跳到应用里付" : "在银行的网页里付"
+    }
+
     private func wayIcon(_ option: PayWay) -> some View {
         Image(systemName: option.symbol)
             .font(.system(size: 17, weight: .semibold))
@@ -232,7 +276,7 @@ struct RechargeView: View {
     }
 
     private var payButton: some View {
-        Button { Task { await pay() } } label: {
+        Button { if way.paysAtOnce { confirms = true } else { Task { await pay() } } } label: {
             Group {
                 if step == .ordering { ProgressView() } else { Text(amount.map { "用\(way.title)充 ¥\($0)" } ?? "先填金额").monospacedDigit() }
             }
@@ -244,7 +288,12 @@ struct RechargeView: View {
         .buttonBorderShape(.capsule)
         .tint(Palette.action)
         .controlSize(.large)
-        .disabled(amount == nil || step == .ordering || (desk == nil && model.mode == .signedIn))
+        .disabled(amount == nil || step == .ordering || isShort || isReadingBalance || (model.mode == .signedIn && (desk == nil || kind == .network && balance == nil)))
+        .confirmationDialog("从玉兰卡扣 ¥\(amount ?? "") 充网费？", isPresented: $confirms, titleVisibility: .visible) {
+            Button("扣 ¥\(amount ?? "") 充值") { Task { await pay() } }
+        } message: {
+            Text("点了就会马上扣卡里的钱，不能撤回。")
+        }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
     }
@@ -252,13 +301,29 @@ struct RechargeView: View {
     private func load() async {
         problem = nil
         do {
-            let desk = try await model.rechargeDesk()
+            let desk = try await model.rechargeDesk(kind)
             self.desk = desk
+            // 还没在这里选过的话，用学校记着的上次那种。
+            if kind == .network, UserDefaults.standard.string(forKey: Preference.networkPayWay) == nil, let last = desk.lastWay { way = last }
             if !desk.ways.contains(way), let first = desk.ways.first { way = first }
             if let chosen, !desk.amounts.contains(chosen) { self.chosen = desk.amounts.first }
         } catch is CancellationError {
         } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
         if UserDefaults.standard.bool(forKey: Preference.startPaying) { step = .paying(RechargeOrder(way: .wechat, amount: "50", door: .page(""))) }
+    }
+
+    /// 换个校区，网费余额也要跟着换。
+    private func move(to campus: String?) async {
+        guard let campus, var moved = desk, moved.campus != campus else { return }
+        (moved.campus, moved.balance) = (campus, nil)
+        desk = moved
+        problem = nil
+        isReadingBalance = true
+        defer { isReadingBalance = false }
+        do {
+            desk?.balance = try await model.networkBalance(moved)
+        } catch is CancellationError {
+        } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
     }
 
     // MARK: 付款和查结果
@@ -273,10 +338,12 @@ struct RechargeView: View {
         problem = nil
         step = .ordering
         hasLeft = false
-        before = model.balance.value.flatMap { Decimal(string: $0.amount) }
+        before = balance.flatMap { Decimal(string: $0) }
         do {
-            let order = try await model.openRecharge(amount, by: way, for: desk.holder)
-            if way.paysInApp {
+            let order = try await model.openRecharge(amount, by: way, at: desk)
+            if way.paysAtOnce {
+                if order.door == .paid { await finish(order) } else { await check(order) }
+            } else if way.paysInApp {
                 if await PaymentDoor().open(order.door) {
                     step = .paying(order)
                 } else {
@@ -315,19 +382,26 @@ struct RechargeView: View {
             case .paid: return await finish(order)
             case .pending(let text): reason = text ?? reason
             }
-            await model.refreshBalance()
-            if let before, let now = model.balance.value.flatMap({ Decimal(string: $0.amount) }), now > before { return await finish(order) }
+            await readBalance()
+            if let before, let now = balance.flatMap({ Decimal(string: $0) }), now > before { return await finish(order) }
         }
         step = .unsure(order, reason)
     }
 
+    private func readBalance() async {
+        if kind == .card { return await model.refreshBalance() }
+        if let desk, let balance = try? await model.networkBalance(desk) { self.desk?.balance = balance }
+    }
+
     private func finish(_ order: RechargeOrder) async {
         step = .done(order)
+        if kind == .network { await readBalance() }
         await model.refreshMoney()
     }
 
-    private func unsureText(_ reason: String?) -> String {
-        "没付款的话不会扣钱，这笔单过几分钟自己作废。付过了就再查一次，学校到账有时会慢。" + (reason.map { "\n学校的说明：\($0)" } ?? "")
+    private func unsureText(_ order: RechargeOrder, _ reason: String?) -> String {
+        if order.way.paysAtOnce { return "没收到学校的答复，钱可能已经扣了。先别急着再充，过一会儿再查，或者去玉兰卡的流水里看看。" }
+        return "没付款的话不会扣钱，这笔单过几分钟自己作废。付过了就再查一次，学校到账有时会慢。" + (reason.map { "\n学校的说明：\($0)" } ?? "")
     }
 
     private func checkButton(_ order: RechargeOrder) -> some View {
@@ -335,7 +409,7 @@ struct RechargeView: View {
             Button { Task { await check(order) } } label: { Text("查一下结果").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.action)
-            Button { step = .choosing } label: { Text("没付，重新选").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+            Button { step = .choosing } label: { Text(order.way.paysAtOnce ? "重新选" : "没付，重新选").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
         }
         .buttonBorderShape(.capsule)
         .controlSize(.large)
@@ -369,7 +443,7 @@ struct RechargeView: View {
                     .foregroundStyle(Palette.positive)
                     .padding(.top, isExpanded ? 48 : 8)
                 Text("充好了 ¥\(order.amount)").font(.title2.weight(.bold)).monospacedDigit()
-                if let balance = model.balance.value { Text("余额 ¥\(balance.amount)，学校更新可能慢一会儿").font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
+                if let balance { Text("\(kind == .card ? "余额" : "网费余额") ¥\(balance)，学校更新可能慢一会儿").font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
                 Button { dismiss() } label: { Text("好").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -391,6 +465,7 @@ private extension PayWay {
         case .alipay: "yensign"
         case .unionPay: "wave.3.right"
         case .ccb: "building.columns.fill"
+        case .campusCard: "creditcard.fill"
         }
     }
 
@@ -400,6 +475,7 @@ private extension PayWay {
         case .alipay: Color(red: 0.09, green: 0.44, blue: 0.93)
         case .unionPay: Color(red: 0.80, green: 0.20, blue: 0.22)
         case .ccb: Color(red: 0.10, green: 0.29, blue: 0.60)
+        case .campusCard: Color(red: 0.40, green: 0.31, blue: 0.62)
         }
     }
 }

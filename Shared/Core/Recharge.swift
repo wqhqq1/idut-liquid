@@ -1,10 +1,30 @@
 import Foundation
 
-/// 给玉兰卡充值的付款方式，编号是学校定的。
+/// 钱充到哪里。两种充值的步骤一样，接口和规则不同。
+enum RechargeKind: String, CaseIterable, Codable, Sendable {
+    case card, network
+
+    var title: String { self == .card ? "充值" : "网费充值" }
+    /// 一次最多充多少。
+    var largest: Int { self == .card ? 1000 : 100 }
+    var usualAmounts: [Int] { self == .card ? [10, 20, 30, 50, 100, 200] : [10, 20, 30, 50, 80, 100] }
+    var ways: [PayWay] { self == .card ? [.wechat, .alipay, .unionPay, .ccb] : [.campusCard, .wechat, .alipay, .unionPay, .ccb] }
+}
+
+/// 付款方式。存下来的是这里的编号，发给学校的用 `code(for:)`，同一种方式在两个页面里编号可能不同。
 enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
-    case wechat = "1", alipay = "4", unionPay = "05", ccb = "2"
+    case wechat = "1", alipay = "4", unionPay = "05", ccb = "2", campusCard = "card"
 
     var id: String { rawValue }
+
+    /// 学校定的编号。
+    func code(for kind: RechargeKind) -> String {
+        switch self {
+        case .campusCard: "2"
+        case .ccb: kind == .card ? "2" : "3"
+        default: rawValue
+        }
+    }
 
     var title: String {
         switch self {
@@ -12,13 +32,15 @@ enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
         case .alipay: "支付宝"
         case .unionPay: "云闪付"
         case .ccb: "建行卡"
+        case .campusCard: "玉兰卡"
         }
     }
 
-    /// 微信和支付宝会跳到各自的应用里付款，另外两种在银行的网页里付。
+    /// 微信和支付宝会跳到各自的应用里付款，银行的在它们的网页里付，玉兰卡直接扣卡里的钱。
     var paysInApp: Bool { self == .wechat || self == .alipay }
+    var paysAtOnce: Bool { self == .campusCard }
 
-    var closesAt: String { paysInApp ? "23:50" : "22:50" }
+    var closesAt: String { self == .unionPay || self == .ccb ? "22:50" : "23:50" }
     static let opensAt = "01:00"
 
     /// 学校写明的停用时段，只用来提醒，能不能付由学校的系统决定。
@@ -30,31 +52,81 @@ enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
 
 /// 充值页面上的内容。
 struct RechargeDesk: Equatable, Sendable {
-    /// 充到哪张卡，页面里预填好的学工号。
+    /// 充网费要选校区，三个校区的网费是分开的。
+    struct Campus: Equatable, Hashable, Identifiable, Sendable {
+        var id: String
+        var name: String
+    }
+
+    var kind = RechargeKind.card
+    /// 充到哪张卡或哪个网费账号，页面里预填好的学工号。
     var holder: String
-    var amounts: [Int] = usualAmounts
-    var ways: [PayWay] = PayWay.allCases
+    var amounts: [Int]
+    var ways: [PayWay]
+    // 下面几样只有网费用。
+    var campuses: [Campus] = []
+    var campus: String?
+    /// 网费余额，单位是元。
+    var balance: String?
+    /// 上次在学校网页里用的付款方式。
+    var lastWay: PayWay?
 
-    static let usualAmounts = [10, 20, 30, 50, 100, 200]
-    static let largest: Decimal = 1000
+    init(kind: RechargeKind = .card, holder: String, amounts: [Int]? = nil, ways: [PayWay]? = nil) {
+        (self.kind, self.holder, self.amounts, self.ways) = (kind, holder, amounts ?? kind.usualAmounts, ways ?? kind.ways)
+    }
 
+    /// 玉兰卡充值的网页。
     static func parse(_ page: String) -> RechargeDesk? {
         guard let holder = HTMLInput.value(of: "idserial", in: page), !holder.isEmpty else { return nil }
         var desk = RechargeDesk(holder: holder)
         let amounts = HTMLTag.all("button", in: page).compactMap { $0["value"].flatMap(Int.init) }.filter { $0 > 0 }
         if !amounts.isEmpty { desk.amounts = amounts }
         let offered = Set(HTMLTag.all("input", in: page).filter { $0["name"] == "payWay" }.compactMap { $0["value"] })
-        let ways = PayWay.allCases.filter { offered.contains($0.rawValue) }
+        let ways = desk.kind.ways.filter { offered.contains($0.code(for: .card)) }
         if !ways.isEmpty { desk.ways = ways }
         return desk
     }
 
-    /// 用户填的金额换成学校要的写法。规则和学校网页一致：大于 0，最多 1000，最多两位小数。
-    static func amount(_ text: String) -> String? {
+    /// 网费充值的网页。校区先按学校记的院系猜，上次选过的由 `choose` 换上。
+    static func parseNetwork(_ page: String) -> RechargeDesk? {
+        guard let holder = HTMLInput.value(of: "idserial", in: page), !holder.isEmpty else { return nil }
+        var desk = RechargeDesk(kind: .network, holder: holder)
+        let option = #"(?is)<option\b[^>]*\bvalue\s*=\s*["'](N\w+)["'][^>]*>\s*([^<]+?)\s*</option>"#
+        if let expression = try? NSRegularExpression(pattern: option) {
+            desk.campuses = expression.matches(in: page, range: NSRange(page.startIndex..., in: page)).compactMap { match in
+                guard let id = Range(match.range(at: 1), in: page), let name = Range(match.range(at: 2), in: page) else { return nil }
+                return Campus(id: String(page[id]), name: String(page[name]))
+            }
+        }
+        let department = HTMLInput.value(of: "departnameStr", in: page) ?? ""
+        desk.campus = desk.campuses.first { department.contains($0.name) }?.id
+        let offered = Set(HTMLTag.all("input", in: page).filter { $0["name"] == "pay" }.compactMap { $0["value"] })
+        let ways = desk.kind.ways.filter { offered.contains($0.code(for: .network)) }
+        if !ways.isEmpty { desk.ways = ways }
+        return desk
+    }
+
+    /// 换成学校记着的上次选择。
+    mutating func choose(last info: JSON) {
+        if let campus = info["netlastbind"].string.flatMap({ JSON(text: $0) })?["factorycode"].string, campuses.contains(where: { $0.id == campus }) { self.campus = campus }
+        let code = info["paylastbind"].string.flatMap { JSON(text: $0) }?["netpayWay"].string
+        lastWay = ways.first { $0.code(for: kind) == code }
+    }
+
+    /// 用户填的金额换成学校要的写法。规则和学校网页一致：大于 0，不超过上限，最多两位小数。
+    static func amount(_ text: String, upTo largest: Int = RechargeKind.card.largest) -> String? {
         let text = text.trimmingCharacters(in: .whitespaces)
         guard text.range(of: #"^(0|[1-9]\d*)(\.\d{1,2})?$"#, options: .regularExpression) != nil,
-              let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), value > 0, value <= largest else { return nil }
+              let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), value > 0, value <= Decimal(largest) else { return nil }
         return text
+    }
+
+    /// 元换成分，写法和学校网页的 `yuanToFen` 一致：多出来的小数直接去掉。
+    static func fen(_ yuan: String) -> String {
+        let parts = yuan.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        let cents = parts.count > 1 ? String(parts[1].prefix(2)).padding(toLength: 2, withPad: "0", startingAt: 0) : "00"
+        let text = String((String(parts.first ?? "") + cents).drop { $0 == "0" })
+        return text.isEmpty ? "0" : text
     }
 }
 
@@ -66,6 +138,10 @@ struct RechargeOrder: Equatable, Sendable {
         case address(URL)
         /// 打开这段网页，它会自己提交。
         case page(String)
+        /// 已经从玉兰卡里扣了，不用再去哪里付。
+        case paid
+        /// 扣款的请求发出去了，但没收到学校的答复，扣没扣要看余额。
+        case unknown
     }
 
     var way: PayWay
@@ -129,8 +205,48 @@ extension SchoolClient {
         return desk
     }
 
+    /// 网费充值的页面、上次选的校区和付款方式，还有那个校区的网费余额。
+    func networkDesk() async throws -> RechargeDesk {
+        let page = try await cardPage("/netpay/openNetPay", [("displayflag", "1"), ("id", "29")])
+        guard var desk = RechargeDesk.parseNetwork(page) else { throw SchoolError.unavailable("学校的网费页面变了，暂时读不出来，可以先用网页版") }
+        // 上次的选择读不到也不要紧，还能自己选。
+        if let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder]) { desk.choose(last: last) }
+        if let campus = desk.campus { desk.balance = try await networkBalance(of: desk.holder, in: campus) }
+        return desk
+    }
+
+    func networkBalance(of holder: String, in campus: String) async throws -> String {
+        let result = try await askCard("/channel/queryNetAccBalance", ["netaccno": holder, "factorycode": campus])
+        guard let balance = result["netaccbal"].string else { throw SchoolError.unavailable("学校没有返回网费余额，请稍后重试") }
+        return balance
+    }
+
+    /// 充网费。除了玉兰卡，都只是开单。用玉兰卡会立刻扣卡里的钱，要用户确认过再调用。
+    func openNetworkRecharge(_ amount: String, by way: PayWay, at desk: RechargeDesk) async throws -> RechargeOrder {
+        guard let campus = desk.campus, let balance = desk.balance else { throw SchoolError.unavailable("先选校区，读到网费余额才能充") }
+        let params = [
+            "txamt": amount, "payWay": way.code(for: .network), "idserial": desk.holder, "factorycode": campus,
+            "payorderno": "", "netbalance": RechargeDesk.fen(balance)
+        ]
+        switch way {
+        case .wechat:
+            let result = try await askCard("/wxpay/consumeFromWxToNet", params.merging(["tradetype": "WAP"]) { $1 }, numbers: ["type": 0])
+            guard let address = result["mweb_url"].string.flatMap(URL.init(string:)), address.scheme == "https" else { throw Self.noOrder }
+            return order(way, amount, .address(address), result)
+        case .alipay, .unionPay:
+            let result = try await askCard(way == .alipay ? "/netpay/transferFromAlipay2Net" : "/netpay/transferFromUnionPayNet", params)
+            guard let page = result["htmlpost"].string else { throw Self.noOrder }
+            return order(way, amount, .page(page), result)
+        case .ccb:
+            return RechargeOrder(way: way, amount: amount, door: .page(try form("/netpay/transferFromCcb2Net", params)))
+        case .campusCard:
+            let reply = try await askCardOnce("/netpay/consumeFromYktToNet", params.merging(["paytxamt": amount, "partnerjourno": "", "txdate": ""]) { $1 })
+            return RechargeOrder(way: way, amount: amount, door: reply == nil ? .unknown : .paid)
+        }
+    }
+
     func openRecharge(_ amount: String, by way: PayWay, for holder: String) async throws -> RechargeOrder {
-        let params = ["txamt": amount, "payWay": way.rawValue, "idserial": holder]
+        let params = ["txamt": amount, "payWay": way.code(for: .card), "idserial": holder]
         switch way {
         case .wechat:
             let result = try await askCard("/wxpay/transferFromWx2Card", params.merging(["tradetype": "WAP"]) { $1 }, numbers: ["type": 0])
@@ -142,14 +258,18 @@ extension SchoolClient {
             guard let page = result["htmlpost"].string else { throw Self.noOrder }
             return order(way, amount, .page(page), result)
         case .ccb:
-            // 建行没有单独的接口，学校网页是直接提交表单，银行的网页随后打开。
-            guard let pass = cardPass else { throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录") }
-            let fields = params.merging(["openid": pass.openID]) { $1 }.sorted { $0.key < $1.key }
-            let inputs = fields.map { "<input type=\"hidden\" name=\"\($0.key)\" value=\"\(Self.escape($0.value))\">" }.joined()
-            let page = "<form method=\"post\" action=\"https://card.m.dlut.edu.cn/ccbpay/transferFromCcb2Card\">\(inputs)</form>"
-                + "<script>document.forms[0].submit();</script>"
-            return RechargeOrder(way: way, amount: amount, door: .page(page))
+            return RechargeOrder(way: way, amount: amount, door: .page(try form("/ccbpay/transferFromCcb2Card", params)))
+        case .campusCard:
+            throw SchoolError.unavailable("不能用玉兰卡给玉兰卡充值")
         }
+    }
+
+    /// 建行没有单独的接口，学校网页是直接提交表单，银行的网页随后打开。
+    private func form(_ path: String, _ params: [String: String]) throws -> String {
+        guard let pass = cardPass else { throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录") }
+        let fields = params.merging(["openid": pass.openID]) { $1 }.sorted { $0.key < $1.key }
+        let inputs = fields.map { "<input type=\"hidden\" name=\"\($0.key)\" value=\"\(Self.escape($0.value))\">" }.joined()
+        return "<form method=\"post\" action=\"https://card.m.dlut.edu.cn\(path)\">\(inputs)</form><script>document.forms[0].submit();</script>"
     }
 
     private static let noOrder = SchoolError.unavailable("学校没有返回付款地址，请稍后重试，或打开网页版")

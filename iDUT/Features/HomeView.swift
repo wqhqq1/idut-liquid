@@ -142,6 +142,8 @@ private struct HomeHeader: View {
     @ViewBuilder private func chip(_ action: QuickAction) -> some View {
         if action.target == .app(.recharge) {
             RechargeButton { Label(action.title, systemImage: action.symbol) }
+        } else if action.target == .app(.network) {
+            RechargeButton(kind: .network) { Label(action.title, systemImage: action.symbol) }
         } else {
             let isWater = action.target == .app(.waterCode)
             Button(action.title, systemImage: action.symbol) {

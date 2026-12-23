@@ -12,7 +12,7 @@ sim 400 install "$phone" "$app" || sim 400 install "$phone" "$app" || exit 1
 args=(-AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES)
 # 第一次打开很慢，先热一下。
 sim 180 launch "$phone" "$bundle" "${args[@]}" > /dev/null; sleep 15
-sim 60 launch --terminate-running-process "$phone" "$bundle" "${args[@]}" -startMorph YES > /dev/null
+sim 60 launch --terminate-running-process "$phone" "$bundle" "${args[@]}" -startMorph card > /dev/null
 sleep 1
 xcrun simctl io "$phone" recordVideo --codec h264 --force "$out/morph.mp4" & recorder=$!
 sleep 11; kill -INT $recorder; wait $recorder

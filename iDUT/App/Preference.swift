@@ -10,6 +10,7 @@ enum Preference {
     static let homeActions = "homeActions"
     static let alwaysShowsLockBalance = "alwaysShowsLockBalance"
     static let payWay = "payWay"
+    static let networkPayWay = "networkPayWay"
     static let remindsExams = "remindsExams"
     static let examReminders = "examReminders"
     static let clientID = "clientID"

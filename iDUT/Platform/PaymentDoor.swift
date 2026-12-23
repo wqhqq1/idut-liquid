@@ -22,6 +22,8 @@ final class PaymentDoor: NSObject {
             return await wait(15) { self.load(url) } == .opened
         case .page(let html):
             return await wait(15) { self.web.loadHTMLString(html, baseURL: URL(string: SchoolClient.rechargePage)) } == .opened
+        case .paid, .unknown:
+            return true
         }
     }
 

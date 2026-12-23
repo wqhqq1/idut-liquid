@@ -47,13 +47,13 @@ struct ProfileView: View {
                         LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
                     }
                     Section {
-                        Button("录一次网费充值", systemImage: "record.circle") { Task { await model.recordCardPage(.netPay) } }
+                        Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCard() } }
                         if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
                         NavigationLink { SportsReadHistory() } label: { Label("体育打卡读取记录", systemImage: "figure.run") }
                     } header: {
                         Text("诊断")
                     } footer: {
-                        Text("录网费时会自动进入“网费充值”。选好金额，把微信和支付宝各点一次，跳过去就返回，不用付款，再点“结束记录”。")
+                        Text("还想把玉兰卡里哪一页做成原生的，就录一次：进到那一页，点一遍要用的按钮，不用真付款，再点“结束记录”。")
                     }
                     Section {
                         NavigationLink("关于") { AboutView() }

@@ -41,6 +41,9 @@ prepare() { # 设备
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  shot "$phone" 50-net 09:20 -demo YES -startSheet network
+  shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
+  shot "$phone" 52-net-dark 20:10 -demo YES -startSheet network -startExpanded YES -appearance dark
   shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
   shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
   shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
@@ -108,6 +111,7 @@ pad_shots() {
   shot "$pad" 25-ipad-signin 17:30 -startSignIn YES
   WAIT=14 shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
   WAIT=9 shot "$pad" 28-ipad-recharge 09:20 -demo YES -startSheet recharge
+  WAIT=9 shot "$pad" 30-ipad-net 09:20 -demo YES -startSheet network
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
   # 不带任何参数，和用户第一次打开一样，应该马上弹出通知权限。
   sim 60 launch --terminate-running-process "$pad" "$bundle" > /dev/null; sleep 8

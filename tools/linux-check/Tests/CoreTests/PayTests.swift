@@ -58,7 +58,7 @@ final class PayTests: XCTestCase {
         let desk = try await signedIn().rechargeDesk()
         XCTAssertEqual(desk, RechargeDesk(holder: "2099&1", amounts: [10, 300], ways: [.wechat, .alipay, .unionPay]))
         XCTAssertNil(RechargeDesk.parse("<body></body>"))
-        XCTAssertEqual(RechargeDesk.parse(#"<input name="idserial" value="1">"#)?.amounts, RechargeDesk.usualAmounts)
+        XCTAssertEqual(RechargeDesk.parse(#"<input name="idserial" value="1">"#)?.amounts, RechargeKind.card.usualAmounts)
     }
 
     func testAmountFollowsSchoolRules() {
@@ -93,6 +93,72 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(card.sent.last?.body["query"].string, "openid=OPEN%2FID%2B1%3D&partnerjourno=000111&returnurl=AB%2BC%2F1%3D")
         let unknown = try await client.result(of: bank)
         XCTAssertEqual(unknown, .pending(nil))
+    }
+
+    let networkPage = """
+    <body class="bdbg"><input id="openid" value="OPEN/ID+1=" type="hidden"><select id="factorycode"><option value="">请选择校区</option>
+    <option value="N001" schoolid="">凌水主校区</option> <option schoolid="" value="N002"> 开发区校区 </option><option value="N003">盘锦校区</option></select>
+    <input placeholder="网费账号" id="idserial" value="2099" readonly="" type="text"> <input readonly="" type="number" value="88.80" id="balance">
+    <input class="fr" id="pay6" name="pay" type="radio" value="05"><input checked="" id="pay2" name="pay" type="radio" value="2"> <input id="pay3" name="pay" type="radio" value="3">
+    <input id="pay1" name="pay" type="radio" value="1"> <input id="pay4" name="pay" type="radio" value="4"><input id="departnameStr" value="某学院,开发区校区" type="hidden"></body>
+    """
+
+    func testReadsNetworkDesk() async throws {
+        card.pages["/netpay/openNetPay"] = networkPage
+        card.replies["/myaccount/querywechatUserLastInfo"] = #"{"success":true,"resultData":{"netlastbind":"{\"factorycode\":\"N001\"}","paylastbind":"{\"cardpayWay\":\"4\",\"netpayWay\":\"2\"}"}}"#
+        card.replies["/channel/queryNetAccBalance"] = #"{"success":true,"message":"CORE10008","resultData":{"netaccbal":"36.5"}}"#
+        let desk = try await signedIn().networkDesk()
+        XCTAssertEqual(desk.campuses.map(\.name), ["凌水主校区", "开发区校区", "盘锦校区"])
+        XCTAssertEqual([desk.holder, desk.campus, desk.balance], ["2099", "N001", "36.5"]); XCTAssertEqual(desk.lastWay, .campusCard)
+        XCTAssertEqual(desk.ways, [.campusCard, .wechat, .alipay, .unionPay, .ccb]); XCTAssertEqual(desk.amounts.last, 100)
+        XCTAssertEqual(JSON.encode(card.sent.last!.body.raw!), #"{"factorycode":"N001","netaccno":"2099","openid":"OPEN/ID+1="}"#)
+        // 没有上次的记录时，按学校记的院系猜校区。
+        XCTAssertEqual(RechargeDesk.parseNetwork(networkPage)?.campus, "N002"); XCTAssertNil(RechargeDesk.parseNetwork("<body></body>"))
+        XCTAssertNil(RechargeDesk.amount("100.01", upTo: RechargeKind.network.largest)); XCTAssertEqual(RechargeDesk.amount("100", upTo: RechargeKind.network.largest), "100")
+        for (yuan, fen) in ["36.5": "3650", "0.05": "5", "0.5": "50", "12": "1200", "12.": "1200", "7.129": "712", "0.00": "0", "0": "0", "": "0"] { XCTAssertEqual(RechargeDesk.fen(yuan), fen, yuan) }
+    }
+
+    func testOpensNetworkOrdersTheWayThePageDoes() async throws {
+        card.replies["/wxpay/consumeFromWxToNet"] = #"{"success":true,"resultData":{"partnerjourno":"000333","mweb_url":"https://wx.tenpay.com/a?b=1","returnurl":"R="}}"#
+        card.replies["/netpay/transferFromAlipay2Net"] = #"{"success":true,"resultData":{"partnerjourno":"000444","htmlpost":"<form></form>","returnurl":"R"}}"#
+        let client = try await signedIn()
+        var desk = RechargeDesk(kind: .network, holder: "2099")
+        do { _ = try await client.openNetworkRecharge("20", by: .wechat, at: desk); XCTFail("没选校区不能开单") } catch {}
+        (desk.campus, desk.balance) = ("N001", "36.50")
+        let wechat = try await client.openNetworkRecharge("20", by: .wechat, at: desk)
+        XCTAssertEqual(wechat, RechargeOrder(way: .wechat, amount: "20", door: .address(URL(string: "https://wx.tenpay.com/a?b=1")!), serial: "000333", returnURL: "R="))
+        XCTAssertEqual(
+            JSON.encode(card.sent.last!.body.raw!),
+            #"{"factorycode":"N001","idserial":"2099","netbalance":"3650","openid":"OPEN/ID+1=","payorderno":"","payWay":"1","tradetype":"WAP","txamt":"20","type":0}"#
+        )
+        let alipay = try await client.openNetworkRecharge("20", by: .alipay, at: desk)
+        XCTAssertEqual(alipay.serial, "000444")
+        let bank = try await client.openNetworkRecharge("20", by: .ccb, at: desk)
+        guard case .page(let page) = bank.door else { return XCTFail() }
+        XCTAssertTrue(page.contains("/netpay/transferFromCcb2Net") && page.contains(#"name="payWay" value="3""#) && page.contains(#"name="netbalance" value="3650""#))
+    }
+
+    /// 用玉兰卡付会当场扣钱，出什么错都不能再发一次。
+    func testPaysFromCardOnlyOnce() async throws {
+        let path = "/netpay/consumeFromYktToNet", client = try await signedIn()
+        var desk = RechargeDesk(kind: .network, holder: "2099")
+        (desk.campus, desk.balance) = ("N001", "0.5")
+        func sent() -> Int { card.log.filter { $0 == "POST " + path }.count }
+
+        card.replies[path] = #"{"success":true,"message":"CORE10008","resultData":null}"#
+        let paid = try await client.openNetworkRecharge("20", by: .campusCard, at: desk)
+        XCTAssertEqual(paid.door, .paid); XCTAssertEqual(sent(), 1)
+        XCTAssertEqual(
+            JSON.encode(card.sent.last!.body.raw!),
+            #"{"factorycode":"N001","idserial":"2099","netbalance":"50","openid":"OPEN/ID+1=","partnerjourno":"","payorderno":"","paytxamt":"20","payWay":"2","txamt":"20","txdate":""}"#
+        )
+        card.replies[path] = #"{"success":false,"message":"余额不足"}"#
+        do { _ = try await client.openNetworkRecharge("20", by: .campusCard, at: desk); XCTFail() }
+        catch { XCTAssertEqual(error as? SchoolError, .unavailable("余额不足")) }
+        XCTAssertEqual(sent(), 2)
+        card.replies[path] = "<html>登录</html>"
+        let unknown = try await client.openNetworkRecharge("20", by: .campusCard, at: desk)
+        XCTAssertEqual(unknown.door, .unknown); XCTAssertEqual(sent(), 3, "没有明确的答复也不重发")
     }
 
     func testReadsPaymentResult() {
@@ -137,5 +203,6 @@ final class PayTests: XCTestCase {
         XCTAssertNotNil(PayWay.wechat.closedNotice(at: at(0, 59))); XCTAssertNil(PayWay.wechat.closedNotice(at: at(1, 0)))
         XCTAssertNil(PayWay.wechat.closedNotice(at: at(23, 50))); XCTAssertNotNil(PayWay.alipay.closedNotice(at: at(23, 51)))
         XCTAssertNil(PayWay.ccb.closedNotice(at: at(22, 50))); XCTAssertNotNil(PayWay.unionPay.closedNotice(at: at(22, 51)))
+        XCTAssertNil(PayWay.campusCard.closedNotice(at: at(23, 50)))
     }
 }

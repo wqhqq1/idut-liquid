@@ -38,3 +38,14 @@ enum SampleData {
         )
     }
 }
+
+extension RechargeDesk {
+    static func sample(_ kind: RechargeKind) -> RechargeDesk {
+        var desk = RechargeDesk(kind: kind, holder: "")
+        if kind == .network {
+            desk.campuses = [Campus(id: "N001", name: "凌水主校区"), Campus(id: "N002", name: "开发区校区"), Campus(id: "N003", name: "盘锦校区")]
+            (desk.campus, desk.balance) = ("N001", "36.50")
+        }
+        return desk
+    }
+}

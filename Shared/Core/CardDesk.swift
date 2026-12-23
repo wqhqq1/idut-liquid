@@ -100,6 +100,15 @@ extension SchoolClient {
         return reply["resultData"]
     }
 
+    /// 会直接扣钱的请求用这个：只发一次，没收到明确的答复也不重发，免得扣两次。
+    /// 返回空就是发出去了但不知道办没办成；学校明确说没办成时抛出错误。
+    func askCardOnce(_ path: String, _ params: [String: String]) async throws -> JSON? {
+        let pass = try await enterCard()
+        guard let reply = try? await sendToCard(path, params, numbers: [:], pass: pass) else { return nil }
+        guard reply["success"].bool == true else { throw SchoolError.unavailable(reply["message"].string ?? "学校没有办成，也没说原因") }
+        return reply["resultData"]
+    }
+
     /// 返回完整的回应。
     func replyFromCard(_ path: String, _ params: [String: String], numbers: [String: Int] = [:]) async throws -> JSON {
         try await withCardPass { pass in try await sendToCard(path, params, numbers: numbers, pass: pass) }
