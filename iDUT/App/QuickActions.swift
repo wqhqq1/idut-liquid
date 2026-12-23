@@ -4,7 +4,7 @@ import UserNotifications
 
 /// 应用自带的常用功能。首页顶上的按钮和长按图标的菜单都用它。
 enum AppAction: String, CaseIterable {
-    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network, traffic
+    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network, traffic, electricity, power
 
     var title: String {
         switch self {
@@ -19,6 +19,8 @@ enum AppAction: String, CaseIterable {
         case .map: "校园地图"
         case .network: "网费"
         case .traffic: "校园网流量"
+        case .electricity: "电费"
+        case .power: "用电情况"
         }
     }
 
@@ -35,6 +37,8 @@ enum AppAction: String, CaseIterable {
         case .map: "map.fill"
         case .network: "wifi"
         case .traffic: "gauge.with.dots.needle.50percent"
+        case .electricity: "bolt.fill"
+        case .power: "chart.bar.xaxis"
         }
     }
 }
@@ -58,7 +62,7 @@ enum ActionPlace: CaseIterable {
 
     var usual: [String] {
         let actions: [AppAction] = switch self {
-        case .home: [.payCode, .waterCode, .recharge, .sports, .grades, .map, .network]
+        case .home: [.payCode, .waterCode, .recharge, .sports, .grades, .map, .network, .electricity]
         case .icon: [.payCode, .waterCode, .timetable, .card]
         }
         return actions.map { QuickAction.id(of: $0) }
@@ -137,12 +141,19 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 
-    /// 点考试提醒打开考试安排，点上课提醒打开课表。
+    /// 点考试提醒打开考试安排，点上课提醒打开课表，点余额不足打开对应的充值。
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let isClass = response.notification.request.identifier.hasPrefix(ClassNotice.prefix)
-        QuickActionRelay.shared.pending = QuickAction.id(of: isClass ? .timetable : .exams)
+        let id = response.notification.request.identifier
+        let action: AppAction = if id.hasPrefix(ClassNotice.prefix) { .timetable } else if id.hasPrefix(LowAlarm.prefix) {
+            switch Bill(rawValue: String(id.dropFirst(LowAlarm.prefix.count))) {
+            case .network: .network
+            case .electricity: .electricity
+            default: .recharge
+            }
+        } else { .exams }
+        QuickActionRelay.shared.pending = QuickAction.id(of: action)
         completionHandler()
     }
 }

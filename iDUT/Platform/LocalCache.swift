@@ -4,7 +4,7 @@ import Foundation
 /// 不含任何凭据，设备锁屏时由系统加密，退出登录会全部删掉。
 /// 课表例外，开机解锁过一次就能读：锁着屏时系统也会叫醒应用，要靠它往后排课前上岛。小组件那份课表也是这样存的。
 struct LocalCache: Sendable {
-    enum Key: String, CaseIterable, Sendable { case timetable, ownCourses, exams, balance, services, trades, waterCode, sports, sportsHistory, network, usage }
+    enum Key: String, CaseIterable, Sendable { case timetable, ownCourses, exams, balance, services, trades, waterCode, sports, sportsHistory, network, usage, electricity }
 
     struct Entry<Value: Codable>: Codable {
         var savedAt: Date

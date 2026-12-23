@@ -17,10 +17,12 @@ struct NetworkWidget: Widget {
         var usage: NetworkUsage?
         var fee: String?
         var offersRecharge: Bool
+        var limits: LowLimits
 
         init(_ snapshot: WidgetSnapshot?, _ options: NetworkOptions = NetworkOptions(), at date: Date = .now) {
             (self.date, usage, fee) = (date, snapshot?.usage, snapshot?.networkBalance)
-            offersRecharge = NetworkUsage.offersRecharge(fee, always: options.showsRecharge, whenLow: options.showsWhenLow, at: date)
+            limits = snapshot?.limits ?? LowLimits()
+            offersRecharge = NetworkUsage.offersRecharge(fee, always: options.showsRecharge, whenLow: options.showsWhenLow, at: date, within: limits.networkDays)
         }
 
         static func sample(_ options: NetworkOptions = NetworkOptions()) -> Entry {
@@ -49,7 +51,7 @@ private struct NetworkEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        NetworkWidgetContent(usage: entry.usage, fee: entry.fee, offersRecharge: entry.offersRecharge, now: entry.date, family: family)
+        NetworkWidgetContent(usage: entry.usage, fee: entry.fee, offersRecharge: entry.offersRecharge, limits: entry.limits, now: entry.date, family: family)
             .containerBackground(for: .widget) { Color(uiColor: .secondarySystemGroupedBackground) }
             .widgetURL(AppLink.network.url)
     }

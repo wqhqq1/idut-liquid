@@ -14,6 +14,7 @@ struct IDUTApp: App {
         AppHooks.refreshBalance = { await model.refreshBalanceFromWidget() }
         AppHooks.refreshSports = { await model.refreshSportsFromWidget() }
         AppHooks.refreshNetwork = { await model.refreshNetworkFromWidget() }
+        AppHooks.refreshElectricity = { await model.refreshElectricityFromWidget() }
         AppHooks.refreshWidgets = { try await model.refreshWidgetsFromShortcut() }
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.toggleWaterCode = { try await model.toggleWaterCodeFromWidget() }

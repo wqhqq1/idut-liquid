@@ -6,13 +6,14 @@ import Foundation
 /// 只有第一种算自动更新。每个小组件在自己的文件里记时间，互相不会覆盖。
 struct ReloadLog: Sendable {
     enum Source: String, CaseIterable, Sendable {
-        case balance, sports, network
+        case balance, sports, network, electricity
 
         var title: String {
             switch self {
             case .balance: "余额"
             case .sports: "体育打卡"
             case .network: "校园网"
+            case .electricity: "电费"
             }
         }
     }

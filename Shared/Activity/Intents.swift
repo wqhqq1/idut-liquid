@@ -8,6 +8,7 @@ enum AppHooks {
     static var refreshBalance: (() async -> Void)?
     static var refreshSports: (() async -> Void)?
     static var refreshNetwork: (() async -> Void)?
+    static var refreshElectricity: (() async -> Void)?
     static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
     static var toggleWaterCode: (() async throws -> Void)?
@@ -46,6 +47,18 @@ struct RefreshNetworkIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.refreshNetwork?()
+        ReloadLog().askedByPerson()
+        return .result()
+    }
+}
+
+struct RefreshElectricityIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "刷新剩余电量"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.refreshElectricity?()
         ReloadLog().askedByPerson()
         return .result()
     }

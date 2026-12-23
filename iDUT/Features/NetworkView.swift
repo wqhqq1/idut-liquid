@@ -79,12 +79,12 @@ struct NetworkView: View {
     }
 
     private func money(_ fee: String, _ now: Date) -> some View {
-        let isLow = NetworkUsage.isLow(fee, at: now)
+        let isLow = model.isLow(.network)
         return VStack(spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("网费余额").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                    BalanceText(amount: fee, size: 30)
+                    BalanceText(amount: fee, size: 30, low: isLow ? Palette.warning : nil)
                 }
                 Spacer()
                 RechargeButton(kind: .network) { Text("充值").font(.body.weight(.semibold)).padding(.horizontal, 6) }

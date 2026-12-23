@@ -136,6 +136,74 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot(network: first).keepingNewer(from: WidgetSnapshot(network: old)).network, first)
     }
 
+    // MARK: 电费
+
+    private let electricPage = """
+    <body><input id="openid" type="hidden" value="OPEN/ID+1="><select id="factorycode"><option value="">请选择校区</option>
+    <option value="E002" schoolid="">凌水主校区</option><option value="E001" schoolid="">开发区校区</option><option value="E003" schoolid="1">盘锦校区</option></select>
+    <input id="idserial" type="hidden" value="2099"><input name="pay" value="05"><input name="pay" value="2"><input name="pay" value="3"><input name="pay" value="1"><input name="pay" value="4"></body>
+    """
+    private let meterReply = #"{"success":true,"message":"成功","resultData":{"comAddress":"000000000001","piplineName":"示例楼","roomName":"312","remaining":"64.80"}}"#
+
+    func testReadsElectricityPage() async throws {
+        card.pages["/elepay/openElePay"] = electricPage
+        card.replies["/myaccount/querywechatUserLastInfo"] = #"{"success":true,"resultData":{"elelastbind":"{\"factorycode\":\"E002\"}","paylastbind":"{\"elepayWay\":\"2\"}"}}"#
+        card.replies["/business/queryEleInfoByIdserialNew"] = meterReply
+        let desk = try await signedIn().electricityDesk()
+        XCTAssertEqual(desk.campuses.map(\.id), ["E002", "E001", "E003"]); XCTAssertEqual(desk.lastWay, .campusCard)
+        XCTAssertEqual([desk.holder, desk.campus, desk.balance, desk.meter, desk.room], ["2099", "E002", "64.80", "000000000001", "示例楼 312"])
+        XCTAssertEqual(desk.ways, [.campusCard, .wechat, .alipay, .unionPay, .ccb])
+        XCTAssertEqual(JSON.encode(card.sent.last!.body.raw!), #"{"factorycode":"E002","idserial":"2099","openid":"OPEN/ID+1=","xqh":"01"}"#)
+    }
+
+    /// 小组件只要剩余电量：知道校区就只问一次；没有绑定宿舍时两个校区都问过再说查不到。
+    func testReadsElectricityLeft() async throws {
+        card.replies["/myaccount/querywechatUserLastInfo"] = #"{"success":true,"resultData":{}}"#
+        card.replies["/business/queryEleInfoByIdserialNew"] = meterReply
+        let client = try await signedIn(), now = Fixture.date(2026, 12, 23, 15, 0)
+        let first = try await client.electricity(in: nil, now: now)
+        XCTAssertEqual(first, Electricity(left: "64.80", campus: "E002", room: "示例楼 312", readAt: now))
+        let count = card.sent.count
+        _ = try await client.electricity(in: "E002", now: now)
+        XCTAssertEqual(card.sent.count, count + 1)
+        card.replies["/business/queryEleInfoByIdserialNew"] = #"{"success":true,"resultData":{}}"#
+        do { _ = try await client.electricity(in: nil, now: now); XCTFail("没有绑定宿舍不能当成 0 度") } catch SchoolError.unavailable(let text) { XCTAssertTrue(text.contains("宿舍")) }
+        XCTAssertEqual(card.sent.suffix(2).map { $0.body["factorycode"].string }, ["E002", "E001"])
+        let old = Electricity(left: "1", campus: "E002", readAt: now.addingTimeInterval(-60))
+        XCTAssertEqual(WidgetSnapshot(electricity: old).keepingNewer(from: WidgetSnapshot(electricity: first)).electricity, first)
+    }
+
+    func testOpensElectricityOrdersTheWayThePageDoes() async throws {
+        card.replies["/wxpay/consumeFromWxToEle"] = #"{"success":true,"resultData":{"partnerjourno":"000333","mweb_url":"https://wx.tenpay.com/a?b=1","returnurl":"R="}}"#
+        card.replies["/elepay/transferFromAlipay2Ele"] = #"{"success":true,"resultData":{"partnerjourno":"000444","htmlpost":"<form></form>","returnurl":"R"}}"#
+        card.replies["/elepay/consumeFromYktToEle"] = #"{"success":true,"message":"成功","resultData":null}"#
+        let client = try await signedIn()
+        var desk = RechargeDesk(kind: .electricity, holder: "2099")
+        do { _ = try await client.openElectricRecharge("20", by: .wechat, at: desk); XCTFail("没查到电表不能开单") } catch {}
+        (desk.campus, desk.balance, desk.meter) = ("E002", "64.80", "000000000001")
+        let wechat = try await client.openElectricRecharge("20", by: .wechat, at: desk)
+        XCTAssertEqual(wechat, RechargeOrder(way: .wechat, amount: "20", door: .address(URL(string: "https://wx.tenpay.com/a?b=1")!), serial: "000333", returnURL: "R="))
+        XCTAssertEqual(
+            JSON.encode(card.sent.last!.body.raw!),
+            #"{"comAddress":"000000000001","factorycode":"E002","idserial":"2099","isnewfactory":1,"openid":"OPEN/ID+1=","payorderno":"","payWay":"1","roomid":"请选择房间","tradetype":"WAP","txamt":"20","type":0}"#
+        )
+        let alipay = try await client.openElectricRecharge("20", by: .alipay, at: desk)
+        XCTAssertEqual(alipay.door, .page("<form></form>")); XCTAssertEqual(card.sent.last?.body["payWay"].string, "4")
+        // 用玉兰卡是当场扣钱，只发一次。
+        let count = card.sent.count
+        let paid = try await client.openElectricRecharge("20", by: .campusCard, at: desk)
+        XCTAssertEqual(paid.door, .paid); XCTAssertEqual(card.sent.count, count + 1)
+        XCTAssertEqual(
+            JSON.encode(card.sent.last!.body.raw!),
+            #"{"comAddress":"000000000001","factorycode":"E002","idserial":"2099","isnewfactory":1,"openid":"OPEN/ID+1=","payorderno":"","paytxamt":"20","payWay":"2","roomid":"请选择房间","txamt":"20","txdate":""}"#
+        )
+        let bank = try await client.openElectricRecharge("20", by: .ccb, at: desk)
+        guard case .page(let form) = bank.door else { return XCTFail("建行要给一段表单") }
+        XCTAssertTrue(form.contains("/elepay/transferFromCcb2Ele") && form.contains(#"name="payWay" value="3""#) && form.contains(#"name="isnewfactory" value="1""#))
+        desk.campus = "E003"
+        do { _ = try await client.openElectricRecharge("20", by: .wechat, at: desk); XCTFail("盘锦要在网页里选房间") } catch {}
+    }
+
     func testOpensNetworkOrdersTheWayThePageDoes() async throws {
         card.replies["/wxpay/consumeFromWxToNet"] = #"{"success":true,"resultData":{"partnerjourno":"000333","mweb_url":"https://wx.tenpay.com/a?b=1","returnurl":"R="}}"#
         card.replies["/netpay/transferFromAlipay2Net"] = #"{"success":true,"resultData":{"partnerjourno":"000444","htmlpost":"<form></form>","returnurl":"R"}}"#

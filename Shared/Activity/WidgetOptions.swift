@@ -2,7 +2,7 @@ import AppIntents
 
 /// 玉兰卡小组件上能放的按钮。
 enum WidgetButton: String, AppEnum {
-    case nothing, payCode, waterCode, recharge, networkFee
+    case nothing, payCode, waterCode, recharge, networkFee, electricity
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "按钮"
     static let caseDisplayRepresentations: [WidgetButton: DisplayRepresentation] = [
@@ -10,7 +10,8 @@ enum WidgetButton: String, AppEnum {
         .payCode: "付款码",
         .waterCode: "用水码",
         .recharge: "玉兰卡充值",
-        .networkFee: "网费充值"
+        .networkFee: "网费充值",
+        .electricity: "电费充值"
     ]
 
     /// 按顺序留下要显示的，重复选的只留一个。
@@ -68,6 +69,26 @@ struct NetworkOptions: WidgetConfigurationIntent {
     var showsRecharge: Bool
 
     @Parameter(title: "网费快用完时自动显示", default: true)
+    var showsWhenLow: Bool
+
+    static var parameterSummary: some ParameterSummary {
+        Summary {
+            \.$showsRecharge
+            \.$showsWhenLow
+        }
+    }
+}
+
+/// 长按电费小组件点“编辑小组件”时能改的。
+struct ElectricityOptions: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "电费小组件"
+    static let description = IntentDescription("选什么时候显示电费充值按钮。")
+    static let isDiscoverable = false
+
+    @Parameter(title: "显示充值按钮", default: true)
+    var showsRecharge: Bool
+
+    @Parameter(title: "电快用完时自动显示", default: true)
     var showsWhenLow: Bool
 
     static var parameterSummary: some ParameterSummary {

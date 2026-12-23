@@ -33,6 +33,8 @@ struct HomeView: View {
                 case .exams: ExamsView()
                 case .card: CardView()
                 case .network: NetworkView()
+                case .electricity: ElectricityView()
+                case .lowBalance: LowBalanceView()
                 case .widgets: WidgetGuide()
                 case .shortcuts: QuickActionEditor(place: .icon)
                 case .homeActions: QuickActionEditor(place: .home)
@@ -119,6 +121,7 @@ struct HomeView: View {
         case .balance: BalanceTile(now: now)
         case .exams: NextExamTile(now: now)
         case .network: NetworkTile(now: now)
+        case .electricity: ElectricityTile(now: now)
         case .sports: SportsTile(now: now)
         case .services: PinnedSection()
         }
@@ -174,6 +177,8 @@ private struct HomeHeader: View {
             RechargeButton { Label(action.title, systemImage: action.symbol) }
         } else if action.target == .app(.network) {
             RechargeButton(kind: .network) { Label(action.title, systemImage: action.symbol) }
+        } else if action.target == .app(.electricity) {
+            RechargeButton(kind: .electricity) { Label(action.title, systemImage: action.symbol) }
         } else {
             let isWater = action.target == .app(.waterCode), closes = isWater && model.isWaterShown
             Button(closes ? "关闭用水码" : action.title, systemImage: closes ? "xmark" : action.symbol) {
@@ -347,7 +352,7 @@ private struct BalanceTile: View {
                 Label("玉兰卡", systemImage: "creditcard.fill").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if let balance = model.balance.value {
-                    BalanceText(amount: balance.amount, size: 30)
+                    BalanceText(amount: balance.amount, size: 30, low: model.isLow(.card) ? Palette.warning : nil)
                     Text("今日支出 " + spent).font(.subheadline.weight(.medium)).monospacedDigit()
                     Text(updateLine(model.balance, now: now)).font(.caption).foregroundStyle(.secondary)
                 } else {
@@ -422,7 +427,12 @@ private struct NetworkTile: View {
                     PaceBar(usage: usage, now: now)
                     pair(Text(usage.isOver ? "已用 \(NetworkUsage.text(usage.usedGB)) GB" : "每天还能用 \(NetworkUsage.text(usage.dailyGB(at: now))) GB")) {
                         if let fee = model.networkBalance {
-                            Text(NetworkFeeText.line(fee, now: now)).foregroundStyle(NetworkUsage.isLow(fee, at: now) ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
+                            let isLow = model.isLow(.network)
+                            HStack(spacing: 4) {
+                                Text(NetworkFeeText.line(fee, now: now))
+                                if isLow { LowMark(size: 14) }
+                            }
+                            .foregroundStyle(isLow ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
                         }
                     }
                     .font(.subheadline.weight(.medium))
@@ -453,6 +463,43 @@ private struct NetworkTile: View {
         if model.usage.isLoading { return "读取中" }
         if model.usage.error != nil { return "没读到" }
         return model.usage.value == nil ? "还没读过" : "新的一月，等更新"
+    }
+}
+
+private struct ElectricityTile: View {
+    var now: Date
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationLink(value: HomePage.electricity) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("电费", systemImage: "bolt.fill").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Spacer()
+                    if model.electricity.value != nil { Text(model.electricity.isLoading ? "正在更新" : updateLine(model.electricity, now: now)).font(.caption).foregroundStyle(.secondary) }
+                }
+                if let power = model.electricity.value {
+                    let use = PowerUse(model.powerReadings, now: now), isLow = model.isLow(.electricity)
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 16))
+                    layout {
+                        VStack(alignment: .leading, spacing: 6) {
+                            PowerFigure(power: power, size: 30, isLow: isLow)
+                            Text([PowerText.days(power, use), PowerText.perDay(use)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        PowerBars(use: use, tint: isLow ? Palette.warning : Palette.power).frame(width: 104, height: 48)
+                    }
+                } else {
+                    Text(model.electricity.isLoading ? "读取中" : model.electricity.error == nil ? "还没读过" : "没读到").font(.title3.weight(.semibold))
+                    if !model.electricity.isLoading, model.electricity.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            .animation(.smooth, value: model.electricity.value)
+            .card()
+        }
+        .buttonStyle(PressScale())
+        .accessibilityElement(children: .combine)
     }
 }
 

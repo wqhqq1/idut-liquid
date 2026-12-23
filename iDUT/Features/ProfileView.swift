@@ -39,6 +39,7 @@ struct ProfileView: View {
                         NavigationLink { ExamReminderView() } label: {
                             LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
                         }
+                        NavigationLink { LowBalanceView() } label: { LabeledContent("余额不足提醒", value: model.notifiesLow ? "开" : "关") }
                     }
                     Section("内容更新时间") {
                         updated("课表", model.timetable.updatedAt)
@@ -47,12 +48,12 @@ struct ProfileView: View {
                         updated("交易流水", model.trades.updatedAt)
                         updated("服务列表", model.services.updatedAt)
                         if model.usage.updatedAt != nil { updated("校园网流量", model.usage.updatedAt) }
+                        if model.electricity.updatedAt != nil { updated("剩余电量", model.electricity.updatedAt) }
                         if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
                         if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
                         LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
                     }
                     Section {
-                        Button("录一次电费充值", systemImage: "record.circle") { Task { await model.recordElectricity() } }
                         Button("录一次网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
                         Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCard() } }
                         if model.isRecordingPages {
@@ -62,10 +63,10 @@ struct ProfileView: View {
                     } header: {
                         Text("诊断")
                     } footer: {
-                        Text("想把哪一页做成原生的，就录一次。电费充值进去后，选好楼和房间，看到剩余的电，再点一个金额和付款方式；网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
+                        Text("想把哪一页做成原生的，就录一次。网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
                     }
                     Section {
-                        NavigationLink("关于") { AboutView() }
+                        NavigationLink { AboutView() } label: { LabeledContent("关于", value: AboutView.version) }
                         Button(model.mode == .demo ? "退出演示" : "退出登录", role: .destructive) { confirmsSignOut = true }
                             .confirmationDialog(
                                 model.mode == .demo ? "退出演示？" : "退出登录？", isPresented: $confirmsSignOut, titleVisibility: .visible
@@ -157,8 +158,15 @@ private struct WidgetReadStatus: View {
 }
 
 struct AboutView: View {
+    /// 比如 0.8.7（29）。括号里是第几次打包。
+    static let version: String = {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "?")（\(info["CFBundleVersion"] as? String ?? "?")）"
+    }()
+
     var body: some View {
         List {
+            Section { LabeledContent("当前版本", value: Self.version).monospacedDigit() }
             Section {
                 Text("这是个人自用的非官方客户端，与大连理工大学没有隶属关系。数据都来自学校自己的系统，学校改接口后可能会失效。")
             }

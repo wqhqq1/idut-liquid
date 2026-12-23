@@ -135,7 +135,7 @@ private struct MagnoliaCard: View {
                 Text("玉兰卡").font(.headline)
                 Spacer()
                 if let balance = model.balance.value {
-                    BalanceText(amount: balance.amount, size: 42)
+                    BalanceText(amount: balance.amount, size: 42, low: model.isLow(.card) ? Palette.warningOnArt : nil)
                 } else {
                     Text(model.balance.isLoading ? "正在读取余额" : "余额没读到").font(.title2.weight(.semibold))
                 }

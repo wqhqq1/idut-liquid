@@ -1,6 +1,6 @@
 /// 首页上的卡片，用户可以自己加减和排序。
 enum HomeCard: String, CaseIterable, Identifiable, Sendable {
-    case today, balance, exams, network, sports, services
+    case today, balance, exams, network, electricity, sports, services
 
     var id: String { rawValue }
 
@@ -10,6 +10,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
         case .balance: "玉兰卡"
         case .exams: "考试"
         case .network: "校园网"
+        case .electricity: "电费"
         case .sports: "体育打卡"
         case .services: "常用服务"
         }
@@ -21,6 +22,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
         case .balance: "creditcard.fill"
         case .exams: "pencil.and.list.clipboard"
         case .network: "wifi"
+        case .electricity: "bolt.fill"
         case .sports: "figure.run"
         case .services: "square.grid.2x2.fill"
         }
@@ -50,5 +52,13 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
     static func parse(_ names: [String]?) -> [HomeCard] {
         guard let names else { return allCases }
         return names.reduce(into: []) { found, name in if let card = HomeCard(rawValue: name), !found.contains(card) { found.append(card) } }
+    }
+
+    /// 名单是以前存的，后来新做的卡片补进去一次，放在相近的那张后面。以后用户移走了就不再补。
+    static func adding(_ new: HomeCard, after near: HomeCard, to cards: [HomeCard]) -> [HomeCard] {
+        guard !cards.contains(new) else { return cards }
+        var cards = cards
+        cards.insert(new, at: cards.firstIndex(of: near).map { $0 + 1 } ?? cards.count)
+        return cards
     }
 }

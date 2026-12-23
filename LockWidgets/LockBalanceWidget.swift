@@ -30,7 +30,7 @@ private struct LockBalanceEntryView: View {
             if let cover = entry.cover {
                 CoveredBalance(family: family, cover: cover)
             } else {
-                BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, now: entry.date, family: family)
+                BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, limits: entry.limits, now: entry.date, family: family)
             }
         }
         .containerBackground(for: .widget) { Color.clear }

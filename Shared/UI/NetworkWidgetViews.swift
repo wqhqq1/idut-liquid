@@ -66,6 +66,7 @@ struct NetworkWidgetContent: View {
     var fee: String?
     /// 放不放充值按钮。锁屏上没有。
     var offersRecharge = true
+    var limits: LowLimits?
     var now: Date
     var family: WidgetFamily
 
@@ -100,7 +101,7 @@ struct NetworkWidgetContent: View {
                 HStack(spacing: 6) {
                     VStack(alignment: .leading, spacing: 1) {
                         if let fee {
-                            feeText("网费 ¥\(fee)", fee)
+                            feeText("网费 ¥\(fee)")
                             faint([NetworkUsage.days(for: fee, from: now).map { "够 \($0) 天" }, time(usage)].compactMap { $0 }.joined(separator: " · "))
                         } else {
                             faint(updated(usage))
@@ -110,7 +111,7 @@ struct NetworkWidgetContent: View {
                     recharge
                 }
             } else {
-                if let fee { feeText(NetworkFeeText.line(fee, now: now), fee) }
+                if let fee { feeText(NetworkFeeText.line(fee, now: now)) }
                 faint(updated(usage))
             }
         }
@@ -142,7 +143,7 @@ struct NetworkWidgetContent: View {
                     if let projected = usage.projectedGB { part("月底预计", "chart.line.uptrend.xyaxis", "\(NetworkUsage.text(projected)) GB") }
                     if let fee, !offersRecharge {
                         part("网费", "yensign.circle.fill", "¥\(fee)").privacySensitive()
-                        if let day = NetworkUsage.lastDay(for: fee, from: now) { part("够用到", "hourglass", SchoolCalendar.monthDay(day), isLow: NetworkUsage.isLow(fee, at: now)) }
+                        if let day = NetworkUsage.lastDay(for: fee, from: now) { part("够用到", "hourglass", SchoolCalendar.monthDay(day), isLow: isLow) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -150,7 +151,7 @@ struct NetworkWidgetContent: View {
                     HStack(spacing: 6) {
                         if let fee {
                             VStack(alignment: .leading, spacing: 1) {
-                                feeText("网费 ¥\(fee)", fee)
+                                feeText("网费 ¥\(fee)")
                                 if let day = NetworkUsage.lastDay(for: fee, from: now) { faint("够用到 " + SchoolCalendar.monthDay(day)) }
                             }
                         }
@@ -175,12 +176,15 @@ struct NetworkWidgetContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func feeText(_ text: String, _ fee: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(NetworkUsage.isLow(fee, at: now) ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
-            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            .privacySensitive()
+    private var isLow: Bool { fee.map { NetworkUsage.isLow($0, at: now, within: (limits ?? LowLimits()).networkDays) } ?? false }
+
+    private func feeText(_ text: String) -> some View {
+        HStack(spacing: 3) {
+            Text(text).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            if isLow { LowMark(size: 11) }
+        }
+        .foregroundStyle(isLow ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
+        .privacySensitive()
     }
 
     private func faint(_ text: String) -> some View {
@@ -189,7 +193,7 @@ struct NetworkWidgetContent: View {
 
     /// 底色用半透明的：桌面调成着色或透明时，系统只留透明度，实色底会把字盖住。
     private var recharge: some View {
-        let isLow = fee.map { NetworkUsage.isLow($0, at: now) } ?? false, tint = isLow ? Palette.warning : PaceBar.calm
+        let tint = isLow ? Palette.warning : PaceBar.calm
         return RechargeLink(link: .networkFee, tint: tint, fill: tint.opacity(0.16))
     }
 

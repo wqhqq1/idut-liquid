@@ -54,7 +54,7 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   sim 60 launch "$device" com.apple.Preferences > /dev/null
   # 到点弹开的样子只有几秒，连拍几张，留下黑色最多的那张。
   if [ "$kind" = later ]; then
-    local n; for n in 1 2 3 4 5 6 7 8 9 10; do sim 40 io "$device" screenshot --type=png "out/burst-$n.png" > /dev/null 2>&1; done
+    local n; for n in $(seq 1 18); do sim 40 io "$device" screenshot --type=png "out/burst-$n.png" > /dev/null 2>&1; sleep 1; done
     python3 tools/ci/darkest.py "out/$2.png" out/burst-*.png; note "$2"; return
   fi
   while [ $# -gt 1 ]; do sleep "$1"; sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1; note "$2"; shift 2; done
@@ -65,6 +65,12 @@ phone_shots() {
   # 刚开机时第一次画灵动岛要等十几秒。
   island "$phone" now 22 68-island-compact 110 69-island-in-class
   island "$phone" later 9 70-island-expanded
+  shot "$phone" 77-buttons-electricity 09:20 -demo YES -startPage widgets -startWidgetButtons electricity
+  shot "$phone" 73-electricity 09:20 -demo YES -startPage electricity
+  shot "$phone" 74-electricity-dark 20:10 -demo YES -startPage electricity -appearance dark
+  shot "$phone" 75-electricity-recharge 09:20 -demo YES -startSheet electricity
+  shot "$phone" 76-electricity-recharge-full 09:20 -demo YES -startSheet electricity -startExpanded YES
+  shot "$phone" 78-low-balance 09:20 -demo YES -startPage lowBalance
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 62-net-loading 09:20 -demo YES -startSheet network -startLoading YES
   shot "$phone" 63-net-loading-full 09:20 -demo YES -startSheet network -startLoading YES -startExpanded YES

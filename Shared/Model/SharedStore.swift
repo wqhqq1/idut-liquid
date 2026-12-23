@@ -1,6 +1,6 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表、余额、当天支出的合计、网费余额、本月流量和体育打卡次数，不含用水码、姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额、当天支出的合计、网费余额、本月流量、剩余电量和体育打卡次数，不含用水码、姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
@@ -9,6 +9,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var sports: SportsCount?
     var network: NetworkFee?
     var usage: NetworkUsage?
+    var electricity: Electricity?
     var isDemo = false
     var waterNotice: WaterNotice?
     /// 用水码正放在灵动岛上，到这个时间失效。没在岛上时为空。只记时间，不记码。
@@ -17,6 +18,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var lockBalanceShownUntil: Date?
     /// 用户选了锁屏余额一直显示。
     var alwaysShowsLockBalance: Bool?
+    /// 少到什么程度算不足，要不要发通知。
+    var limits: LowLimits?
+    var notifiesLow: Bool?
 
     /// 小组件的内容过了这么久就算旧了，请系统再来要一次。
     ///
@@ -63,6 +67,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }
         if let network = other.network, network.readAt > self.network?.readAt ?? .distantPast { merged.network = network }
         if let usage = other.usage, usage.readAt > self.usage?.readAt ?? .distantPast { merged.usage = usage }
+        if let electricity = other.electricity, electricity.readAt > self.electricity?.readAt ?? .distantPast { merged.electricity = electricity }
         merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged
     }

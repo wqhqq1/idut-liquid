@@ -1,10 +1,16 @@
 import Foundation
 
-/// 钱充到哪里。两种充值的步骤一样，接口和规则不同。
+/// 钱充到哪里。三种充值的步骤一样，接口和规则不同。
 enum RechargeKind: String, CaseIterable, Codable, Sendable {
-    case card, network
+    case card, network, electricity
 
-    var title: String { self == .card ? "充值" : "网费充值" }
+    var title: String {
+        switch self {
+        case .card: "充值"
+        case .network: "网费充值"
+        case .electricity: "电费充值"
+        }
+    }
     /// 一次最多充多少。
     var largest: Int { self == .card ? 1000 : 100 }
     var usualAmounts: [Int] { self == .card ? [10, 20, 30, 50, 100, 200] : [10, 20, 30, 50, 80, 100] }
@@ -52,7 +58,7 @@ enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
 
 /// 充值页面上的内容。
 struct RechargeDesk: Equatable, Sendable {
-    /// 充网费要选校区，三个校区的网费是分开的。
+    /// 充网费和电费要选校区，三个校区是分开的。
     struct Campus: Equatable, Hashable, Identifiable, Sendable {
         var id: String
         var name: String
@@ -63,11 +69,14 @@ struct RechargeDesk: Equatable, Sendable {
     var holder: String
     var amounts: [Int]
     var ways: [PayWay]
-    // 下面几样只有网费用。
+    // 下面几样只有网费和电费用。
     var campuses: [Campus] = []
     var campus: String?
-    /// 网费余额，单位是元。
+    /// 网费余额，单位是元。充电费时是剩余电量，单位是度。
     var balance: String?
+    /// 电表号和是哪间宿舍，只有电费用。
+    var meter: String?
+    var room: String?
     /// 上次在学校网页里用的付款方式。
     var lastWay: PayWay?
 
@@ -89,29 +98,41 @@ struct RechargeDesk: Equatable, Sendable {
 
     /// 网费充值的网页。校区先按学校记的院系猜，上次选过的由 `choose` 换上。
     static func parseNetwork(_ page: String) -> RechargeDesk? {
+        guard var desk = parse(page, as: .network, campusPrefix: "N") else { return nil }
+        let department = HTMLInput.value(of: "departnameStr", in: page) ?? ""
+        desk.campus = desk.campuses.first { department.contains($0.name) }?.id
+        return desk
+    }
+
+    /// 电费充值的网页。电量和电表要另外查。
+    static func parseElectricity(_ page: String) -> RechargeDesk? { parse(page, as: .electricity, campusPrefix: "E") }
+
+    /// 两个网页的排法一样，校区编号的开头不同。
+    private static func parse(_ page: String, as kind: RechargeKind, campusPrefix: String) -> RechargeDesk? {
         guard let holder = HTMLInput.value(of: "idserial", in: page), !holder.isEmpty else { return nil }
-        var desk = RechargeDesk(kind: .network, holder: holder)
-        let option = #"(?is)<option\b[^>]*\bvalue\s*=\s*["'](N\w+)["'][^>]*>\s*([^<]+?)\s*</option>"#
+        var desk = RechargeDesk(kind: kind, holder: holder)
+        let option = #"(?is)<option\b[^>]*\bvalue\s*=\s*["']("# + campusPrefix + #"\w+)["'][^>]*>\s*([^<]+?)\s*</option>"#
         if let expression = try? NSRegularExpression(pattern: option) {
             desk.campuses = expression.matches(in: page, range: NSRange(page.startIndex..., in: page)).compactMap { match in
                 guard let id = Range(match.range(at: 1), in: page), let name = Range(match.range(at: 2), in: page) else { return nil }
                 return Campus(id: String(page[id]), name: String(page[name]))
             }
         }
-        let department = HTMLInput.value(of: "departnameStr", in: page) ?? ""
-        desk.campus = desk.campuses.first { department.contains($0.name) }?.id
         let offered = Set(HTMLTag.all("input", in: page).filter { $0["name"] == "pay" }.compactMap { $0["value"] })
-        let ways = desk.kind.ways.filter { offered.contains($0.code(for: .network)) }
+        let ways = desk.kind.ways.filter { offered.contains($0.code(for: kind)) }
         if !ways.isEmpty { desk.ways = ways }
         return desk
     }
 
     /// 换成学校记着的上次选择。
     mutating func choose(last info: JSON) {
-        if let campus = info["netlastbind"].string.flatMap({ JSON(text: $0) })?["factorycode"].string, campuses.contains(where: { $0.id == campus }) { self.campus = campus }
-        let code = info["paylastbind"].string.flatMap { JSON(text: $0) }?["netpayWay"].string
+        let names = kind == .electricity ? (campus: "elelastbind", way: "elepayWay") : (campus: "netlastbind", way: "netpayWay")
+        if let campus = info[names.campus].string.flatMap({ JSON(text: $0) })?["factorycode"].string, campuses.contains(where: { $0.id == campus }) { self.campus = campus }
+        let code = info["paylastbind"].string.flatMap { JSON(text: $0) }?[names.way].string
         lastWay = ways.first { $0.code(for: kind) == code }
     }
+
+    mutating func fill(_ found: ElectricMeter) { (balance, meter, room) = (found.left, found.number, found.room) }
 
     /// 用户填的金额换成学校要的写法。规则和学校网页一致：大于 0，不超过上限，最多两位小数。
     static func amount(_ text: String, upTo largest: Int = RechargeKind.card.largest) -> String? {
@@ -288,16 +309,16 @@ extension SchoolClient {
     }
 
     /// 建行没有单独的接口，学校网页是直接提交表单，银行的网页随后打开。
-    private func form(_ path: String, _ params: [String: String]) throws -> String {
+    func form(_ path: String, _ params: [String: String]) throws -> String {
         guard let pass = cardPass else { throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录") }
         let fields = params.merging(["openid": pass.openID]) { $1 }.sorted { $0.key < $1.key }
         let inputs = fields.map { "<input type=\"hidden\" name=\"\($0.key)\" value=\"\(Self.escape($0.value))\">" }.joined()
         return "<form method=\"post\" action=\"https://card.m.dlut.edu.cn\(path)\">\(inputs)</form><script>document.forms[0].submit();</script>"
     }
 
-    private static let noOrder = SchoolError.unavailable("学校没有返回付款地址，请稍后重试，或打开网页版")
+    static let noOrder = SchoolError.unavailable("学校没有返回付款地址，请稍后重试，或打开网页版")
 
-    private func order(_ way: PayWay, _ amount: String, _ door: RechargeOrder.Door, _ result: JSON) -> RechargeOrder {
+    func order(_ way: PayWay, _ amount: String, _ door: RechargeOrder.Door, _ result: JSON) -> RechargeOrder {
         RechargeOrder(way: way, amount: amount, door: door, serial: result["partnerjourno"].string, returnURL: result["returnurl"].string)
     }
 

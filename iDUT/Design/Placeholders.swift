@@ -17,22 +17,24 @@ struct Breathing: ViewModifier {
 struct BalanceSlot: View {
     var amount: String?
     var size: CGFloat
+    var unit = MoneyUnit.yuan
+    var low: Color?
     /// 没有数字可显示时写的话。为空就是还在读。
     var note: String?
 
     private static let sample = "00.00"
 
     var body: some View {
-        BalanceText(amount: Self.sample, size: size)
+        BalanceText(amount: Self.sample, size: size, unit: unit)
             .hidden()
             .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
                 Group {
                     if let amount {
-                        BalanceText(amount: amount, size: size)
+                        BalanceText(amount: amount, size: size, unit: unit, low: low)
                     } else if let note {
                         Text(note).foregroundStyle(.secondary)
                     } else {
-                        BalanceText(amount: Self.sample, size: size).redacted(reason: .placeholder).modifier(Breathing()).accessibilityLabel("正在读取")
+                        BalanceText(amount: Self.sample, size: size, unit: unit).redacted(reason: .placeholder).modifier(Breathing()).accessibilityLabel("正在读取")
                     }
                 }
                 .fixedSize()

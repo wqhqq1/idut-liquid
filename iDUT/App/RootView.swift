@@ -21,6 +21,7 @@ struct RootView: View {
             case .payCode: PayCodeView()
             case .recharge: RechargeView(kind: .card)
             case .network: RechargeView(kind: .network)
+            case .electricity: RechargeView(kind: .electricity)
             }
         }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }

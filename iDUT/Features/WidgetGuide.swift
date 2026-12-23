@@ -20,7 +20,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。\n\n长按已经放好的玉兰卡或校园网小组件，点“编辑小组件”，可以选充值这些按钮。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量、电量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。\n\n长按已经放好的玉兰卡、校园网或电费小组件，点“编辑小组件”，可以选充值这些按钮。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -30,6 +30,7 @@ struct WidgetGuide: View {
                             tile(.systemSmall) { sports(.systemSmall, now) }
                         }
                         tile(.systemMedium) { network(.systemMedium, now) }
+                        tile(.systemMedium) { electricity(.systemMedium, now) }
                         tile(.systemMedium) { sports(.systemMedium, now) }
                         tile(.systemMedium) { schedule(.systemMedium, now) }
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
@@ -52,6 +53,10 @@ struct WidgetGuide: View {
                             HStack(spacing: 14) {
                                 network(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 network(.accessoryCircular, now).frame(width: 64, height: 64).frame(maxWidth: 160)
+                            }
+                            HStack(spacing: 14) {
+                                electricity(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                                electricity(.accessoryCircular, now).frame(width: 64, height: 64).frame(maxWidth: 160)
                             }
                         }
                         .padding(.vertical, 18)
@@ -102,7 +107,7 @@ struct WidgetGuide: View {
     }
 
     private func balance(_ family: WidgetFamily, _ now: Date) -> some View {
-        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, network: model.network.value, now: now, family: family)
+        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, network: model.network.value, electricity: model.electricity.value, limits: model.lowLimits, now: now, family: family)
     }
 
     private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {
@@ -120,7 +125,11 @@ struct WidgetGuide: View {
     }
 
     private func network(_ family: WidgetFamily, _ now: Date) -> some View {
-        NetworkWidgetContent(usage: model.usage.value, fee: model.networkBalance, now: now, family: family)
+        NetworkWidgetContent(usage: model.usage.value, fee: model.networkBalance, limits: model.lowLimits, now: now, family: family)
+    }
+
+    private func electricity(_ family: WidgetFamily, _ now: Date) -> some View {
+        ElectricityWidgetContent(power: model.electricity.value, readings: model.powerReadings, isLow: model.isLow(.electricity), now: now, family: family)
     }
 
     private func tile<Content: View>(_ family: WidgetFamily, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {
@@ -148,6 +157,18 @@ private struct WidgetButtonSamples: View {
                 }
                 tile(338) { network("3.20", offers: true, .systemMedium) }
                 tile(338) { network("36.50", offers: false, .systemMedium) }
+            } else if kind == "electricity" {
+                HStack(spacing: 14) {
+                    tile(158) { electricity("64.80", .systemSmall) }
+                    tile(158) { electricity("8.20", .systemSmall) }
+                }
+                tile(338) { electricity("64.80", .systemMedium) }
+                tile(338) { electricity("8.20", .systemMedium) }
+                HStack(spacing: 14) {
+                    tile(158) { electricity("128.60", .systemSmall, offers: false, isNew: true) }
+                    tile(158, art: true) { low(.systemSmall) }
+                }
+                tile(338, art: true) { low(.systemMedium) }
             } else {
                 tile(338, art: true) { balance([.payCode, .waterCode, .recharge, .networkFee]) }
                 tile(338, art: true) { balance([.payCode, .waterCode, .recharge], showsWater: true) }
@@ -161,12 +182,28 @@ private struct WidgetButtonSamples: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// 刚开始记的那天没有用量。
+    private func electricity(_ left: String, _ family: WidgetFamily, offers: Bool = true, isNew: Bool = false) -> some View {
+        ElectricityWidgetContent(
+            power: Electricity(left: left, campus: "E002", readAt: now), readings: isNew ? [] : SampleData.readings(now: now), isLow: left == "8.20",
+            offersRecharge: offers, now: now, family: family
+        )
+    }
+
+    /// 三样都不足时的玉兰卡小组件。
+    private func low(_ family: WidgetFamily) -> some View {
+        BalanceWidgetContent(
+            balance: CardBalance(amount: "12.30"), readAt: now, spending: SampleData.spending(now: now), network: NetworkFee(amount: "3.20", campus: "N001", readAt: now),
+            electricity: Electricity(left: "8.20", campus: "E002", readAt: now), buttons: [.payCode, .waterCode, .networkFee, .electricity], now: now, family: family
+        )
+    }
+
     private func network(_ fee: String, offers: Bool, _ family: WidgetFamily) -> some View {
         NetworkWidgetContent(usage: SampleData.usage(now: now), fee: fee, offersRecharge: offers, now: now, family: family)
     }
 
     private func balance(_ buttons: [WidgetButton], _ family: WidgetFamily = .systemMedium, showsRecharge: Bool = true, showsWater: Bool = false) -> some View {
-        BalanceWidgetContent(balance: SampleData.balance, readAt: now, spending: SampleData.spending(now: now), network: SampleData.network(now: now), showsWater: showsWater, buttons: buttons, showsRecharge: showsRecharge, now: now, family: family)
+        BalanceWidgetContent(balance: SampleData.balance, readAt: now, spending: SampleData.spending(now: now), network: SampleData.network(now: now), electricity: SampleData.electricity(now: now), showsWater: showsWater, buttons: buttons, showsRecharge: showsRecharge, now: now, family: family)
     }
 
     private func tile<Content: View>(_ width: CGFloat, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {

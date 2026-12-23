@@ -16,6 +16,11 @@ enum Palette {
     static let positive = dynamic(light: UIColor(red: 0, green: 0.44, blue: 0.31, alpha: 1),
                                   dark: UIColor(red: 0.38, green: 0.86, blue: 0.62, alpha: 1))
 
+    /// 画着玉兰的深色卡面上，余额不足时的字色。
+    static let warningOnArt = Color(red: 1, green: 0.80, blue: 0.42)
+    /// 电费用的绿色。
+    static let power = dynamic(light: UIColor(red: 0.16, green: 0.50, blue: 0.22, alpha: 1), dark: UIColor(red: 0.45, green: 0.83, blue: 0.46, alpha: 1))
+
     struct Tint: Hashable {
         var hue: Double
 

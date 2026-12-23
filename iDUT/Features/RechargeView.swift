@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 原生的充值页面，给玉兰卡和网费共用。这里只向学校开单，钱在微信、支付宝或银行那边付。
-/// 只有用玉兰卡充网费是当场扣卡里的钱，所以要先确认一次。
+/// 原生的充值页面，给玉兰卡、网费和电费共用。这里只向学校开单，钱在微信、支付宝或银行那边付。
+/// 只有用玉兰卡充网费和电费是当场扣卡里的钱，所以要先确认一次。
 ///
 /// 半屏时是系统的液态玻璃弹窗，只放最常用的几样；往上拉满，系统会换成不透明的整页，这时显示全部内容。
 struct RechargeView: View {
@@ -33,9 +33,17 @@ struct RechargeView: View {
 
     init(kind: RechargeKind) {
         self.kind = kind
-        _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, kind == .card ? Preference.payWay : Preference.networkPayWay)
+        _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, Self.wayKey(kind))
         _chosen = State(initialValue: kind == .card ? 50 : 20)
         _isReadingBalance = State(initialValue: kind == .card)
+    }
+
+    private static func wayKey(_ kind: RechargeKind) -> String {
+        switch kind {
+        case .card: Preference.payWay
+        case .network: Preference.networkPayWay
+        case .electricity: Preference.electricPayWay
+        }
     }
 
     private enum Step: Equatable {
@@ -61,7 +69,7 @@ struct RechargeView: View {
         return (few + [chosen]).sorted()
     }
 
-    /// 充的那边现在有多少钱。
+    /// 充的那边现在有多少钱，电费是还剩多少度。
     private var balance: String? { kind == .card ? model.balance.value?.amount : desk?.balance }
 
     /// 用玉兰卡充网费时，卡里的钱够不够。没读到余额就让学校去判断。
@@ -90,7 +98,7 @@ struct RechargeView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu("更多", systemImage: "ellipsis") {
                             if kind == .card { Button("自动充值设置", systemImage: "arrow.triangle.2.circlepath") { web = model.cardRoute("自动充值", .autoRecharge) } }
-                            Button("打开网页版", systemImage: "safari") { web = model.cardRoute(kind.title, kind == .card ? .recharge : .netPay) }
+                            Button("打开网页版", systemImage: "safari") { web = model.cardRoute(kind.title, kind.page) }
                         }
                     }
                 }
@@ -117,9 +125,17 @@ struct RechargeView: View {
             VStack(alignment: .leading, spacing: isExpanded ? 24 : 14) {
                 VStack(spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(kind == .network ? "网费余额" : isExpanded ? "现在的余额" : "余额").foregroundStyle(.secondary)
+                        Text(kind == .card && isExpanded ? "现在的余额" : kind.balanceTitle).foregroundStyle(.secondary)
                         Spacer()
-                        BalanceSlot(amount: isReadingBalance ? nil : balance, size: 28, note: balanceNote)
+                        BalanceSlot(amount: isReadingBalance ? nil : balance, size: 28, unit: kind.unit, low: model.isLow(kind.bill) ? Palette.warning : nil, note: balanceNote)
+                    }
+                    if isExpanded, kind == .electricity {
+                        HStack {
+                            Text("宿舍").foregroundStyle(.secondary)
+                            Spacer()
+                            Text(desk?.room ?? model.electricity.value?.room ?? "正在查")
+                        }
+                        .frame(minHeight: 34)
                     }
                     if showsCampus { campusPicker }
                 }
@@ -171,14 +187,17 @@ struct RechargeView: View {
     private var balanceNote: String? {
         if isReadingBalance { return nil }
         if problem != nil { return "没读到" }
-        return kind == .network && desk != nil && desk?.campus == nil ? "先选校区" : nil
+        return kind != .card && desk != nil && desk?.campus == nil ? "先选校区" : nil
     }
 
     /// 半屏时只有还不知道校区才问。这一行出不出现，在读之前就定下来。
     private var showsCampus: Bool {
-        guard kind == .network, desk?.campuses.isEmpty != true else { return false }
-        return isExpanded || asksCampus ?? (model.network.value?.campus == nil)
+        guard kind != .card, desk?.campuses.isEmpty != true else { return false }
+        return isExpanded || asksCampus ?? needsCampus
     }
+
+    /// 电费会自己把校区找出来，只有网费第一次要问。
+    private var needsCampus: Bool { kind == .network && model.knownCampus(kind) == nil }
 
     private var campusPicker: some View {
         HStack {
@@ -325,8 +344,8 @@ struct RechargeView: View {
         .buttonBorderShape(.capsule)
         .tint(Palette.action)
         .controlSize(.large)
-        .disabled(amount == nil || step == .ordering || isShort || isReadingBalance || (model.mode == .signedIn && (desk == nil || kind == .network && balance == nil)))
-        .confirmationDialog("从玉兰卡扣 ¥\(amount ?? "") 充网费？", isPresented: $confirms, titleVisibility: .visible) {
+        .disabled(amount == nil || step == .ordering || isShort || isReadingBalance || (model.mode == .signedIn && (desk == nil || kind != .card && balance == nil)))
+        .confirmationDialog("从玉兰卡扣 ¥\(amount ?? "") \(kind.verb)？", isPresented: $confirms, titleVisibility: .visible) {
             Button("扣 ¥\(amount ?? "") 充值") { Task { await payFromCard() } }
         } message: {
             Text((OwnerCheck.name.map { $0 + "通过后" } ?? "点了") + "就会马上扣卡里的钱，不能撤回。")
@@ -335,7 +354,7 @@ struct RechargeView: View {
 
     private func load() async {
         problem = nil
-        if asksCampus == nil { asksCampus = model.network.value?.campus == nil }
+        if asksCampus == nil { asksCampus = needsCampus }
         if UserDefaults.standard.bool(forKey: Preference.startTyping) { isTyping = true }
         if UserDefaults.standard.bool(forKey: Preference.startLoading) { try? await Task.sleep(for: .seconds(600)) }
         let card = Task { await readCard() }
@@ -346,7 +365,7 @@ struct RechargeView: View {
             RechargeMemory.keep(desk, for: kind)
             model.keep(desk)
             // 还没在这里选过的话，用学校记着的上次那种。
-            if kind == .network, UserDefaults.standard.string(forKey: Preference.networkPayWay) == nil, let last = desk.lastWay { way = last }
+            if kind != .card, UserDefaults.standard.string(forKey: Self.wayKey(kind)) == nil, let last = desk.lastWay { way = last }
             if !desk.ways.contains(way), let first = desk.ways.first { way = first }
             if let chosen, !desk.amounts.contains(chosen) { self.chosen = desk.amounts.first }
         } catch is CancellationError {
@@ -355,7 +374,7 @@ struct RechargeView: View {
         if UserDefaults.standard.bool(forKey: Preference.startPaying) { step = .paying(RechargeOrder(way: .wechat, amount: "50", door: .page(""))) }
     }
 
-    /// 卡里的钱可能在别处花过，每次打开都重新读。充网费时也要知道卡里够不够，只是不用占位等它。
+    /// 卡里的钱可能在别处花过，每次打开都重新读。充网费和电费时也要知道卡里够不够，只是不用占位等它。
     private func readCard() async {
         if kind == .card { isReadingBalance = true }
         // 别处正在读的话，等它读完就是新的。
@@ -367,17 +386,18 @@ struct RechargeView: View {
         if kind == .card { isReadingBalance = false }
     }
 
-    /// 换个校区，网费余额也要跟着换。
+    /// 换个校区，网费余额或者剩余电量也要跟着换。
     private func move(to campus: String?) async {
         guard let campus, var moved = desk, moved.campus != campus else { return }
-        (moved.campus, moved.balance) = (campus, nil)
+        (moved.campus, moved.balance, moved.meter, moved.room) = (campus, nil, nil, nil)
         desk = moved
         problem = nil
         isReadingBalance = true
         defer { isReadingBalance = false }
         do {
-            desk?.balance = try await model.networkBalance(moved)
-            if let desk { model.keep(desk) }
+            let filled = try await model.filled(moved)
+            desk = filled
+            model.keep(filled)
         } catch is CancellationError {
         } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
     }
@@ -386,7 +406,7 @@ struct RechargeView: View {
 
     /// 面容 ID 看一眼就过，所以前面还有一步确认，免得手滑。没设锁屏密码的手机只有那一步。
     private func payFromCard() async {
-        if model.mode == .signedIn, await OwnerCheck.ask("从玉兰卡扣 ¥\(amount ?? "") 充网费") == .refused {
+        if model.mode == .signedIn, await OwnerCheck.ask("从玉兰卡扣 ¥\(amount ?? "") \(kind.verb)") == .refused {
             model.notice = "没有通过验证，这次没有扣钱"
             return
         }
@@ -455,15 +475,15 @@ struct RechargeView: View {
 
     private func readBalance() async {
         if kind == .card { return await model.refreshBalance() }
-        if let desk, let balance = try? await model.networkBalance(desk) {
-            self.desk?.balance = balance
-            if let desk = self.desk { model.keep(desk) }
+        if let desk, let filled = try? await model.filled(desk) {
+            self.desk = filled
+            model.keep(filled)
         }
     }
 
     private func finish(_ order: RechargeOrder) async {
         step = .done(order)
-        if kind == .network { await readBalance() }
+        if kind != .card { await readBalance() }
         await model.refreshMoney()
     }
 
@@ -511,7 +531,7 @@ struct RechargeView: View {
                     .foregroundStyle(Palette.positive)
                     .padding(.top, isExpanded ? 48 : 8)
                 Text("充好了 ¥\(order.amount)").font(.title2.weight(.bold)).monospacedDigit()
-                if let balance { Text("\(kind == .card ? "余额" : "网费余额") ¥\(balance)，学校更新可能慢一会儿").font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
+                if let balance { Text("\(kind.balanceTitle) \(kind.unit == .yuan ? "¥\(balance)" : "\(balance) 度")，学校更新可能慢一会儿").font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
                 Button { dismiss() } label: { Text("好").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -522,6 +542,35 @@ struct RechargeView: View {
             .padding(24)
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private extension RechargeKind {
+    var balanceTitle: String {
+        switch self {
+        case .card: "余额"
+        case .network: "网费余额"
+        case .electricity: "剩余电量"
+        }
+    }
+
+    var verb: String { self == .electricity ? "充电费" : "充网费" }
+    var unit: MoneyUnit { self == .electricity ? .degree : .yuan }
+
+    var bill: Bill {
+        switch self {
+        case .card: .card
+        case .network: .network
+        case .electricity: .electricity
+        }
+    }
+
+    var page: SchoolLinks.CardPage {
+        switch self {
+        case .card: .recharge
+        case .network: .netPay
+        case .electricity: .electricity
         }
     }
 }

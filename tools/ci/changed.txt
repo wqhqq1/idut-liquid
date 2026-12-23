@@ -1,12 +1,15 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-67-class-island
-68-island-compact
-70-island-expanded
+77-buttons-electricity
+73-electricity
+74-electricity-dark
+75-electricity-recharge
+76-electricity-recharge-full
+78-low-balance
 59-buttons-balance
-41-recharge
-72-recharge-loading
-08-card
+58-buttons-network
+02-home
+54-home-bottom
+09-profile
 38-profile-bottom
-69-island-in-class
-71-web-recording
-17-card-dark
+33-lock
+70-island-expanded

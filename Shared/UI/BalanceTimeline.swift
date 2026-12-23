@@ -7,6 +7,8 @@ struct BalanceEntry: TimelineEntry {
     var readAt: Date?
     var spending: DaySpending?
     var network: NetworkFee?
+    var electricity: Electricity?
+    var limits: LowLimits?
     var waterNotice: String?
     var showsWater = false
     var cover: BalanceCover?
@@ -78,12 +80,13 @@ struct BalanceTimeline: TimelineProvider {
     }
 
     private var sample: BalanceEntry {
-        BalanceEntry(date: .now, balance: SampleData.balance, readAt: .now, spending: SampleData.spending(now: .now), network: SampleData.network(now: .now))
+        BalanceEntry(date: .now, balance: SampleData.balance, readAt: .now, spending: SampleData.spending(now: .now), network: SampleData.network(now: .now), electricity: SampleData.electricity(now: .now))
     }
 
     private func entry(_ snapshot: WidgetSnapshot?, at date: Date = .now) -> BalanceEntry {
         BalanceEntry(
             date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending, network: snapshot?.network,
+            electricity: snapshot?.electricity, limits: snapshot?.limits,
             waterNotice: snapshot?.waterNotice?.text(at: date), showsWater: snapshot?.showsWater(at: date) ?? false, cover: cover(snapshot, at: date)
         )
     }

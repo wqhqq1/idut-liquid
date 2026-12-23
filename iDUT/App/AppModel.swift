@@ -10,12 +10,12 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, network, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
+    case exams, card, network, electricity, lowBalance, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
 }
 
 /// 从哪里都能弹出来的页面。
 enum AppSheet: String, Identifiable {
-    case payCode, recharge, network
+    case payCode, recharge, network, electricity
     var id: String { rawValue }
 }
 
@@ -72,6 +72,12 @@ final class AppModel {
     private(set) var trades = Loadable<TradeLog>()
     private(set) var network = Loadable<NetworkFee>()
     private(set) var usage = Loadable<NetworkUsage>()
+    private(set) var electricity = Loadable<Electricity>()
+    /// 记下的历次剩余电量，算每天用多少。
+    private(set) var powerReadings: [PowerReading] = []
+    /// 少到什么程度算不足，不足时发不发通知。
+    private(set) var lowLimits = LowLimits()
+    private(set) var notifiesLow = true
     /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
@@ -140,6 +146,9 @@ final class AppModel {
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
         homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
+        if let data = defaults.data(forKey: Preference.lowLimits), let saved = try? JSONDecoder().decode(LowLimits.self, from: data) { lowLimits = saved }
+        notifiesLow = defaults.object(forKey: Preference.notifiesLow) as? Bool ?? true
+        addElectricityOnce()
         isRecordingPages = defaults.bool(forKey: Preference.recordsPages)
         showsClassIsland = defaults.object(forKey: Preference.showsClassIsland) as? Bool ?? true
         classIslandMinutes = defaults.object(forKey: Preference.classIslandMinutes) as? Int ?? ClassAlert.usual
@@ -230,6 +239,8 @@ final class AppModel {
             PageRecorder.discard()
             shared.clear()
             ReloadLog().clear()
+            PowerLog().clear()
+            await LowAlarm.shared.clear()
             store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
             for place in ActionPlace.allCases { defaults.removeObject(forKey: place.key) }
@@ -260,6 +271,8 @@ final class AppModel {
         sports = Loadable(value: DemoData.sports(now: now), updatedAt: now)
         network = Loadable(value: SampleData.network(now: now), updatedAt: now)
         usage = Loadable(value: SampleData.usage(now: now), updatedAt: now)
+        electricity = Loadable(value: SampleData.electricity(now: now), updatedAt: now)
+        powerReadings = SampleData.readings(now: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
         if defaults.string(forKey: Preference.startTradeFilter) == "range" {
@@ -285,6 +298,8 @@ final class AppModel {
         sports = Loadable()
         network = Loadable()
         usage = Loadable()
+        electricity = Loadable()
+        powerReadings = []
         sheet = nil
         pinned = []
         waterCode = nil
@@ -309,6 +324,8 @@ final class AppModel {
         restore(&sports, .sports)
         restore(&network, .network)
         restore(&usage, .usage)
+        restore(&electricity, .electricity)
+        powerReadings = PowerLog().load()
         if waterCode == nil { waterCode = cache.load(.waterCode, as: WaterCode.self)?.value }
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
         missesCache = cache.isLocked
@@ -324,12 +341,20 @@ final class AppModel {
     func publish() {
         var snapshot = WidgetSnapshot(
             timetable: schedule, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value,
+            spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value, electricity: widgetPower,
             isDemo: mode == .demo, waterNotice: waterNotice, waterShownUntil: WaterCodeActivity.shownUntil,
-            alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
+            alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance), limits: lowLimits, notifiesLow: notifiesLow
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
         if shared.save(snapshot) { reloadWidgets() }
+        if mode == .signedIn { Task { await LowAlarm.shared.check() } }
+    }
+
+    /// 哪间宿舍只在应用里显示。
+    private var widgetPower: Electricity? {
+        var power = electricity.value
+        power?.room = nil
+        return power
     }
 
     /// 先记一笔再叫小组件更新，这样统计里不会把它当成自动更新。
@@ -430,12 +455,13 @@ final class AppModel {
 
     // MARK: 刷新余额和流量
 
-    /// 余额、流水、网费和流量一起读，当天支出从流水里算。
+    /// 余额、流水、网费、流量和电费一起读，当天支出从流水里算。
     func refreshMoney() async {
         async let log: Void = refreshTrades()
         async let internet: Void = refreshNetwork()
+        async let power: Void = refreshElectricity()
         await refreshBalance()
-        _ = await (log, internet)
+        _ = await (log, internet, power)
     }
 
     /// 本月流量和网费余额。
@@ -462,6 +488,46 @@ final class AppModel {
         await refreshNetwork()
     }
 
+    /// 宿舍的剩余电量。
+    func refreshElectricity() async {
+        let client = self.client, campus = electricity.value?.campus
+        await refresh(\.electricity, cacheKey: .electricity) { try await client.electricity(in: campus, now: AppClock.now) }
+        notePower()
+    }
+
+    func refreshElectricityFromWidget() async {
+        await restoreSession()
+        await refreshElectricity()
+    }
+
+    private func notePower() {
+        guard mode == .signedIn else { return }
+        if let power = electricity.value { PowerLog().add(power) }
+        // 小组件自己也在记，一起读回来。
+        powerReadings = PowerLog().load()
+    }
+
+    /// 某一样是不是快用完了。没读到时不算。
+    func isLow(_ bill: Bill) -> Bool {
+        WidgetSnapshot(balance: balance.value, network: network.value, usage: usage.value, electricity: electricity.value, limits: lowLimits).isLow(bill, at: AppClock.now) == true
+    }
+
+    func setLowLimits(_ limits: LowLimits) {
+        lowLimits = limits
+        if mode == .signedIn, let data = try? JSONEncoder().encode(limits) { defaults.set(data, forKey: Preference.lowLimits) }
+        publish()
+    }
+
+    func setNotifiesLow(_ isOn: Bool) {
+        notifiesLow = isOn
+        if mode == .signedIn { defaults.set(isOn, forKey: Preference.notifiesLow) }
+        // 关掉再打开就当重新开始，还不足的会再提醒一次。
+        Task {
+            if !isOn { await LowAlarm.shared.clear() }
+            publish()
+        }
+    }
+
     /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。
     var networkBalance: String? { network.value?.amount ?? usage.value?.balance }
 
@@ -471,8 +537,15 @@ final class AppModel {
         await refresh(\.network, cacheKey: .network) { try await client.networkFee(in: campus, now: AppClock.now) }
     }
 
-    /// 在网费充值里看到了更新的余额，或者换了校区。
+    /// 在网费或电费充值里看到了更新的余额，或者换了校区。
     func keep(_ desk: RechargeDesk) {
+        if mode == .signedIn, desk.kind == .electricity, let campus = desk.campus, let left = desk.balance {
+            let power = Electricity(left: left, campus: campus, room: desk.room, readAt: AppClock.now)
+            electricity = Loadable(value: power, updatedAt: power.readAt)
+            cache.save(power, .electricity, at: power.readAt)
+            notePower()
+            return publish()
+        }
         guard mode == .signedIn, let fee = NetworkFee(desk, readAt: AppClock.now) else { return }
         network = Loadable(value: fee, updatedAt: fee.readAt)
         cache.save(fee, .network, at: fee.readAt)
@@ -600,7 +673,7 @@ final class AppModel {
 
     /// 第一次打开应用就问能不能发通知，系统只会弹一次。演示和自动截图时不问，免得挡住页面。
     func askForNotices() async {
-        guard remindsExams, !defaults.bool(forKey: Preference.demo), defaults.string(forKey: Preference.demoNow) == nil,
+        guard remindsExams || notifiesLow, !defaults.bool(forKey: Preference.demo), defaults.string(forKey: Preference.demoNow) == nil,
               await ExamAlarm.permission() == .unknown else { return }
         if await ExamAlarm.ask() == .allowed { scheduleExamAlarms() }
     }
@@ -786,22 +859,45 @@ final class AppModel {
     func rechargeDesk(_ kind: RechargeKind) async throws -> RechargeDesk {
         guard mode == .signedIn else { return .sample(kind) }
         await restoreSession()
-        return try await throughCard { kind == .card ? try await self.client.rechargeDesk() : try await self.client.networkDesk() }
+        return try await throughCard {
+            switch kind {
+            case .card: try await self.client.rechargeDesk()
+            case .network: try await self.client.networkDesk()
+            case .electricity: try await self.client.electricityDesk()
+            }
+        }
     }
 
-    func networkBalance(_ desk: RechargeDesk) async throws -> String? {
-        guard mode == .signedIn else { return desk.balance }
-        guard let campus = desk.campus else { return nil }
-        return try await throughCard { try await self.client.networkBalance(of: desk.holder, in: campus) }
+    /// 重新读这个校区的网费余额，或者剩余电量和电表。
+    func filled(_ desk: RechargeDesk) async throws -> RechargeDesk {
+        var desk = desk
+        guard mode == .signedIn, let campus = desk.campus else { return desk }
+        if desk.kind == .electricity {
+            guard let meter = try await throughCard({ try await self.client.electricMeter(of: desk.holder, in: campus) }) else {
+                throw SchoolError.unavailable("学校没查到你在这个校区的宿舍")
+            }
+            desk.fill(meter)
+        } else {
+            desk.balance = try await throughCard { try await self.client.networkBalance(of: desk.holder, in: campus) }
+        }
+        return desk
+    }
+
+    /// 上次读到的是哪个校区。
+    func knownCampus(_ kind: RechargeKind) -> String? {
+        switch kind {
+        case .card: nil
+        case .network: network.value?.campus
+        case .electricity: electricity.value?.campus
+        }
     }
 
     /// 只开单，不付款。开单失败不自动重来，免得多开。
     func openRecharge(_ amount: String, by way: PayWay, at desk: RechargeDesk) async throws -> RechargeOrder {
-        guard desk.kind == .network else { return try await client.openRecharge(amount, by: way, for: desk.holder) }
+        if desk.kind == .card { return try await client.openRecharge(amount, by: way, for: desk.holder) }
         // 单子里要带着充之前的余额。顺便确认登录还有效，扣玉兰卡的请求只能发一次。
-        var desk = desk
-        desk.balance = try await networkBalance(desk)
-        return try await client.openNetworkRecharge(amount, by: way, at: desk)
+        let desk = try await filled(desk)
+        return desk.kind == .network ? try await client.openNetworkRecharge(amount, by: way, at: desk) : try await client.openElectricRecharge(amount, by: way, at: desk)
     }
 
     func result(of order: RechargeOrder) async -> RechargeResult {
@@ -993,6 +1089,8 @@ final class AppModel {
         case .network: run(.traffic)
         case .recharge: run(.recharge)
         case .networkFee: run(.network)
+        case .electricity: run(.power)
+        case .electricityFee: run(.electricity)
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         // 付完款回来。充值页还开着就由它自己查结果，应用被系统关过的话去看余额。
@@ -1014,6 +1112,8 @@ final class AppModel {
         case .map: openPage("校园地图", SchoolLinks.campusMap)
         case .network: present(.network)
         case .traffic: show(.network)
+        case .electricity: present(.electricity)
+        case .power: show(.electricity)
         case .waterCode:
             show(.card)
             Task { await requestWaterCode() }
@@ -1023,7 +1123,7 @@ final class AppModel {
     /// 充值按钮自己弹的弹窗开着时，最外层弹不出别的，要等它先收起来。
     private func present(_ next: AppSheet) {
         guard let recharging else { return sheet = next }
-        guard next != (recharging == .card ? .recharge : .network) else { return }
+        guard next != (recharging == .card ? .recharge : recharging == .network ? .network : .electricity) else { return }
         self.recharging = nil
         Task {
             try? await Task.sleep(for: .milliseconds(700))
@@ -1085,6 +1185,23 @@ final class AppModel {
         }
     }
 
+    /// 电费是后来加的。以前排过首页的人，替他把卡片和按钮各补上一次。
+    private func addElectricityOnce() {
+        guard !defaults.bool(forKey: Preference.addedElectricity) else { return }
+        defaults.set(true, forKey: Preference.addedElectricity)
+        if defaults.stringArray(forKey: Preference.homeCards) != nil {
+            homeCards = HomeCard.adding(.electricity, after: .network, to: homeCards)
+            defaults.set(homeCards.map(\.rawValue), forKey: Preference.homeCards)
+        }
+        if var ids = defaults.stringArray(forKey: Preference.homeActions) {
+            let new = QuickAction.id(of: AppAction.electricity)
+            guard !ids.contains(new) else { return }
+            ids.insert(new, at: ids.firstIndex(of: QuickAction.id(of: AppAction.network)).map { $0 + 1 } ?? ids.count)
+            defaults.set(ids, forKey: Preference.homeActions)
+            actionIDs[.home] = ids
+        }
+    }
+
     // MARK: 首页的卡片
 
     func toggle(_ card: HomeCard) {
@@ -1140,15 +1257,6 @@ final class AppModel {
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
-    }
-
-    /// 录一次电费充值，照着它做原生界面。先进卡系统首页，再从首页里找到电费的入口。
-    func recordElectricity() async {
-        guard mode == .signedIn else {
-            notice = "登录后才能录"
-            return
-        }
-        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: .electricity, recorder: await recorder())
     }
 
     /// 录一次网络自助，看看流量和网费从哪里读。

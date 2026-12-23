@@ -3,16 +3,34 @@ import SwiftUI
 struct BalanceText: View {
     var amount: String
     var size: CGFloat
+    /// 单位是元时写在前面，是度时写在后面。
+    var unit = MoneyUnit.yuan
+    /// 余额不足时换的颜色，不缺时为空。
+    var low: Color?
     @ScaledMetric(relativeTo: .title) private var scale: CGFloat = 1
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text("¥").font(.system(size: size * 0.6 * scale, weight: .semibold, design: .rounded))
+            if unit == .yuan { small("¥") }
             Text(amount).font(.system(size: size * scale, weight: .bold, design: .rounded)).monospacedDigit()
+            if unit == .degree { small("度") }
+            if low != nil { LowMark(size: size * 0.5 * scale).padding(.leading, 3) }
         }
+        .foregroundStyle(low.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .contentTransition(.numericText())
         .accessibilityElement(children: .combine)
     }
+
+    private func small(_ text: String) -> some View { Text(text).font(.system(size: size * 0.6 * scale, weight: .semibold, design: .rounded)) }
+}
+
+enum MoneyUnit { case yuan, degree }
+
+/// 余额不足时跟在数字后面的小叹号，不写字。
+struct LowMark: View {
+    var size: CGFloat
+
+    var body: some View { Image(systemName: "exclamationmark.circle.fill").font(.system(size: size, weight: .semibold)).accessibilityLabel("不多了") }
 }

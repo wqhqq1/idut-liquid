@@ -37,6 +37,7 @@ actor NetworkFeed {
         if case .success(let value?) = newFee, value.readAt > snapshot.network?.readAt ?? .distantPast { snapshot.network = value }
         if isAutomatic { ReloadLog().add(.network, at: now, problem: problem) }
         SharedStore().save(snapshot)
+        await LowAlarm.shared.check()
         return snapshot
     }
 }

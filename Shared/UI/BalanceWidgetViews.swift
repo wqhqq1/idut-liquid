@@ -10,6 +10,8 @@ struct BalanceWidgetContent: View {
     var readAt: Date?
     var spending: DaySpending?
     var network: NetworkFee?
+    var electricity: Electricity?
+    var limits: LowLimits?
     var waterNotice: String?
     /// 用水码在灵动岛上，按钮变成关闭。
     var showsWater = false
@@ -23,11 +25,11 @@ struct BalanceWidgetContent: View {
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice, showsWater: showsWater, buttons: buttons)
-            case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount).privacySensitive()
-            case .accessoryCircular: CircularBalance(balance: balance)
-            case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
-            default: SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated, showsRecharge: showsRecharge)
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, bills: bills, isLow: isLow(.card), updated: updated, waterNotice: waterNotice, showsWater: showsWater, buttons: buttons)
+            case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount, isLow: isLow(.card)).privacySensitive()
+            case .accessoryCircular: CircularBalance(balance: balance, isLow: isLow(.card))
+            case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent, isLow: isLow(.card))
+            default: SmallBalance(balance: balance, spent: spent, bills: bills, isLow: isLow(.card), updated: updated, showsRecharge: showsRecharge)
             }
         } else {
             WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
@@ -38,13 +40,28 @@ struct BalanceWidgetContent: View {
     private var spentAmount: String? { spending?.amount(on: now) }
     private var spent: String { "今日支出 " + (spentAmount ?? "待更新") }
 
-    private var fee: String? { network.map { "网费 ¥\($0.amount)" } }
+    /// 卡下面顺带写的网费和电费。
+    private var bills: [BillLine] {
+        [
+            network.map { BillLine(text: "网费 ¥\($0.amount)", isLow: isLow(.network)) },
+            electricity.map { BillLine(text: "电费 \(Electricity.text($0.degrees)) 度", isLow: isLow(.electricity)) }
+        ].compactMap { $0 }
+    }
+
+    private func isLow(_ bill: Bill) -> Bool {
+        WidgetSnapshot(balance: balance, network: network, electricity: electricity, limits: limits).isLow(bill, at: now) == true
+    }
 
     private var updated: String {
         guard let readAt else { return "" }
         let day = SchoolCalendar.days(from: readAt, to: now) == 0 ? "" : SchoolCalendar.monthDay(readAt) + " "
         return "\(day)\(SchoolCalendar.time(readAt)) 更新"
     }
+}
+
+private struct BillLine: Hashable {
+    var text: String
+    var isLow: Bool
 }
 
 private struct RefreshButton: View {
@@ -63,28 +80,35 @@ private struct RefreshButton: View {
 private struct SmallBalance: View {
     var balance: CardBalance
     var spent: String
-    var fee: String?
+    var bills: [BillLine]
+    var isLow: Bool
     var updated: String
     var showsRecharge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            // 更新时间放到标题下面，底下的地方留给网费和电费。
             HStack(alignment: .top) {
-                Text("玉兰卡").font(.subheadline.weight(.semibold))
-                Spacer()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("玉兰卡").font(.subheadline.weight(.semibold))
+                    small(updated)
+                }
+                Spacer(minLength: 4)
                 RefreshButton()
             }
             Spacer(minLength: 0)
-            BalanceText(amount: balance.amount, size: 32).widgetAccentable().privacySensitive()
+            BalanceText(amount: balance.amount, size: 32, low: isLow ? Palette.warningOnArt : nil).widgetAccentable().privacySensitive()
             Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
-            // 放得下就各占一行，小一点的手机上把网费和时间并到一行。
             HStack(alignment: .bottom, spacing: 6) {
-                ViewThatFits(in: .vertical) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let fee { small(fee).privacySensitive() }
-                        small(updated)
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(bills, id: \.self) { bill in
+                        HStack(spacing: 2) {
+                            small(bill.text)
+                            if bill.isLow { LowMark(size: 9) }
+                        }
+                        .foregroundStyle(bill.isLow ? Palette.warningOnArt : .white)
+                        .privacySensitive()
                     }
-                    small([fee, updated].compactMap { $0 }.joined(separator: " · "))
                 }
                 if showsRecharge {
                     Spacer(minLength: 0)
@@ -102,7 +126,8 @@ private struct SmallBalance: View {
 private struct MediumBalance: View {
     var balance: CardBalance
     var spent: String
-    var fee: String?
+    var bills: [BillLine]
+    var isLow: Bool
     var updated: String
     var waterNotice: String?
     var showsWater: Bool
@@ -110,7 +135,7 @@ private struct MediumBalance: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated)
+            SmallBalance(balance: balance, spent: spent, bills: bills, isLow: isLow, updated: updated)
             if !buttons.isEmpty { pad.frame(width: buttons.count == 4 ? 156 : 118) }
         }
         .foregroundStyle(.white)
@@ -137,6 +162,7 @@ private struct MediumBalance: View {
             WaterCodeButton(isShown: showsWater) { tile(waterNotice ?? (showsWater ? "关闭用水码" : "用水码"), showsWater ? "xmark" : "shower.fill", isSquare) }
         case .recharge: Link(destination: AppLink.recharge.url) { tile("充值", "plus.circle.fill", isSquare) }
         case .networkFee: Link(destination: AppLink.networkFee.url) { tile("充网费", "wifi", isSquare) }
+        case .electricity: Link(destination: AppLink.electricityFee.url) { tile("充电费", "bolt.fill", isSquare) }
         }
     }
 
@@ -171,7 +197,7 @@ struct RechargeLink: View {
                 .contentShape(.capsule)
         }
         .fixedSize()
-        .accessibilityLabel(link == .networkFee ? "网费充值" : "玉兰卡充值")
+        .accessibilityLabel(link == .networkFee ? "网费充值" : link == .electricityFee ? "电费充值" : "玉兰卡充值")
     }
 }
 
@@ -179,6 +205,7 @@ struct RechargeLink: View {
 private struct InlineBalance: View {
     var amount: String
     var spent: String?
+    var isLow: Bool
 
     var body: some View {
         if let spent {
@@ -195,17 +222,18 @@ private struct InlineBalance: View {
         }
     }
 
-    private func line(_ text: String) -> some View { Label(text, systemImage: "creditcard") }
+    private func line(_ text: String) -> some View { Label(text, systemImage: isLow ? "exclamationmark.circle.fill" : "creditcard") }
 }
 
 private struct CircularBalance: View {
     var balance: CardBalance
+    var isLow: Bool
 
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image(systemName: "creditcard.fill").font(.caption2).lockEdge()
+                Image(systemName: isLow ? "exclamationmark.circle.fill" : "creditcard.fill").font(.caption2).lockEdge()
                 Text("¥\(balance.amount.split(separator: ".").first.map(String.init) ?? balance.amount)")
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .lockFigure()
@@ -223,10 +251,11 @@ private struct CircularBalance: View {
 private struct RectangularBalance: View {
     var balance: CardBalance
     var detail: String
+    var isLow: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
+            Label("玉兰卡", systemImage: isLow ? "exclamationmark.circle.fill" : "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
             Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable().privacySensitive()
             Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive().lockEdge()
         }

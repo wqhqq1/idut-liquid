@@ -10,6 +10,16 @@ enum SampleData {
     static func usage(now: Date) -> NetworkUsage {
         NetworkUsage(used: NetworkUsage.usualQuota * min(0.72 * NetworkUsage.share(of: now), 0.98), balance: "36.50", readAt: now)
     }
+    static func electricity(now: Date) -> Electricity { Electricity(left: "64.80", campus: "E002", room: "示例楼 3 层 312", readAt: now) }
+    /// 最近几天每天用掉的电，最后一个是今天到现在用的。
+    static func readings(now: Date) -> [PowerReading] {
+        let uses = [5.1, 6.4, 4.2, 7.8, 5.5, 3.1, 6.0, 2.4], today = SchoolCalendar.calendar.startOfDay(for: now)
+        var left = 64.8 + uses.reduce(0, +)
+        return uses.indices.map { index in
+            defer { left -= uses[index] }
+            return PowerReading(at: SchoolCalendar.calendar.date(byAdding: .day, value: index - uses.count + 1, to: today) ?? now, left: left)
+        } + [PowerReading(at: now, left: 64.8)]
+    }
     static let week = 17
 
     static func timetable(now: Date) -> Timetable {
@@ -50,6 +60,10 @@ extension RechargeDesk {
         if kind == .network {
             desk.campuses = [Campus(id: "N001", name: "凌水主校区"), Campus(id: "N002", name: "开发区校区"), Campus(id: "N003", name: "盘锦校区")]
             (desk.campus, desk.balance) = ("N001", "36.50")
+        }
+        if kind == .electricity {
+            desk.campuses = [Campus(id: "E002", name: "凌水主校区"), Campus(id: "E001", name: "开发区校区"), Campus(id: "E003", name: "盘锦校区")]
+            (desk.campus, desk.balance, desk.room) = ("E002", "64.80", "示例楼 3 层 312")
         }
         return desk
     }
