@@ -1,0 +1,9 @@
+sim-none: replacing existing signature
+sim-none: error -1022 status 0 after 0.0s, plist true
+mac-none: error -1022 status 0 after 0.1s, plist true
+sim-ip: replacing existing signature
+sim-ip: error -1001 status 0 after 4.6s, plist true
+mac-ip: error -1001 status 0 after 4.2s, plist true
+sim-cidr: replacing existing signature
+sim-cidr: error -1001 status 0 after 4.3s, plist true
+mac-cidr: error -1001 status 0 after 4.2s, plist true
