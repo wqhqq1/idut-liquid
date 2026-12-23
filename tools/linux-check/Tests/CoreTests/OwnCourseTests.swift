@@ -85,6 +85,15 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(names(30, 5), ["甲", "乙", "乙收", "丙", "丁"])
         XCTAssertEqual(names(15, 5, closes: false), ["甲", "乙", "丙", "丁", "戊"])
         XCTAssertEqual(names(15, 0), [])
+        // 收的时间是下课后一分钟，下一节在这一分钟里上岛才算接着。
+        var first = ClassAlert.trial(at: at(23, 8)), second = first
+        XCTAssertEqual(first.closesAt.timeIntervalSince(first.end), 60)
+        (second.name, second.showsAt) = ("下一节", first.closesAt)
+        XCTAssertEqual(ClassAlert.slots(for: [first, second], limit: 5, closes: true), [.show(first), .show(second), .close(second)])
+        second.showsAt = first.closesAt + 1
+        XCTAssertEqual(ClassAlert.slots(for: [first, second], limit: 5, closes: true).count, 4)
+        first.end += 600
+        XCTAssertEqual(ClassAlert.slots(for: [first, second], limit: 5, closes: true).count, 4, "还没下课就上岛的不算")
     }
 
     func testOverlappingClassesDoNotShowAfterTheyStart() {
