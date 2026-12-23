@@ -1,0 +1,80 @@
+        "Wed, 16 Jul 2025 21:54:44 GMT"
+    );
+    Server =     (
+        AmazonS3
+    );
+    Via =     (
+        "1.1 c9789273e620f4fd5a62b76b35cca80e.cloudfront.net (CloudFront), https/1.1 usmsc2-3p-pst-017.ts.apple.com (acdn/29.17865), https/1.1 usmsc2-3p-pac-017.ts.apple.com (acdn/29.17865), http/1.1 usmsc2-3p-pac-017.ts.apple.com (acdn/29.17865), https/1.1 usmsc2-3p-pfe-009.ts.apple.com (acdn/29.17865), http/1.1 usmsc2-3p-pfe-009.ts.apple.com (acdn/29.17865), http/1.1 ussjc2-xdc-mx-004.ts.apple.c
+    );
+    "X-Amz-Cf-Id" =     (
+        "Rs2V2sX1svskQBDPPoxjePKW9SjbCimXYVfh6X4Oae8vEtsQ8oaCQw=="
+    );
+    "X-Amz-Cf-Pop" =     (
+        "PHX52-P1"
+    );
+    "X-Cache" =     (
+        "Miss from cloudfront, hit-stale, miss, none, miss, none, hit-fresh, hit-fresh, none"
+    );
+    "x-amz-meta-digest-sh1" =     (
+        b460b2cf59010fe58eae0bd98ec6fd08ed53bcd5
+    );
+    "x-amz-meta-digest-sha256" =     (
+        2095f1ed22249d715ba4fd0f38706299963065ad44cff2a9fe4bca5407c3a6a3
+    );
+    "x-amz-server-side-encryption" =     (
+        AES256
+    );
+    "x-amz-version-id" =     (
+        8vAC17ukqSrVA4n1FZ9uv2x0aUDh6F9e
+    );
+} } and error N/A
+2026-12-23 06:38:52.990 Df sirittsd[1821:299e] [com.apple.siri.tts:service] Cleaning stale BNNS cache contents...
+2026-12-23 06:39:11.263 Df remindd[1684:26bf] [com.apple.reminderkit:housekeepingingActivityScheduler] RDHousekeepingActivityScheduler: Activity with smallest throttling interval {identifier: remindd.RDStaledFileAttachmentCleanupActivity, due: 0001-01-02T00:00:00Z, interval: 86400.0000}
+2026-12-23 06:39:17.262 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.262 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:17.264 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.304 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:17.309 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.309 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:17.310 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.310 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:17.312 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.312 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:17.313 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:39:17.313 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:39:42.192 Df assistantd[1652:9c77] [com.apple.siri.sirinetwork:Network] Provider - NetworkConnectionProvider [1]: Stale connection timer check. Connection in stale true. Last read/write counter value 13, current 13
+2026-12-23 06:39:42.201 Df assistantd[1652:9c77] [com.apple.siri.sirinetwork:Network] Provider - NetworkConnectionProvider [1]: Stale connection timer cancelled.
+2026-12-23 06:40:01.400 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:40:01.400 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:40:01.402 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:40:01.402 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:40:01.404 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Content reload detected - evaluating staleness.
+2026-12-23 06:40:01.404 Df WidgetRenderer_Default[2562:316d] [com.apple.chrono:visibility] [Timeline[com.apple.mobilecal::com.apple.mobilecal.CalendarWidgetExtension:com.apple.CalendarWidget.CalendarUpNextWidget:systemSmall::164.33/164.33/27.94:(null)~(null)]--7C31517C2ACF::0x101b03000)] Ignoring staleness check - not visibly settled for current view session yet.
+2026-12-23 06:40:02.742 Df liveactivitiesd[1716:72b9] [com.apple.activitykit:staleParticipant] Marking outdated activity as stale: DD3660AC-CB66-400D-848E-295C1F0AAEA3
+2026-12-23 06:40:02.749 Df liveactivitiesd[1716:72b9] [com.apple.activitykit:staleParticipant] No more activities with stale dates
+2026-12-23 06:40:02.781 Df chronod[1720:a796] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: ClassAt
+2026-12-23 06:40:02.782 Df SpringBoard[1650:92fe] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: Cla
+2026-12-23 06:40:02.782 Df chronod[1720:a796] [com.apple.chrono:activity] Updating descriptor for changed activity: DD3660AC-CB66-400D-848E-295C1F0AAEA3; state: stale
+2026-12-23 06:40:05.632 Df iDUT[7628:701f] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: ClassAttri
+2026-12-23 06:40:05.633 Df iDUT[7628:701f] [com.apple.activitykit:activityManager] [ClassAttributes] Updating activity: DD3660AC-CB66-400D-848E-295C1F0AAEA3 to state: stale and to content state: 18 bytes
+2026-12-23 06:40:05.929 Df iDUT[7628:6fff] (Foundation) idutprobe 变成 stale
+2026-12-23 06:40:05.933 Df iDUT[7628:701e] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-3 离下课 -141 秒
+2026-12-23 06:40:05.934 Df iDUT[7628:701f] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-3 离下课 -141 秒
+2026-12-23 06:40:05.935 Df iDUT[7628:70c0] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-3 离下课 -141 秒
+2026-12-23 06:40:05.955 Df liveactivitiesd[1716:a835] [com.apple.activitykit:wake] Earliest nonwaking date from task "Marking activities stale": 2026-12-23T06:42:27Z, finalWakeTarget: 2026-12-23T06:42:27Z 141.765197
+2026-12-23 06:40:05.970 Df liveactivitiesd[1716:a834] [com.apple.activitykit:wake] Earliest nonwaking date from task "Marking activities stale": 2026-12-23T06:42:27Z, finalWakeTarget: 2026-12-23T06:42:27Z 141.750218
+2026-12-23 06:42:27.729 Df liveactivitiesd[1716:72b9] [com.apple.activitykit:staleParticipant] Marking outdated activity as stale: DD3660AC-CB66-400D-848E-295C1F0AAEA3
+2026-12-23 06:42:27.736 Df liveactivitiesd[1716:72b9] [com.apple.activitykit:staleParticipant] No more activities with stale dates
+2026-12-23 06:42:27.763 Df chronod[1720:f295] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: ClassAt
+2026-12-23 06:42:27.764 Df SpringBoard[1650:d1ee] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: Cla
+2026-12-23 06:42:27.765 Df chronod[1720:f295] [com.apple.chrono:activity] Updating descriptor for changed activity: DD3660AC-CB66-400D-848E-295C1F0AAEA3; state: stale
+2026-12-23 06:42:31.148 Df assistantd[1652:9c77] [com.apple.siri.sirinetwork:Network] Background Connection - Provider: Error (SiriNetwork.NetworkConnectionError.staleConnection)
+2026-12-23 06:42:31.149 Df assistantd[1652:9c77] [com.apple.siri.sirinetwork:Network] Background Connection - Provider: Error (SiriNetwork.NetworkConnectionError.staleConnection). Connection was Cancelled, none action is required
+2026-12-23 06:43:15.183 Df iDUT[7628:701f] [com.apple.activitykit:outputClient] Sending activity changes: ["DD3660AC-CB66-400D-848E-295C1F0AAEA3": ActivityKit.SubscribedActivity(identifier: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", state: ActivityKit.ActivityState.stale, descriptor: ActivityKit.ActivityDescriptor(id: "DD3660AC-CB66-400D-848E-295C1F0AAEA3", attributesType: Attributes type: ClassAttri
+2026-12-23 06:43:15.184 Df iDUT[7628:701f] [com.apple.activitykit:activityManager] [ClassAttributes] Updating activity: DD3660AC-CB66-400D-848E-295C1F0AAEA3 to state: stale and to content state: 17 bytes
+2026-12-23 06:43:15.584 Df iDUT[7628:6fff] (Foundation) idutprobe 变成 stale
+2026-12-23 06:43:15.592 Df iDUT[7628:11014] (Foundation) idutprobe 收拾前 课:stale 上课true 下课false 过期-47 离下课 47 秒
+2026-12-23 06:43:15.615 Df liveactivitiesd[1716:72b9] [com.apple.activitykit:staleParticipant] No more activities with stale dates
+2026-12-23 06:43:15.630 Df iDUT[7628:701f] (Foundation) idutprobe 收拾前 课:stale 上课true 下课false 过期-47 离下课 47 秒
+2026-12-23 06:43:15.630 Df iDUT[7628:7022] (Foundation) idutprobe 收拾前 课:stale 上课true 下课false 过期-47 离下课 47 秒
+2026-12-23 06:43:22.745 Df log[23941:0] [com.apple.log:] log run noninteractively, parent: 1581 (launchd_sim), args: 'log' 'show' '--last' '8m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "stale"'
