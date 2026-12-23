@@ -69,11 +69,15 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(ClassAlert.upcoming(in: all, minutesBefore: 15, now: at(23, 11, 40)).first?.showsAt, at(23, 13, 15))
     }
 
-    func testClosesOneMinuteAfterClass() {
+    func testWakesAndClosesOneMinuteAfterClass() {
         let alert = ClassAlert.trial(at: at(23, 8))
         XCTAssertEqual(alert.closesAt.timeIntervalSince(alert.end), 60)
-        XCTAssertTrue(alert.wakesAt > alert.end && alert.wakesAt < alert.closesAt)
-        XCTAssertGreaterThanOrEqual(alert.end.timeIntervalSince(alert.showsAt), 120, "系统最早在上岛两分钟后才认下课")
+        XCTAssertEqual(alert.wakesAt.first, alert.start)
+        XCTAssertTrue(alert.wakesAt[1] > alert.end && alert.wakesAt[1] < alert.closesAt)
+        XCTAssertGreaterThanOrEqual(alert.start.timeIntervalSince(at(23, 8)), 120, "约给系统的时间最早在两分钟以后")
+        XCTAssertFalse(alert.beginsAtOnce)
+        var late = alert; late.showsAt = late.start
+        XCTAssertTrue(late.beginsAtOnce)
     }
 
     func testOverlappingClassesDoNotShowAfterTheyStart() {

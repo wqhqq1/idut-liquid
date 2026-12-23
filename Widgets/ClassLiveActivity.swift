@@ -6,13 +6,13 @@ import WidgetKit
 struct ClassLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassAttributes.self) { context in
-            ClassActivityView(alert: context.attributes.alert, hasBegun: context.state.hasBegun, isOver: context.isStale)
+            ClassActivityView(alert: context.attributes.alert, phase: context.state.phase(isStale: context.isStale))
                 .widgetURL(AppLink.timetable.url)
         } dynamicIsland: { context in
-            let alert = context.attributes.alert, hasBegun = context.state.hasBegun, isOver = context.isStale
+            let alert = context.attributes.alert, phase = context.state.phase(isStale: context.isStale), isOver = phase == .over
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    if !isOver { ClassRing(alert: alert, hasBegun: hasBegun).frame(width: 80, height: 80).padding(.leading, 4) }
+                    if !isOver { ClassRing(alert: alert, phase: phase).frame(width: 80, height: 80).padding(.leading, 4) }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !isOver {
@@ -30,7 +30,7 @@ struct ClassLiveActivity: Widget {
                 if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
                 } else {
-                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false).frame(width: 22, height: 22)
+                    ClassRing(alert: alert, phase: phase, showsTime: false).frame(width: 22, height: 22)
                 }
             } compactTrailing: {
                 Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
@@ -38,10 +38,10 @@ struct ClassLiveActivity: Widget {
                 if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
                 } else {
-                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false)
+                    ClassRing(alert: alert, phase: phase, showsTime: false)
                 }
             }
-            .keylineTint(isOver ? nil : Palette.lesson)
+            .keylineTint(isOver ? nil : phase == .before ? Palette.soon : Palette.lesson)
             .widgetURL(AppLink.timetable.url)
         }
         .supplementalActivityFamilies([.small])
@@ -50,15 +50,14 @@ struct ClassLiveActivity: Widget {
 
 private struct ClassActivityView: View {
     var alert: ClassAlert
-    var hasBegun: Bool
-    var isOver: Bool
+    var phase: ClassPhase
     @Environment(\.activityFamily) private var family
 
     var body: some View {
         switch family {
-        case .small: ClassCompactCard(alert: alert, hasBegun: hasBegun, isOver: isOver)
+        case .small: ClassCompactCard(alert: alert, phase: phase)
         default:
-            ClassBanner(alert: alert, hasBegun: hasBegun, isOver: isOver)
+            ClassBanner(alert: alert, phase: phase)
                 .activityBackgroundTint(Color(red: 0.05, green: 0.15, blue: 0.29).opacity(0.72))
                 .activitySystemActionForegroundColor(.white)
         }

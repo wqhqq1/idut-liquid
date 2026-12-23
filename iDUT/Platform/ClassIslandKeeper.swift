@@ -12,7 +12,9 @@ enum ClassIslandKeeper {
             // 叫醒应用的那一下可能早到一点点。
             if alert.closesAt <= now + 2 {
                 await activity.end(nil, dismissalPolicy: .immediate)
-            } else if alert.start <= now, alert.end > now, !activity.content.state.hasBegun {
+            } else if alert.end <= now + 2 {
+                if activity.content.state.isOver != true { await activity.update(ActivityContent(state: .init(hasBegun: true, isOver: true), staleDate: nil)) }
+            } else if alert.start <= now + 2, !activity.content.state.hasBegun {
                 await activity.update(ActivityContent(state: .init(hasBegun: true), staleDate: alert.end))
             }
         }
@@ -58,7 +60,10 @@ enum ClassIslandKeeper {
         guard watched?.insert(activity.id).inserted == true else { return }
         Task {
             for await state in activity.activityStateUpdates where isShown(state) {
-                if state == .stale { try? await Task.sleep(for: .seconds(max(0, activity.attributes.alert.closesAt.timeIntervalSinceNow))) }
+                await tidy()
+                let alert = activity.attributes.alert
+                guard state == .stale, alert.end <= .now else { continue }
+                try? await Task.sleep(for: .seconds(max(0, alert.closesAt.timeIntervalSinceNow)))
                 await tidy()
             }
             watched?.remove(activity.id)

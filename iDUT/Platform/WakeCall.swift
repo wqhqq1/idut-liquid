@@ -3,8 +3,8 @@ import Foundation
 
 /// 到点把睡着的应用叫醒，收掉下课了的灵动岛。
 ///
-/// 实时活动只能定时开始，不能定时结束，系统也不会为此叫醒应用。所以每节课排一个推迟到下课后才开始的后台下载，
-/// 系统在它开始前会先问应用一声，应用趁这时收掉灵动岛，再把下载取消，不会真的去下载。
+/// 实时活动只能定时开始，不能定时结束，系统也不会为此叫醒应用。所以每节课排两个推迟开始的后台下载，
+/// 一个在上课时，一个在下课后。系统在它开始前会先问应用一声，应用趁这时更新或收掉灵动岛，再把下载取消，不会真的去下载。
 final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = WakeCall()
 
@@ -23,7 +23,7 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
 
     /// 只为这几节课叫醒，多的取消，缺的补上。
     func set(_ alerts: [ClassAlert]) async {
-        var wanted = Set(alerts.filter { $0.closesAt > .now }.map { Int($0.wakesAt.timeIntervalSince1970) })
+        var wanted = Set(alerts.flatMap(\.wakesAt).filter { $0 > .now }.map { Int($0.timeIntervalSince1970) })
         for task in await session.allTasks where task.state != .completed {
             if let time = task.taskDescription.flatMap({ Int($0) }), wanted.remove(time) != nil { continue }
             task.cancel()
@@ -60,8 +60,10 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     /// 醒早了就等到下课满一分钟。系统只给半分钟左右，等不了更久。
     @MainActor
     private func tidy() async {
+        await ClassIslandKeeper.tidy()
         let next = Activity<ClassAttributes>.activities.filter { $0.activityState != .pending }.map(\.attributes.alert.closesAt).filter { $0 > .now }.min()
-        if let wait = next?.timeIntervalSinceNow, wait < 25 { try? await Task.sleep(for: .seconds(wait)) }
+        guard let wait = next?.timeIntervalSinceNow, wait < 25 else { return }
+        try? await Task.sleep(for: .seconds(wait))
         await ClassIslandKeeper.tidy()
     }
 }

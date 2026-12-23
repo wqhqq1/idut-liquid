@@ -1,5 +1,8 @@
 import Foundation
 
+/// 还没上课、正在上课、刚下课。
+enum ClassPhase: Sendable { case before, during, over }
+
 /// 哪节课什么时候上灵动岛、什么时候收掉。
 struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     var name: String
@@ -12,15 +15,18 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
 
     /// 下课后再留一分钟才收掉。
     var closesAt: Date { end + 60 }
-    /// 系统叫醒应用常常要晚十几秒，所以早一点叫，醒早了就等一等。
-    var wakesAt: Date { closesAt - 20 }
+    /// 上课时叫醒应用一次，好约下课的时间；下课后再叫醒一次来收。系统常常晚十几秒，所以收的那次早一点叫，醒早了就等一等。
+    var wakesAt: [Date] { [start, closesAt - 20] }
+
+    /// 上岛时就已经上课了，不用等着从橙色换成蓝色。
+    var beginsAtOnce: Bool { start.timeIntervalSince(showsAt) < 1 }
 
     /// 换了教室或时间就算另一条，好把旧的换掉。
     var id: String { "\(name)|\(room ?? "")|\(Int(start.timeIntervalSince1970))|\(Int(end.timeIntervalSince1970))" }
 
-    /// 用来试效果的假课。系统最早在上岛两分钟后才认下课，所以不能更短。
+    /// 用来试效果的假课。约给系统的时间最早在两分钟以后，上课和下课都不能更短。
     static func trial(at now: Date) -> ClassAlert {
-        ClassAlert(name: trialName, room: "示例楼 A203", start: now + 40, end: now + 130, showsAt: now + 8)
+        ClassAlert(name: trialName, room: "示例楼 A203", start: now + 125, end: now + 270, showsAt: now + 8)
     }
 
     private static let trialName = "试一下上岛"
