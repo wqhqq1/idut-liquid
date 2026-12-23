@@ -45,7 +45,7 @@ struct ClassIslandView: View {
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
                 } footer: {
-                    Text("假装两分钟后上课，再过两分多钟下课，下课一分钟后收掉。橙色走完就是上课，蓝色走满一圈就是下课。")
+                    Text("假装有一节课，三段接着走：橙色倒数 2 分钟到上课，蓝色倒数 2 分半到下课，“下课了”再留 1 分钟，然后收掉。")
                 }
             }
             Section {

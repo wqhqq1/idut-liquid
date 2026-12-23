@@ -74,7 +74,8 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(alert.closesAt.timeIntervalSince(alert.end), 60)
         XCTAssertEqual(alert.wakesAt.first, alert.start)
         XCTAssertTrue(alert.wakesAt[1] > alert.end && alert.wakesAt[1] < alert.closesAt)
-        XCTAssertGreaterThanOrEqual(alert.start.timeIntervalSince(at(23, 8)), 120, "约给系统的时间最早在两分钟以后")
+        XCTAssertEqual(alert.start.timeIntervalSince(alert.showsAt), 120, "约给系统的时间最早在两分钟以后")
+        XCTAssertEqual(alert.end.timeIntervalSince(alert.start), 150)
         XCTAssertFalse(alert.beginsAtOnce)
         var late = alert; late.showsAt = late.start
         XCTAssertTrue(late.beginsAtOnce)
