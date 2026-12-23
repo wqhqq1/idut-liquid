@@ -80,11 +80,14 @@ struct HomeView: View {
 
     private func summary(now: Date) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            BalanceTile(now: now)
-            NextExamTile(now: now)
+        return VStack(spacing: 12) {
+            layout {
+                BalanceTile(now: now)
+                NextExamTile(now: now)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            SportsTile(now: now)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -274,7 +277,15 @@ struct PlaceholderRows: View {
     }
 }
 
-// MARK: 余额与考试
+// MARK: 余额、考试与体育打卡
+
+/// 卡片最下面那行更新时间。
+private func updateLine<Value>(_ content: Loadable<Value>, now: Date) -> String {
+    if content.error != nil { return "这次没更新成功" }
+    guard let date = content.updatedAt else { return "" }
+    return SchoolCalendar.days(from: date, to: now) == 0
+        ? "\(SchoolCalendar.time(date)) 更新" : "\(SchoolCalendar.monthDay(date))更新"
+}
 
 private struct BalanceTile: View {
     var now: Date
@@ -288,7 +299,7 @@ private struct BalanceTile: View {
                 if let balance = model.balance.value {
                     BalanceText(amount: balance.amount, size: 30)
                     Text("今日支出 " + spent).font(.subheadline.weight(.medium)).monospacedDigit()
-                    Text(updated).font(.caption).foregroundStyle(.secondary)
+                    Text(updateLine(model.balance, now: now)).font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text(model.balance.isLoading ? "读取中" : "没读到").font(.title3.weight(.semibold))
                     if model.balance.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
@@ -303,13 +314,6 @@ private struct BalanceTile: View {
     private var spent: String {
         if let amount = model.trades.value?.spending?.amount(on: now) { return amount }
         return model.trades.isLoading ? "读取中" : model.trades.error == nil ? "待更新" : "没读到"
-    }
-
-    private var updated: String {
-        if model.balance.error != nil { return "这次没更新成功" }
-        guard let date = model.balance.updatedAt else { return "" }
-        return SchoolCalendar.days(from: date, to: now) == 0
-            ? "\(SchoolCalendar.time(date)) 更新" : "\(SchoolCalendar.monthDay(date))更新"
     }
 }
 
@@ -345,6 +349,51 @@ private struct NextExamTile: View {
         case 1: return "明天"
         default: return "\(days) 天后"
         }
+    }
+}
+
+private struct SportsTile: View {
+    var now: Date
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationLink(value: HomePage.sports) {
+            // 特大字号时跑道放到文字下面，免得两边都挤。
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("体育打卡", systemImage: "figure.run").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    if let count = model.sports.value {
+                        Text(count.leftText).font(.title3.weight(.semibold)).monospacedDigit()
+                        Text(model.sports.isLoading ? "正在更新" : updateLine(model.sports, now: now)).font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(status).font(.title3.weight(.semibold))
+                        Text(hint).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                TrackGauge(progress: model.sports.value?.progress ?? 0, lineWidth: 10) {
+                    if let count = model.sports.value { SportsFigure(count: count, size: 28) }
+                }
+                .frame(width: 140, height: 76)
+                .animation(.smooth, value: model.sports.value)
+            }
+            .card()
+        }
+        .buttonStyle(PressScale())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var status: String {
+        if model.sports.isLoading { return "读取中" }
+        return model.sports.error == nil ? "还没读过" : "没读到"
+    }
+
+    private var hint: String {
+        if model.sports.isLoading { return "第一次要登录体育平台，十几秒" }
+        return model.sports.error == nil ? "点开读一次" : "点开查看原因"
     }
 }
 

@@ -18,6 +18,13 @@ struct SportsView: View {
                     if let runs = count.runs { parts(runs, count.clubs ?? 0, count.contests ?? 0) }
                 } else if model.sports.isLoading {
                     ProgressView("正在登录体育平台，要十几秒").frame(maxWidth: .infinity).padding(.top, 80)
+                } else if model.sports.error == nil {
+                    ContentUnavailableView {
+                        Label("还没读过打卡次数", systemImage: "figure.run")
+                    } actions: {
+                        Button("读一次") { Task { await model.refreshSports() } }.buttonStyle(.glass)
+                    }
+                    .padding(.top, 40)
                 }
             }
             .padding(16)

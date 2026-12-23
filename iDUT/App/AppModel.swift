@@ -130,7 +130,6 @@ final class AppModel {
         hasStarted = true
         scheduleExamAlarms()
         await refreshAll()
-        await refreshSportsForWidget()
     }
 
     /// 从钥匙串恢复登录，只做一次。小组件的按钮可能比界面先启动应用，所以单独放。
@@ -153,10 +152,7 @@ final class AppModel {
         apply(session)
         isSigningIn = false
         updateIconMenu()
-        Task {
-            await refreshAll()
-            await refreshSportsForWidget()
-        }
+        Task { await refreshAll() }
     }
 
     func captchaImage(studentNumber: String) async -> String? {
@@ -266,6 +262,8 @@ final class AppModel {
         await refreshTimetable()
         await refreshExams()
         _ = await (card, list)
+        // 登录体育平台要十几秒，不让下拉刷新的圈跟着等，卡片上自己会写“正在更新”。
+        Task { await refreshSportsQuietly() }
     }
 
     func refreshTimetable() async {
@@ -286,7 +284,7 @@ final class AppModel {
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
         if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }
-        await refreshSportsForWidget()
+        if sports.value?.isDue(at: AppClock.now) != false { await refreshSportsQuietly() }
     }
 
     func refreshBalance() async {
@@ -395,6 +393,13 @@ final class AppModel {
 
     // MARK: 考试提醒
 
+    /// 第一次打开应用就问能不能发通知，系统只会弹一次。演示和自动截图时不问，免得挡住页面。
+    func askForNotices() async {
+        guard remindsExams, !defaults.bool(forKey: Preference.demo), defaults.string(forKey: Preference.demoNow) == nil,
+              await ExamAlarm.permission() == .unknown else { return }
+        if await ExamAlarm.ask() == .allowed { scheduleExamAlarms() }
+    }
+
     func setRemindsExams(_ isOn: Bool) {
         remindsExams = isOn
         defaults.set(isOn, forKey: Preference.remindsExams)
@@ -415,7 +420,7 @@ final class AppModel {
             guard mode == .signedIn, remindsExams else { return await ExamAlarm.schedule([]) }
             guard let board = exams.value else { return }
             let alerts = ExamReminder.alerts(for: board.exams, examReminders, now: .now)
-            // 有要提醒的考试了，才去问能不能发通知。
+            // 第一次打开时关着提醒、后来才打开的，在这里补问。
             if !alerts.isEmpty, await ExamAlarm.permission() == .unknown { _ = await ExamAlarm.ask() }
             await ExamAlarm.schedule(alerts)
         }
@@ -450,14 +455,13 @@ final class AppModel {
         return found.count
     }
 
-    /// 桌面或锁屏上放了体育打卡小组件时才主动去读，借网页登录一小时最多一次。
-    private func refreshSportsForWidget() async {
-        guard mode == .signedIn, sports.value?.isDue(at: AppClock.now) != false else { return }
-        let kinds = await withCheckedContinuation { continuation in
-            WidgetCenter.shared.getCurrentConfigurations { continuation.resume(returning: ((try? $0.get()) ?? []).map(\.kind)) }
-        }
-        guard kinds.contains(WidgetKind.sports) else { return }
-        await refreshSports(byWeb: Date.now.timeIntervalSince(sportsEnteredAt) > 3600)
+    /// 首页的卡片用，打开或刷新应用时顺便读。凭据还能用就直接读；借网页登录一小时最多一次。
+    private func refreshSportsQuietly() async {
+        guard mode == .signedIn else { return }
+        let last = max(sportsEnteredAt, sports.value?.readAt ?? .distantPast)
+        let canEnter = AppClock.now.timeIntervalSince(last) > 3600
+        guard canEnter || store.loadSports() != nil else { return }
+        await refreshSports(byWeb: canEnter)
     }
 
     /// 小组件的刷新按钮。这时应用在后台，走不了网页登录。

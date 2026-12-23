@@ -43,6 +43,11 @@ phone_shots() {
   shot "$phone" 01-welcome 17:30
   shot "$phone" 02-home 09:20 -demo YES
   shot "$phone" 03-home-dark 20:10 -demo YES -appearance dark
+  # 周末没有课，下面的卡片能露出来。
+  day=2026-12-26
+  shot "$phone" 31-home-weekend 10:00 -demo YES
+  shot "$phone" 32-home-weekend-dark 20:10 -demo YES -appearance dark
+  day=2026-12-22
   shot "$phone" 04-timetable 09:20 -demo YES -startTab timetable
   shot "$phone" 05-timetable-dark 14:00 -demo YES -startTab timetable -appearance dark
   shot "$phone" 06-services 09:20 -demo YES -startTab services
@@ -84,6 +89,9 @@ pad_shots() {
   WAIT=14 shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
   WAIT=9 shot "$pad" 28-ipad-recharge 09:20 -demo YES -startSheet recharge
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
+  # 不带任何参数，和用户第一次打开一样，应该马上弹出通知权限。
+  sim 60 launch --terminate-running-process "$pad" "$bundle" > /dev/null; sleep 8
+  sim 40 io "$pad" screenshot --type=png out/29-ipad-first-launch.png > /dev/null 2>&1; note 29-ipad-first-launch
 }
 
 case "$1" in

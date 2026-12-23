@@ -9,7 +9,7 @@ struct SportsWidget: Widget {
         }
         .configurationDisplayName("体育打卡")
         .description("这学期打了几次卡，还差几次。")
-        .supportedFamilies([.systemSmall, .accessoryInline, .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 
     struct Entry: TimelineEntry {

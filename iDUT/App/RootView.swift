@@ -33,6 +33,9 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refreshMoneyIfStale() } }
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { Task { await model.askForNotices() } }
+        }
     }
 }
 

@@ -50,6 +50,7 @@ struct SportsWidgetContent: View {
             case .accessoryInline: Label("体育打卡 \(count.done)/\(count.required)", systemImage: "figure.run")
             case .accessoryCircular: circle(count)
             case .accessoryRectangular: rectangle(count)
+            case .systemMedium: medium(count)
             default: small(count)
             }
         } else {
@@ -62,11 +63,7 @@ struct SportsWidgetContent: View {
             HStack {
                 Text("体育打卡").font(.subheadline.weight(.semibold))
                 Spacer()
-                Button(intent: RefreshSportsIntent()) {
-                    Image(systemName: "arrow.clockwise").font(.footnote.weight(.semibold)).frame(width: 30, height: 30).background(.fill.tertiary, in: .circle)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("刷新打卡次数")
+                refresh
             }
             Spacer(minLength: 6)
             TrackGauge(progress: count.progress, lineWidth: 10) { SportsFigure(count: count, size: 30) }
@@ -77,6 +74,55 @@ struct SportsWidgetContent: View {
             Text(updated(count)).font(.caption2).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func medium(_ count: SportsCount) -> some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("体育打卡").font(.subheadline.weight(.semibold)).frame(height: 30)
+                Spacer(minLength: 4)
+                TrackGauge(progress: count.progress, lineWidth: 11) { SportsFigure(count: count, size: 32) }.frame(height: 76)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(count.leftText).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    refresh
+                }
+                Spacer(minLength: 4)
+                if let runs = count.runs {
+                    VStack(spacing: 5) {
+                        part("健身长跑", "figure.run", runs)
+                        part("体育社团", "person.3.fill", count.clubs ?? 0)
+                        part("体育竞赛", "trophy.fill", count.contests ?? 0)
+                    }
+                    Spacer(minLength: 4)
+                }
+                Text(updated(count)).font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func part(_ title: String, _ symbol: String, _ times: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.caption2).foregroundStyle(TrackGauge<EmptyView>.clay).frame(width: 20).widgetAccentable()
+            Text(title).font(.caption)
+            Spacer(minLength: 4)
+            Text("\(times) 次").font(.caption.weight(.semibold)).monospacedDigit()
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var refresh: some View {
+        Button(intent: RefreshSportsIntent()) {
+            Image(systemName: "arrow.clockwise").font(.footnote.weight(.semibold)).frame(width: 30, height: 30).background(.fill.tertiary, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("刷新打卡次数")
     }
 
     private func circle(_ count: SportsCount) -> some View {

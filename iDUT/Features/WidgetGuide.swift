@@ -26,6 +26,7 @@ struct WidgetGuide: View {
                             tile(.systemSmall) { sports(.systemSmall, now) }
                             Text(sportsHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        tile(.systemMedium) { sports(.systemMedium, now) }
                         tile(.systemMedium) { schedule(.systemMedium, now) }
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
@@ -102,7 +103,7 @@ struct WidgetGuide: View {
     }
 
     private var sportsHint: String {
-        let hint = "放上体育打卡小组件后，打开应用时会顺便读一次次数，之后它自己更新。"
+        let hint = "打开应用时会读一次次数，之后小组件自己更新。"
         return model.sports.value == nil ? "还没读过次数。" + hint : hint
     }
 
