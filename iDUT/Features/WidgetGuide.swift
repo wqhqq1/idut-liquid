@@ -94,7 +94,7 @@ struct WidgetGuide: View {
     }
 
     private func balance(_ family: WidgetFamily, _ now: Date) -> some View {
-        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, now: now, family: family)
+        BalanceWidgetContent(balance: model.balance.value, readAt: model.balance.updatedAt, spending: model.trades.value?.spending, network: model.network.value, now: now, family: family)
     }
 
     private func section<Content: View>(_ title: String, _ hint: String, @ViewBuilder content: () -> Content) -> some View {

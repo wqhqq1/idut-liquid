@@ -32,7 +32,8 @@ actor BalanceFeed {
         let now = Date.now
         async let balance = result { try await client.cardBalance() }
         async let trades = result { try await client.cardTrades(from: now, to: now) }
-        let (newBalance, newTrades) = await (balance, trades)
+        async let network = result { try await client.networkFee(in: saved.network?.campus, now: now) }
+        let (newBalance, newTrades, newNetwork) = await (balance, trades, network)
 
         // 读的时候用户可能退出了登录，那就什么也不留。
         guard store.loadSession() != nil, var snapshot = SharedStore().load() else { return nil }
@@ -45,6 +46,8 @@ actor BalanceFeed {
         case .success(let list): snapshot.spending = TradeLog(trades: list, since: now, until: now).spending
         case .failure(let error): problem = problem ?? SchoolError.describe(error)
         }
+        // 网费只是顺带显示，没读到就留着上次的。
+        if case .success(let value) = newNetwork { snapshot.network = value }
         if isAutomatic { ReloadLog().add(.balance, at: now, problem: problem) }
         SharedStore().save(snapshot)
         return snapshot

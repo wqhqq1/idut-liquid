@@ -16,6 +16,10 @@ enum SchoolLinks {
         + "&redirect_uri=https%3A%2F%2Fcard.m.dlut.edu.cn%2Fhomerj%2FopenRjOAuthPage"
         + "&response_type=code&scope=base_api&state=weishao"
 
+    static let networkHelp = "https://api.m.dlut.edu.cn/oauth/authorize?client_id=9qXqHnRQuhhViycC"
+        + "&redirect_uri=https%3a%2f%2flightapp.m.dlut.edu.cn%2fcheck%2fnethelp"
+        + "&response_type=code&scope=base_api&state=dlut"
+
     static let campusMap = "https://webvpn.dlut.edu.cn/http/"
         + "57787a7876706e323032336b6579402475191256f80f865ae449fe2ddfb88b"
 

@@ -130,6 +130,20 @@ struct RechargeDesk: Equatable, Sendable {
     }
 }
 
+/// 网费还剩多少，给小组件显示用。
+struct NetworkFee: Codable, Equatable, Sendable {
+    var amount: String
+    var campus: String
+    var readAt: Date
+
+    init(amount: String, campus: String, readAt: Date) { (self.amount, self.campus, self.readAt) = (amount, campus, readAt) }
+
+    init?(_ desk: RechargeDesk, readAt: Date) {
+        guard desk.kind == .network, let campus = desk.campus, let amount = desk.balance else { return nil }
+        self.init(amount: amount, campus: campus, readAt: readAt)
+    }
+}
+
 /// 学校开好的一笔充值单。开了单还没有付款，不付就自动作废。
 struct RechargeOrder: Equatable, Sendable {
     /// 接下来去哪里付款。
@@ -213,6 +227,15 @@ extension SchoolClient {
         if let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder]) { desk.choose(last: last) }
         if let campus = desk.campus { desk.balance = try await networkBalance(of: desk.holder, in: campus) }
         return desk
+    }
+
+    /// 只要网费余额。校区还不知道时，先看学校记着上次选的是哪个。
+    func networkFee(in campus: String?, now: Date) async throws -> NetworkFee {
+        if let campus, let holder = session?.studentNumber, let amount = try? await networkBalance(of: holder, in: campus) {
+            return NetworkFee(amount: amount, campus: campus, readAt: now)
+        }
+        guard let fee = NetworkFee(try await networkDesk(), readAt: now) else { throw SchoolError.unavailable("还没选过校区，打开网费充值选一次就好") }
+        return fee
     }
 
     func networkBalance(of holder: String, in campus: String) async throws -> String {

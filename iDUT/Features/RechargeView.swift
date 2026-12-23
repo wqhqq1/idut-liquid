@@ -290,9 +290,9 @@ struct RechargeView: View {
         .controlSize(.large)
         .disabled(amount == nil || step == .ordering || isShort || isReadingBalance || (model.mode == .signedIn && (desk == nil || kind == .network && balance == nil)))
         .confirmationDialog("从玉兰卡扣 ¥\(amount ?? "") 充网费？", isPresented: $confirms, titleVisibility: .visible) {
-            Button("扣 ¥\(amount ?? "") 充值") { Task { await pay() } }
+            Button("扣 ¥\(amount ?? "") 充值") { Task { await payFromCard() } }
         } message: {
-            Text("点了就会马上扣卡里的钱，不能撤回。")
+            Text((OwnerCheck.name.map { $0 + "通过后" } ?? "点了") + "就会马上扣卡里的钱，不能撤回。")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
@@ -303,6 +303,7 @@ struct RechargeView: View {
         do {
             let desk = try await model.rechargeDesk(kind)
             self.desk = desk
+            model.keep(desk)
             // 还没在这里选过的话，用学校记着的上次那种。
             if kind == .network, UserDefaults.standard.string(forKey: Preference.networkPayWay) == nil, let last = desk.lastWay { way = last }
             if !desk.ways.contains(way), let first = desk.ways.first { way = first }
@@ -322,11 +323,21 @@ struct RechargeView: View {
         defer { isReadingBalance = false }
         do {
             desk?.balance = try await model.networkBalance(moved)
+            if let desk { model.keep(desk) }
         } catch is CancellationError {
         } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
     }
 
     // MARK: 付款和查结果
+
+    /// 面容 ID 看一眼就过，所以前面还有一步确认，免得手滑。没设锁屏密码的手机只有那一步。
+    private func payFromCard() async {
+        if model.mode == .signedIn, await OwnerCheck.ask("从玉兰卡扣 ¥\(amount ?? "") 充网费") == .refused {
+            model.notice = "没有通过验证，这次没有扣钱"
+            return
+        }
+        await pay()
+    }
 
     private func pay() async {
         guard let amount, step == .choosing else { return }
@@ -390,7 +401,10 @@ struct RechargeView: View {
 
     private func readBalance() async {
         if kind == .card { return await model.refreshBalance() }
-        if let desk, let balance = try? await model.networkBalance(desk) { self.desk?.balance = balance }
+        if let desk, let balance = try? await model.networkBalance(desk) {
+            self.desk?.balance = balance
+            if let desk = self.desk { model.keep(desk) }
+        }
     }
 
     private func finish(_ order: RechargeOrder) async {

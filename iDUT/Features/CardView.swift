@@ -26,26 +26,25 @@ struct CardView: View {
                 MagnoliaCard()
                 if let code = model.waterCode { WaterCodePanel(code: code) }
                 VStack(spacing: 0) {
-                    GlassEffectContainer(spacing: 12) {
-                        VStack(spacing: 12) {
-                            Button { model.run(.payCode) } label: {
-                                Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.glassProminent).tint(Palette.action)
-                            HStack(spacing: 12) {
-                                RechargeButton {
-                                    Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
-                                }
-                                Button { Task { await model.requestWaterCode() } } label: {
-                                    Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
-                                }
-                                .disabled(model.isFetchingWaterCode)
-                            }
-                            .buttonStyle(.glass)
+                    // 不放进 GlassEffectContainer，原因见首页那排按钮。
+                    VStack(spacing: 12) {
+                        Button { model.run(.payCode) } label: {
+                            Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                         }
-                        .controlSize(.large)
-                        .font(.body.weight(.semibold))
+                        .buttonStyle(.glassProminent).tint(Palette.action)
+                        HStack(spacing: 12) {
+                            RechargeButton {
+                                Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                            }
+                            Button { Task { await model.requestWaterCode() } } label: {
+                                Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
+                            }
+                            .disabled(model.isFetchingWaterCode)
+                        }
+                        .buttonStyle(.glass)
                     }
+                    .controlSize(.large)
+                    .font(.body.weight(.semibold))
                     WaterHoursNote()
                 }
                 if let error = model.balance.error {

@@ -9,6 +9,7 @@ struct BalanceWidgetContent: View {
     var balance: CardBalance?
     var readAt: Date?
     var spending: DaySpending?
+    var network: NetworkFee?
     var waterNotice: String?
     var now: Date
     var family: WidgetFamily
@@ -16,11 +17,11 @@ struct BalanceWidgetContent: View {
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated, waterNotice: waterNotice)
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice)
             case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount).privacySensitive()
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
-            default: SmallBalance(balance: balance, spent: spent, updated: updated)
+            default: SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated)
             }
         } else {
             WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
@@ -30,6 +31,8 @@ struct BalanceWidgetContent: View {
 
     private var spentAmount: String? { spending?.amount(on: now) }
     private var spent: String { "今日支出 " + (spentAmount ?? "待更新") }
+
+    private var fee: String? { network.map { "网费 ¥\($0.amount)" } }
 
     private var updated: String {
         guard let readAt else { return "" }
@@ -54,6 +57,7 @@ private struct RefreshButton: View {
 private struct SmallBalance: View {
     var balance: CardBalance
     var spent: String
+    var fee: String?
     var updated: String
 
     var body: some View {
@@ -66,22 +70,32 @@ private struct SmallBalance: View {
             Spacer(minLength: 0)
             BalanceText(amount: balance.amount, size: 32).widgetAccentable().privacySensitive()
             Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
-            Text(updated).font(.caption2).opacity(0.85)
+            // 放得下就各占一行，小一点的手机上把网费和时间并到一行。
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let fee { small(fee).privacySensitive() }
+                    small(updated)
+                }
+                small([fee, updated].compactMap { $0 }.joined(separator: " · "))
+            }
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+
+    private func small(_ text: String) -> some View { Text(text).font(.caption2).monospacedDigit().opacity(0.85).lineLimit(1).minimumScaleFactor(0.7) }
 }
 
 private struct MediumBalance: View {
     var balance: CardBalance
     var spent: String
+    var fee: String?
     var updated: String
     var waterNotice: String?
 
     var body: some View {
         HStack(spacing: 16) {
-            SmallBalance(balance: balance, spent: spent, updated: updated)
+            SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated)
             VStack(spacing: 8) {
                 Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode") }
                 WaterCodeButton { tile(waterNotice ?? "用水码", "shower.fill") }

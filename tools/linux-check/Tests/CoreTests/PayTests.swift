@@ -118,6 +118,24 @@ final class PayTests: XCTestCase {
         for (yuan, fen) in ["36.5": "3650", "0.05": "5", "0.5": "50", "12": "1200", "12.": "1200", "7.129": "712", "0.00": "0", "0": "0", "": "0"] { XCTAssertEqual(RechargeDesk.fen(yuan), fen, yuan) }
     }
 
+    /// 小组件只要余额：知道校区就直接问，不知道就先看上次选的。
+    func testReadsNetworkFee() async throws {
+        card.pages["/netpay/openNetPay"] = networkPage
+        card.replies["/myaccount/querywechatUserLastInfo"] = #"{"success":true,"resultData":{"netlastbind":"{\"factorycode\":\"N003\"}"}}"#
+        card.replies["/channel/queryNetAccBalance"] = #"{"success":true,"resultData":{"netaccbal":"36.50"}}"#
+        let client = try await signedIn(), now = Fixture.date(2026, 12, 23, 10, 0)
+        let first = try await client.networkFee(in: nil, now: now)
+        XCTAssertEqual(first, NetworkFee(amount: "36.50", campus: "N003", readAt: now))
+        let count = card.sent.count
+        let second = try await client.networkFee(in: "N001", now: now)
+        XCTAssertEqual(second.campus, "N001"); XCTAssertEqual(card.sent.count, count + 1)
+        XCTAssertEqual(card.sent.last?.body["netaccno"].string, "S")
+        // 新读到的留下，旧的不覆盖新的；上一版存下的内容里没有网费也读得出。
+        let old = NetworkFee(amount: "1.00", campus: "N001", readAt: now.addingTimeInterval(-60))
+        XCTAssertEqual(WidgetSnapshot(network: old).keepingNewer(from: WidgetSnapshot(network: first)).network, first)
+        XCTAssertEqual(WidgetSnapshot(network: first).keepingNewer(from: WidgetSnapshot(network: old)).network, first)
+    }
+
     func testOpensNetworkOrdersTheWayThePageDoes() async throws {
         card.replies["/wxpay/consumeFromWxToNet"] = #"{"success":true,"resultData":{"partnerjourno":"000333","mweb_url":"https://wx.tenpay.com/a?b=1","returnurl":"R="}}"#
         card.replies["/netpay/transferFromAlipay2Net"] = #"{"success":true,"resultData":{"partnerjourno":"000444","htmlpost":"<form></form>","returnurl":"R"}}"#

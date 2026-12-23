@@ -6,7 +6,9 @@ sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun 
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 xcodebuild -version > "$out/env.txt"; xcrun simctl list devices available >> "$out/env.txt"
 /usr/libexec/PlistBuddy -c 'Print DTSDKName' "$app/Info.plist" >> "$out/env.txt"
-phone=$(xcrun simctl list devices available | grep -E 'iPhone 1[78]( Pro)? \(' | head -1 | grep -oE '[0-9A-F-]{36}')
+# 取装着的最新系统里的 iPhone 17。
+phone=$(xcrun simctl list devices available | grep -E 'iPhone 17 \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+xcrun simctl list devices available | grep -B60 "$phone" | grep -- '-- iOS' | tail -1 >> "$out/env.txt"
 sim 300 boot "$phone"; sim 600 bootstatus "$phone" -b > /dev/null
 sim 400 install "$phone" "$app" || sim 400 install "$phone" "$app" || exit 1
 args=(-AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES)

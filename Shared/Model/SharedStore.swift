@@ -1,12 +1,13 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表、余额、当天支出的合计和体育打卡次数，不含用水码、姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额、当天支出的合计、网费余额和体育打卡次数，不含用水码、姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
     var balanceReadAt: Date?
     var spending: DaySpending?
     var sports: SportsCount?
+    var network: NetworkFee?
     var isDemo = false
     var waterNotice: WaterNotice?
     /// 在锁屏上点了“显示”，到这个时间再藏起来。
@@ -39,6 +40,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
         if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }
+        if let network = other.network, network.readAt > self.network?.readAt ?? .distantPast { merged.network = network }
         merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged
     }

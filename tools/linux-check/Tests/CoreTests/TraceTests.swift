@@ -4,6 +4,18 @@ import XCTest
 final class TraceTests: XCTestCase {
     private let redactor = TraceRedactor(secrets: ["张小明", "20231234567", "s3cr3t-skey", ""])
 
+    /// 网络自助里有在线设备的网卡地址和 IP，都要抹掉；服务器自己的地址要留着。
+    func testHidesDevices() {
+        for text in ["mac: a4:83:e7:0b:1c:2d", "A4-83-E7-0B-1C-2D", "a483.e70b.1c2d", #"{"mac":"a483e70b1c2d"}"#] {
+            let clean = redactor.clean(text)
+            XCTAssertTrue(clean.contains("〔网卡地址〕"), clean); XCTAssertFalse(clean.lowercased().contains("1c"), clean)
+        }
+        XCTAssertEqual(redactor.clean("ip=10.7.23.45&x=1"), "ip=〔IP 地址〕&x=1"); XCTAssertEqual(redactor.clean("地址 10.7.23.45，已用"), "地址 〔IP 地址〕，已用")
+        XCTAssertEqual(redactor.clean("http://202.118.65.138:8081/a"), "http://202.118.65.138:8081/a")
+        XCTAssertFalse(redactor.clean("2001:da8:a806:12:3:4:5:6").contains("a806"))
+        XCTAssertEqual(redactor.clean("2026-12-23 07:31"), "2026-12-23 07:31"); XCTAssertEqual(redactor.clean("color:#a1b2c3"), "color:#a1b2c3")
+    }
+
     func testRemovesKnownIdentity() {
         let clean = redactor.clean(#"<p>张小明 20231234567</p> name=%E5%BC%A0%E5%B0%8F%E6%98%8E&x=1 cookie whistlekey=s3cr3t-skey"#)
         for leak in ["张小明", "20231234567", "%E5%BC%A0", "s3cr3t"] { XCTAssertFalse(clean.contains(leak), clean) }

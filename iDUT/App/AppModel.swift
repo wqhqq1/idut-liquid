@@ -59,6 +59,7 @@ final class AppModel {
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
     private(set) var trades = Loadable<TradeLog>()
+    private(set) var network = Loadable<NetworkFee>()
     /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
@@ -214,6 +215,7 @@ final class AppModel {
         services = Loadable(value: DemoData.services, updatedAt: now)
         trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
         sports = Loadable(value: DemoData.sports(now: now), updatedAt: now)
+        network = Loadable(value: SampleData.network(now: now), updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
         if defaults.string(forKey: Preference.startTradeFilter) == "range" {
@@ -236,6 +238,7 @@ final class AppModel {
         tradeRange = nil
         rangedTrades = Loadable()
         sports = Loadable()
+        network = Loadable()
         sheet = nil
         pinned = []
         waterCode = nil
@@ -255,6 +258,7 @@ final class AppModel {
         services = restore(.services, as: [SchoolService].self)
         trades = restore(.trades, as: TradeLog.self)
         sports = restore(.sports, as: SportsCount.self)
+        network = restore(.network, as: NetworkFee.self)
         waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
         publish()
@@ -264,7 +268,7 @@ final class AppModel {
     func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, sports: sports.value, isDemo: mode == .demo, waterNotice: waterNotice,
+            spending: trades.value?.spending, sports: sports.value, network: network.value, isDemo: mode == .demo, waterNotice: waterNotice,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
@@ -301,11 +305,26 @@ final class AppModel {
         await refresh(\.timetable, cacheKey: .timetable) { try await client.timetable() }
     }
 
-    /// 余额和流水一起读，当天支出从流水里算。
+    /// 余额、流水和网费一起读，当天支出从流水里算。
     func refreshMoney() async {
         async let log: Void = refreshTrades()
+        async let fee: Void = refreshNetworkFee()
         await refreshBalance()
-        await log
+        _ = await (log, fee)
+    }
+
+    /// 网费只在小组件里顺带显示，读不到也不在界面上报错。
+    private func refreshNetworkFee() async {
+        let client = self.client, campus = network.value?.campus
+        await refresh(\.network, cacheKey: .network) { try await client.networkFee(in: campus, now: AppClock.now) }
+    }
+
+    /// 在网费充值里看到了更新的余额，或者换了校区。
+    func keep(_ desk: RechargeDesk) {
+        guard mode == .signedIn, let fee = NetworkFee(desk, readAt: AppClock.now) else { return }
+        network = Loadable(value: fee, updatedAt: fee.readAt)
+        cache.save(fee, .network, at: fee.readAt)
+        publish()
     }
 
     /// 从后台回到应用时，超过五分钟没更新就再读一次。
@@ -871,6 +890,15 @@ final class AppModel {
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
+    }
+
+    /// 录一次网络自助，看看流量和网费从哪里读。
+    func recordNetworkHelp() async {
+        guard mode == .signedIn else {
+            notice = "登录后才能录"
+            return
+        }
+        web = WebRoute(title: "录制中", url: SchoolLinks.networkHelp, recorder: await recorder())
     }
 
     /// 姓名、学号和登录凭据都要先抹掉再存。

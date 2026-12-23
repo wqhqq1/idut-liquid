@@ -154,28 +154,27 @@ private struct HomeHeader: View {
         }
     }
 
+    /// 这排不能放进 GlassEffectContainer，放进去系统就找不到按钮，充值弹窗没法从按钮变形出来。
     private var actions: some View {
-        GlassEffectContainer(spacing: 10) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    ForEach(model.actions(in: .home)) { action in
-                        chip(action).contextMenu {
-                            Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
-                            Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(action, in: .home) } }
-                        }
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(model.actions(in: .home)) { action in
+                    chip(action).contextMenu {
+                        Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
+                        Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(action, in: .home) } }
                     }
-                    Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
-                        .labelStyle(.iconOnly)
                 }
-                // 海面上的蓝字看不清，换成随玻璃明暗变化的黑白字。
-                .buttonStyle(.glass)
-                .tint(Color.primary)
-                .controlSize(.large)
-                .padding(.vertical, 6)
+                Button("加减和排序", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
+                    .labelStyle(.iconOnly)
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
+            // 海面上的蓝字看不清，换成随玻璃明暗变化的黑白字。
+            .buttonStyle(.glass)
+            .tint(Color.primary)
+            .controlSize(.large)
+            .padding(.vertical, 6)
         }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
     }
 }
 

@@ -71,6 +71,12 @@ struct TraceRedactor: Sendable {
             }
             result = replace(result, #"(["'])(\d{4,6})\1"#) { groups in "\(groups[1])〔\(groups[2].count)位数字〕\(groups[1])" }
         }
+        // 网络自助里会列出在线的设备。服务器自己的地址写在 // 后面，要留着。
+        result = replace(result, #"(?i)(?<![0-9a-f])[0-9a-f]{2}([:\-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}(?![0-9a-f])|(?<![\w.])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}(?![\w.])"#) { _ in "〔网卡地址〕" }
+        result = replace(result, #"(?i)(?<![0-9a-z#])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{12}(?![0-9a-z])"#) { _ in "〔网卡地址〕" }
+        if !isCode {
+            result = replace(result, #"(?<![\w./])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])|(?i)(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])"#) { _ in "〔IP 地址〕" }
+        }
         result = replace(result, #"(?i)data:[\w/+.\-]+;base64,[A-Za-z0-9+/=]+"#) { _ in "〔内嵌图片〕" }
         result = replace(result, #"\b(?=[A-Za-z0-9+/_\-]*\d)(?=[A-Za-z0-9+/_\-]*[A-Za-z])[A-Za-z0-9+_\-]{24,}={0,2}"#) { "〔令牌\($0[0].count)位〕" }
         result = replace(result, #"(?<!\d)\d{7,}(?!\d)"#) { "〔\($0[0].count)位数字〕" }

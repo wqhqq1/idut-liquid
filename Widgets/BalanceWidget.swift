@@ -8,7 +8,7 @@ struct BalanceWidget: Widget {
             BalanceEntryView(entry: entry)
         }
         .configurationDisplayName("玉兰卡余额")
-        .description("余额和当天支出，会自己更新。中号还有付款码和用水码按钮。")
+        .description("余额、当天支出和网费，会自己更新。中号还有付款码和用水码按钮。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -18,7 +18,7 @@ private struct BalanceEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, waterNotice: entry.waterNotice, now: entry.date, family: family)
+        BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, network: entry.network, waterNotice: entry.waterNotice, now: entry.date, family: family)
             .containerBackground(for: .widget) { MagnoliaArt() }
             .widgetURL(AppLink.card.url)
     }

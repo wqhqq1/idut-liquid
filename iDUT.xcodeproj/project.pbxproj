@@ -229,6 +229,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "学校网页需要拍照或扫码时使用";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "用玉兰卡付网费前，确认是你本人";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "校园地图等网页需要显示你的位置时使用";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "学校网页需要录制视频时使用";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "把网页里的图片存到相册时使用";
@@ -262,6 +263,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_NSCameraUsageDescription = "学校网页需要拍照或扫码时使用";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "用玉兰卡付网费前，确认是你本人";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "校园地图等网页需要显示你的位置时使用";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "学校网页需要录制视频时使用";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "把网页里的图片存到相册时使用";
