@@ -83,6 +83,8 @@ final class AppModel {
     private(set) var classIslandMinutes = ClassAlert.usual
     /// 系统里已经排好的课，设置页显示用。
     private(set) var islandWaiting: [ClassAlert] = []
+    /// 排不上岛、改用普通通知的课。
+    private(set) var noticeWaiting: [ClassAlert] = []
     private(set) var examReminders = ExamReminder.usual
     private var actionIDs: [ActionPlace: [String]] = [:]
     private(set) var homeCards = HomeCard.allCases
@@ -172,7 +174,7 @@ final class AppModel {
     }
 
     func refreshBalanceFromWidget() async {
-        scheduleClassIsland()
+        await queueClasses()
         await restoreSession()
         await refreshMoney()
     }
@@ -180,6 +182,7 @@ final class AppModel {
     /// 快捷指令用。刚付完款学校可能慢几秒才更新，余额没变就隔一会儿再读，系统只给三十秒左右。
     func refreshWidgetsFromShortcut() async throws -> String {
         guard mode == .signedIn else { throw SchoolError.needLogin("先打开 i大工 登录，才能刷新小组件") }
+        await queueClasses()
         await restoreSession()
         let before = balance.value?.amount
         async let sports: Void = refreshSportsFromWidget()
@@ -379,9 +382,16 @@ final class AppModel {
             // 课表还没读到时先不动，免得把排好的都取消了。
             let isOff = mode == .signedOut || !showsClassIsland
             guard isOff || schedule != nil else { return }
-            await ClassIsland.sync(isOff ? [] : upcomingClasses(now: .now))
+            let rest = await ClassIsland.sync(isOff ? [] : upcomingClasses(now: .now))
             islandWaiting = ClassIsland.waiting
+            noticeWaiting = await ClassNotice.schedule(rest)
         }
+    }
+
+    /// 小组件按钮和快捷指令在后台启动应用时，系统允许排新的，要等排完再结束。
+    private func queueClasses() async {
+        scheduleClassIsland()
+        await islands?.value
     }
 
     // MARK: 自己加的课
@@ -465,6 +475,8 @@ final class AppModel {
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
         if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }
+        // 应用一直没被关掉时，课表也要隔几个小时对一次，学校可能调了课。
+        if AppClock.now.timeIntervalSince(timetable.updatedAt ?? .distantPast) > 6 * 3600 { await refreshTimetable() }
         if sports.value?.isDue(at: AppClock.now) != false { await refreshSportsQuietly(asked: false) }
     }
 

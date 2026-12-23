@@ -7,7 +7,7 @@ struct ScheduleWidget: Widget {
             ScheduleEntryView(entry: entry)
         }
         .configurationDisplayName("课表")
-        .description("下一节课、今天和明天的安排。")
+        .description("今天和明天的课。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryInline, .accessoryCircular, .accessoryRectangular])
     }
 

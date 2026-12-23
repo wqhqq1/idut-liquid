@@ -12,11 +12,12 @@ struct ClassIslandView: View {
         let upcoming = model.upcomingClasses(now: AppClock.now)
         List {
             Section {
-                ClassBanner(alert: upcoming.first ?? .trial(at: AppClock.now), hasBegun: false, isOver: false)
+                ClassBanner(alert: sample(upcoming.first), hasBegun: false, isOver: false)
                     .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
             Section {
                 Toggle("上课前自动上灵动岛", isOn: Binding(get: { model.showsClassIsland }, set: { model.setShowsClassIsland($0) }))
@@ -36,7 +37,7 @@ struct ClassIslandView: View {
                 } header: {
                     Text("接下来")
                 } footer: {
-                    if !upcoming.isEmpty { Text("系统一次只让排 \(ClassIsland.limit) 节，每次打开应用会接着往后排。一两天没打开应用，后面的课就不会上岛。") }
+                    if !upcoming.isEmpty { Text("系统不让一次排太多，先排最近 \(ClassIsland.limit) 节，每次打开应用或运行快捷指令“刷新小组件”时接着往后排。来不及排的课，到点改发一条普通通知，点开就会上岛。") }
                 }
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
@@ -52,6 +53,13 @@ struct ClassIslandView: View {
         .onChange(of: scenePhase, initial: true) { isAllowed = ClassIsland.isEnabled || model.mode == .demo }
     }
 
+    /// 最上面那张样子：借最近一节课的名字和教室，时间当作刚上岛。
+    private func sample(_ next: ClassAlert?) -> ClassAlert {
+        let start = Date.now + Double(model.classIslandMinutes) * 60
+        return ClassAlert(name: next?.name ?? "大学物理", room: next?.room ?? "示例楼 A203", teachers: next?.teachers,
+                          start: start, end: start + 95 * 60, showsAt: .now)
+    }
+
     private func row(_ alert: ClassAlert) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 3) {
@@ -60,10 +68,16 @@ struct ClassIslandView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
-            Text(model.islandWaiting.contains { $0.id == alert.id } ? "\(SchoolCalendar.time(alert.showsAt)) 上岛" : "")
-                .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Palette.accent)
+            if let way = way(of: alert) {
+                Text("\(SchoolCalendar.time(alert.showsAt)) \(way)").font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Palette.accent)
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func way(of alert: ClassAlert) -> String? {
+        if model.islandWaiting.contains(where: { $0.id == alert.id }) { return "上岛" }
+        return model.noticeWaiting.contains { $0.id == alert.id } ? "通知" : nil
     }
 
     private var denied: some View {

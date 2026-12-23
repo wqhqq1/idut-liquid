@@ -46,7 +46,9 @@ enum Palette {
 extension Timetable {
     /// 同一门课在整个学期里用同一种颜色，不同的课尽量错开。
     func tint(for name: String) -> Palette.Tint {
-        let names = Set(meetings.map(\.name)).sorted()
+        // 自己加的排在后面，加一门课不会让别的课都换颜色。
+        let school = Set(meetings.filter { $0.ownID == nil }.map(\.name))
+        let names = school.sorted() + Set(meetings.map(\.name)).subtracting(school).sorted()
         return Palette.tint(names.firstIndex(of: name) ?? 0)
     }
 }
