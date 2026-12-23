@@ -1,0 +1,26 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 05:54:11.190 Df iDUT[8239:7278] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 05:54:11.192 Df iDUT[8239:7278] (Foundation) idutprobe 收拾后
+2026-12-23 05:54:25.400 Df iDUT[8522:7589] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 05:54:25.403 Df iDUT[8522:7589] (Foundation) idutprobe 收拾后
+2026-12-23 05:54:26.085 Df iDUT[8522:7573] (Foundation) idutprobe 排好了 g，下课 2026-12-23 05:56:35 +0000
+2026-12-23 05:54:26.120 Df iDUT[8522:7573] (Foundation) idutprobe ClassAttributes 变成 active
+2026-12-23 05:54:26.120 Df iDUT[8522:7573] (Foundation) idutprobe ClassEndAttributes 变成 pending
+2026-12-23 05:54:26.136 Df iDUT[8522:7587] (Foundation) idutprobe 收拾前 课:active,收:pending 离下课 -129 秒
+2026-12-23 05:54:26.159 Df iDUT[8522:7587] (Foundation) idutprobe 收拾后 课:active,收:pending
+2026-12-23 05:58:05.820 Df iDUT[8522:c52d] (Foundation) idutprobe 被叫醒了
+2026-12-23 05:58:05.884 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾前 课:stale,收:stale 离下课 90 秒
+2026-12-23 05:58:06.059 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾后
+2026-12-23 05:58:07.468 Df iDUT[8522:7573] (Foundation) idutprobe ClassAttributes 变成 stale
+2026-12-23 05:58:07.469 Df iDUT[8522:7573] (Foundation) idutprobe ClassEndAttributes 变成 active
+2026-12-23 05:58:07.471 Df iDUT[8522:7663] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 05:58:07.471 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 05:58:07.474 Df iDUT[8522:7663] (Foundation) idutprobe 收拾后
+2026-12-23 05:58:07.474 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾后
+2026-12-23 05:58:07.475 Df iDUT[8522:7573] (Foundation) idutprobe ClassAttributes 变成 dismissed
+2026-12-23 05:58:07.475 Df iDUT[8522:7573] (Foundation) idutprobe ClassEndAttributes 变成 stale
+2026-12-23 05:58:07.476 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 05:58:07.477 Df iDUT[8522:c52d] (Foundation) idutprobe 收拾后
+2026-12-23 05:58:07.478 Df iDUT[8522:7573] (Foundation) idutprobe ClassEndAttributes 变成 dismissed
+2026-12-23 05:58:49.945 Df log[20554:0] [com.apple.log:] log run noninteractively, parent: 1552 (launchd_sim), args: 'log' 'show' '--last' '6m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "idutprobe"'

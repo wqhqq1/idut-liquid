@@ -1,0 +1,80 @@
+2026-12-23 05:54:07.163 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <600AF528-ED98-46BF-8D61-02FC5DFF6D22>.<local.idut.liquid>.<local.idut.liquid.wake>: created successfully
+2026-12-23 05:54:07.163 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <600AF528-ED98-46BF-8D61-02FC5DFF6D22> Using XPC connection <NSXPCConnection: 0x600003304a00> connection from pid 8239 on mach service named com.apple.nsurlsessiond for client local.idut.liquid with id
+2026-12-23 05:54:07.184 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Resetting request delay for local.idut.liquid
+2026-12-23 05:54:07.185 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8239 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:07.185 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Started monitoring app local.idut.liquid, now 1 total {(
+    "local.idut.liquid"
+)}
+2026-12-23 05:54:07.185 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Added observer for app local.idut.liquid, now 1 observers
+2026-12-23 05:54:07.706 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Application local.idut.liquid entered foreground
+2026-12-23 05:54:07.707 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Resetting request delay and clearing pending wake requests for local.idut.liquid since it came into the foreground
+2026-12-23 05:54:07.708 Df nsurlsessiond[1628:637e] [com.apple.nsurlsessiond:background] Resetting request delay for local.idut.liquid
+2026-12-23 05:54:08.378 Df nsurlsessiond[1628:6e8d] [com.apple.runningboard:monitor] Received state update for 8239 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:11.566 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8239 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:21.312 Df nsurlsessiond[1628:6e8d] [com.apple.runningboard:monitor] Received state update for 8239 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:23.198 Df nsurlsessiond[1628:6e91] [com.apple.nsurlsessiond:background] NDSession <600AF528-ED98-46BF-8D61-02FC5DFF6D22>.<local.idut.liquid>.<local.idut.liquid.wake> Lost connection to app -- connection invalidated
+2026-12-23 05:54:23.198 Df nsurlsessiond[1628:6e91] [com.apple.nsurlsessiond:background] NDSession <600AF528-ED98-46BF-8D61-02FC5DFF6D22> client local.idut.liquid disconnected, XPC(Y) proxy(Y) for local.idut.liquid.wake
+2026-12-23 05:54:23.237 Df nsurlsessiond[1628:6e91] [com.apple.nsurlsessiond:background] NDSession <600AF528-ED98-46BF-8D61-02FC5DFF6D22>.<local.idut.liquid>.<local.idut.liquid.wake>: removing session
+2026-12-23 05:54:23.239 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] Removed observer for app local.idut.liquid, now 0 observers
+2026-12-23 05:54:23.239 Df nsurlsessiond[1628:6e91] [com.apple.nsurlsessiond:background] Ending boost activity from local.idut.liquid
+2026-12-23 05:54:23.243 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] Stopped monitoring app local.idut.liquid, now 0 total {(
+)}
+2026-12-23 05:54:23.243 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8239 (app<local.idut.liquid((null))>, none-NotVisible
+2026-12-23 05:54:24.423 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Evaluating new XPC connection <NSXPCConnection: 0x6000033045a0> connection from pid 8522 on mach service named com.apple.nsurlsessiond with client bundle identifier local.idut.liquid
+2026-12-23 05:54:24.430 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] Creating session with identifier: local.idut.liquid.wake for bundle id: local.idut.liquid
+2026-12-23 05:54:24.430 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Client local.idut.liquid is a SpringBoard application
+2026-12-23 05:54:24.432 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] Resetting request delay and clearing pending wake requests for local.idut.liquid since the first observer is being added
+2026-12-23 05:54:24.432 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Session <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> is for <local.idut.liquid>.<local.idut.liquid.wake> using resource timeout: 604800.000000, request timeout: 60.0000
+2026-12-23 05:54:24.432 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A>.<local.idut.liquid>.<local.idut.liquid.wake>: created successfully
+2026-12-23 05:54:24.432 Df nsurlsessiond[1628:7373] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Using XPC connection <NSXPCConnection: 0x6000033045a0> connection from pid 8522 on mach service named com.apple.nsurlsessiond for client local.idut.liquid with id
+2026-12-23 05:54:24.494 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Resetting request delay for local.idut.liquid
+2026-12-23 05:54:24.504 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Started monitoring app local.idut.liquid, now 1 total {(
+    "local.idut.liquid"
+)}
+2026-12-23 05:54:24.504 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Added observer for app local.idut.liquid, now 1 observers
+2026-12-23 05:54:24.514 Df nsurlsessiond[1628:7373] [com.apple.runningboard:process] Hit the server for a process handle 148f38290000214a that resolved to: [app<local.idut.liquid((null))>:8522]
+2026-12-23 05:54:24.514 Df nsurlsessiond[1628:7373] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:24.515 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Application local.idut.liquid entered foreground
+2026-12-23 05:54:24.515 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Resetting request delay and clearing pending wake requests for local.idut.liquid since it came into the foreground
+2026-12-23 05:54:24.515 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Resetting request delay for local.idut.liquid
+2026-12-23 05:54:24.592 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] Capturing boost activity from local.idut.liquid
+2026-12-23 05:54:25.476 Df nsurlsessiond[1628:7373] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:25.971 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Task <?>.<0> current discretionary status for local.idut.liquid is non-discretionary
+2026-12-23 05:54:25.972 Df nsurlsessiond[1628:6e8d] [com.apple.CFNetwork:Default] Task <D28E8F5A-54C6-49E8-BE48-FFD230E5D987>.<1> is for <local.idut.liquid>.<local.idut.liquid.wake>.<1>
+2026-12-23 05:54:26.003 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Task <D28E8F5A-54C6-49E8-BE48-FFD230E5D987>.<1> current discretionary status for local.idut.liquid is non-discretionary
+2026-12-23 05:54:26.329 Df nsurlsessiond[1628:6e8d] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:26.370 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:35.246 Df nsurlsessiond[1628:637e] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:36.993 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] Ending boost activity from local.idut.liquid
+2026-12-23 05:54:37.720 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-Visible
+2026-12-23 05:54:38.325 Df nsurlsessiond[1628:637e] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:54:38.326 Df nsurlsessiond[1628:637e] [com.apple.nsurlsessiond:background] Application local.idut.liquid no longer foreground
+2026-12-23 05:54:43.059 Df nsurlsessiond[1628:637e] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:54:43.072 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:54:51.739 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:54:56.928 Df nsurlsessiond[1628:6da2] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-suspended-NotVisible
+2026-12-23 05:54:56.928 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] Application local.idut.liquid was suspended
+2026-12-23 05:54:56.929 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> notified associated application local.idut.liquid(8522) was suspended, XPC(Y)
+2026-12-23 05:54:56.929 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> client local.idut.liquid disconnected, XPC(Y) proxy(Y) for local.idut.liquid.wake
+2026-12-23 05:54:56.934 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A>.<local.idut.liquid>.<local.idut.liquid.wake> Lost connection to app -- connection invalidated
+2026-12-23 05:54:56.934 Df nsurlsessiond[1628:6da2] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> client local.idut.liquid disconnected, XPC(N) proxy(N) for local.idut.liquid.wake
+2026-12-23 05:54:56.938 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] Evaluating new XPC connection <NSXPCConnection: 0x600003303700> connection from pid 8522 on mach service named com.apple.nsurlsessiond with client bundle identifier local.idut.liquid
+2026-12-23 05:54:56.945 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> client local.idut.liquid connected result (N), XPC(N) proxy(N) for local.idut.liquid.wake
+2026-12-23 05:54:56.945 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A>.<local.idut.liquid>.<local.idut.liquid.wake>: reconnecting existing session
+2026-12-23 05:54:56.945 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Session: local.idut.liquid.wake get tasks for reconnection: {
+    1 = "<__NSCFURLSessionTaskInfo: 0x102219160>";
+}
+2026-12-23 05:54:56.945 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Using XPC connection <NSXPCConnection: 0x600003303700> connection from pid 8522 on mach service named com.apple.nsurlsessiond for client local.idut.liquid with id
+2026-12-23 05:55:08.404 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A>.<local.idut.liquid>.<local.idut.liquid.wake>: instructed to send pending callbacks
+2026-12-23 05:55:08.405 Df nsurlsessiond[1628:6e8d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Delivering pending events immediately for client session: <local.idut.liquid>.<local.idut.liquid.wake>. Signalled already: 0, isHandlingBackgroundSession: 0
+2026-12-23 05:57:38.921 Df nsurlsessiond[1628:c52e] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:58:05.047 Df nsurlsessiond[1628:b46b] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:58:06.098 Df nsurlsessiond[1628:cc6d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Task <D28E8F5A-54C6-49E8-BE48-FFD230E5D987>.<1> current discretionary status for local.idut.liquid is discretionary (opt-in: 0)
+2026-12-23 05:58:06.102 Df nsurlsessiond[1628:cc6d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> Task <D28E8F5A-54C6-49E8-BE48-FFD230E5D987>.<1> for client local.idut.liquid was cancelled
+2026-12-23 05:58:06.103 Df nsurlsessiond[1628:cc6d] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> client local.idut.liquid is active result (Y), XPC(Y) proxy(Y) for local.idut.liquid.wake
+2026-12-23 05:58:09.758 Df nsurlsessiond[1628:baf0] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:58:31.953 Df nsurlsessiond[1628:dc41] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-active-NotVisible
+2026-12-23 05:58:37.277 Df nsurlsessiond[1628:dc41] [com.apple.runningboard:monitor] Received state update for 8522 (app<local.idut.liquid((null))>, running-suspended-NotVisible
+2026-12-23 05:58:37.278 Df nsurlsessiond[1628:dc41] [com.apple.nsurlsessiond:background] Application local.idut.liquid was suspended
+2026-12-23 05:58:37.278 Df nsurlsessiond[1628:dc41] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> notified associated application local.idut.liquid(8522) was suspended, XPC(Y)
+2026-12-23 05:58:38.216 Df nsurlsessiond[1628:dc41] [com.apple.nsurlsessiond:background] NDSession <3D3708C2-1299-41B0-A8F8-2E37B0531B9A> client local.idut.liquid disconnected, XPC(Y) proxy(Y) for local.idut.liquid.wake
