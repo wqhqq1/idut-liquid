@@ -31,9 +31,9 @@ struct ClassIslandView: View {
             }
             if model.showsClassIsland {
                 Section {
-                    Toggle("下课自动收掉", isOn: Binding(get: { model.closesClassIsland }, set: { model.setClosesClassIsland($0) }))
+                    Toggle("下课一分钟后自动收掉", isOn: Binding(get: { model.closesClassIsland }, set: { model.setClosesClassIsland($0) }))
                 } footer: {
-                    Text(model.closesClassIsland ? "下课时系统会叫醒应用来收掉，灵动岛会先弹一下。这也要占名额，一次能排的课会少一两节。"
+                    Text(model.closesClassIsland ? "到时系统会叫醒应用来收掉，灵动岛会先弹一下，没有声音。下一节接着上岛时直接换成下一节。这也要占名额，一次能排的课会少一两节。"
                          : "下课时只清空内容，剩下的黑条等下一节上岛或打开应用时再收掉。")
                 }
                 if !isAllowed { denied }
@@ -48,7 +48,7 @@ struct ClassIslandView: View {
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
                 } footer: {
-                    Text("假装 40 秒后上课、再过一分钟下课，看看上岛和消失。")
+                    Text("假装 40 秒后上课，再过一分钟下课，下课一分钟后收掉。")
                 }
             }
         }

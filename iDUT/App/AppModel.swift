@@ -158,14 +158,8 @@ final class AppModel {
 
     func start() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
-        if let trial = defaults.string(forKey: Preference.startClassTrial) {
-            try? await Task.sleep(for: .seconds(1))
-            do {
-                if trial == "fill" { try await ClassIsland.fill() } else { try await ClassIsland.test(startsNow: trial == "now") }
-                NSLog("idutprobe 排上了 \(ClassIslandKeeper.states())")
-            } catch { NSLog("idutprobe 没排上 \(error)") }
-        }
-        if defaults.bool(forKey: Preference.startWaterCode) { do { _ = try await showWaterCode(); NSLog("idutprobe 用水码上岛 \(ClassIslandKeeper.states()) 用水码 \(WaterCodeActivity.count)") } catch { NSLog("idutprobe 用水码失败 \(error)") } }
+        if let trial = defaults.string(forKey: Preference.startClassTrial) { try? await ClassIsland.test(startsNow: trial == "now") }
+        if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
         await restoreSession()
         updateIconMenu()
         guard mode == .signedIn, !hasStarted else { return }

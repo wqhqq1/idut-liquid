@@ -58,7 +58,7 @@ struct ClassOverRow: View {
     var body: some View {
         HStack {
             Text(alert.name).fontWeight(.semibold).lineLimit(1)
-            Text("已下课").foregroundStyle(.white.opacity(0.7))
+            Text("下课了").foregroundStyle(.white.opacity(0.7))
             Spacer(minLength: 12)
             CloseClassButton()
         }
@@ -67,7 +67,7 @@ struct ClassOverRow: View {
     }
 }
 
-/// 下课那一刻弹出来的一行。
+/// 下课一分钟后弹出来的一行。
 struct ClassEndRow: View {
     var alert: ClassAlert
 
@@ -147,7 +147,7 @@ struct ClassCompactCard: View {
             Text(alert.place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: 0)
             if isOver {
-                Text("已下课").font(.caption).foregroundStyle(.secondary)
+                Text("下课了").font(.caption).foregroundStyle(.secondary)
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     Text(alert.caption(hasBegun: hasBegun)).font(.caption2).foregroundStyle(.secondary)
