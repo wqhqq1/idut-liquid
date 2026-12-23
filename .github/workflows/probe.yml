@@ -9,14 +9,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        way: [n]
+        way: [o]
     runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - run: tools/ci/screenshots.sh boot-phone || true
-      - run: tools/ci/build.sh
-      - run: tools/ci/probe.sh ${{ matrix.way }}
+      - run: tools/ats/run.sh
       - if: always()
         run: tools/ci/publish.sh probe-${{ matrix.way }}
         env:
