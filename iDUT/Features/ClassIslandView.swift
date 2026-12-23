@@ -26,7 +26,7 @@ struct ClassIslandView: View {
                     }
                 }
             } footer: {
-                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。")
+                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。\n下课时内容会清空，也可以随时按叉关掉，下一节照常。")
             }
             if model.showsClassIsland {
                 if !isAllowed { denied }

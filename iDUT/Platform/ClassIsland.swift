@@ -49,11 +49,13 @@ enum ClassIsland {
         await last.end(nil, dismissalPolicy: .immediate)
     }
 
-    /// 试一次：几秒后上岛，过一会儿就下课。
-    static func test() async throws {
+    /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛，二十秒后下课。
+    static func test(startsNow: Bool = false) async throws {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         if Live.activities.count >= limit { await makeRoom() }
-        try request(.trial(at: .now), now: .now)
+        var alert = ClassAlert.trial(at: .now)
+        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 25) }
+        try request(alert, now: .now)
     }
 
     private static func request(_ alert: ClassAlert, now: Date) throws {

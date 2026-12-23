@@ -115,6 +115,7 @@ final class AppModel {
     @ObservationIgnored private var readsSportsQuickly = false
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var missesCache = false
     @ObservationIgnored private let cache = LocalCache()
     @ObservationIgnored private let shared = SharedStore()
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -152,6 +153,7 @@ final class AppModel {
 
     func start() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
+        if let trial = defaults.string(forKey: Preference.startClassTrial) { try? await ClassIsland.test(startsNow: trial == "now") }
         if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
         await restoreSession()
         updateIconMenu()
@@ -279,23 +281,31 @@ final class AppModel {
         tab = .home
     }
 
+    /// 已经有内容的不动，只补空着的。
     private func loadCache() {
-        func restore<Value: Codable>(_ key: LocalCache.Key, as type: Value.Type) -> Loadable<Value> {
-            guard let entry = cache.load(key, as: type) else { return Loadable() }
-            return Loadable(value: entry.value, updatedAt: entry.savedAt)
+        func restore<Value: Codable>(_ content: inout Loadable<Value>, _ key: LocalCache.Key) {
+            guard content.value == nil, let entry = cache.load(key, as: Value.self) else { return }
+            content.value = entry.value
+            content.updatedAt = entry.savedAt
         }
-        timetable = restore(.timetable, as: Timetable.self)
-        ownCourses = cache.load(.ownCourses, as: [OwnCourse].self)?.value ?? []
-        exams = restore(.exams, as: ExamBoard.self)
-        balance = restore(.balance, as: CardBalance.self)
-        services = restore(.services, as: [SchoolService].self)
-        trades = restore(.trades, as: TradeLog.self)
-        sports = restore(.sports, as: SportsCount.self)
-        network = restore(.network, as: NetworkFee.self)
-        usage = restore(.usage, as: NetworkUsage.self)
-        waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
+        restore(&timetable, .timetable)
+        if ownCourses.isEmpty { ownCourses = cache.load(.ownCourses, as: [OwnCourse].self)?.value ?? [] }
+        restore(&exams, .exams)
+        restore(&balance, .balance)
+        restore(&services, .services)
+        restore(&trades, .trades)
+        restore(&sports, .sports)
+        restore(&network, .network)
+        restore(&usage, .usage)
+        if waterCode == nil { waterCode = cache.load(.waterCode, as: WaterCode.self)?.value }
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
+        missesCache = cache.isLocked
         publish()
+    }
+
+    /// 锁着屏被系统叫醒时读不到缓存，等真正打开应用再读一遍。
+    func loadMissedCache() {
+        if missesCache, mode == .signedIn { loadCache() }
     }
 
     /// 把课表、余额和当天支出交给小组件。

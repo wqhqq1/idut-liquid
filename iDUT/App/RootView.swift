@@ -33,6 +33,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            model.loadMissedCache()
             Task { await model.renewLoginIfNeeded() }
             Task { await model.refreshMoneyIfStale() }
         }

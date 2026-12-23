@@ -38,9 +38,22 @@ prepare() { # 设备
   sim 180 launch "$1" "$bundle" -demo YES > /dev/null; sleep 20
 }
 
+# 灵动岛只有应用不在前台时才显示，所以切到系统设置再截。
+island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
+  local device=$1 kind=$2; shift 2
+  sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
+  sleep 3
+  # later 要看应用关掉以后到点还会不会上岛。
+  [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
+  sim 60 launch "$device" com.apple.Preferences > /dev/null
+  while [ $# -gt 1 ]; do sleep "$1"; sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1; note "$2"; shift 2; done
+}
+
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  island "$phone" now 4 68-island-compact 28 69-island-over
+  island "$phone" later 14 70-island-expanded
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 62-net-loading 09:20 -demo YES -startSheet network -startLoading YES
   shot "$phone" 63-net-loading-full 09:20 -demo YES -startSheet network -startLoading YES -startExpanded YES

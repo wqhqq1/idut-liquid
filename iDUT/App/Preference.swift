@@ -21,6 +21,8 @@ enum Preference {
     static let classIslandPlanned = "classIslandPlanned"
     /// 直接打开加课程的页面。
     static let startCourseEditor = "startCourseEditor"
+    /// now 马上上岛，later 几秒后上岛。
+    static let startClassTrial = "startClassTrial"
     static let demo = "demo"
     static let demoNow = "demoNow"
     static let startTab = "startTab"
