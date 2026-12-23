@@ -14,6 +14,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>idut</string>
+				<string>card.m.dlut.edu.cn</string>
 			</array>
 		</dict>
 	</array>

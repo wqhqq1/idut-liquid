@@ -213,7 +213,7 @@ extension WebPageController: WKNavigationDelegate {
         }
         // 支付宝、微信这类链接交给系统打开对应的应用。
         decisionHandler(.cancel)
-        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+        UIApplication.shared.open(PaymentApp.address(url, returningTo: AppLink.scheme), options: [:]) { [weak self] opened in
             if !opened { self?.notice = "没有能打开这个链接的应用" }
         }
     }

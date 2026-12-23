@@ -64,16 +64,63 @@ final class SharedTests: XCTestCase {
     func testOlderCacheDoesNotReplaceWhatWidgetRead() {
         let later = now.addingTimeInterval(3600)
         let cached = WidgetSnapshot(timetable: SampleData.timetable(now: now), balance: CardBalance(amount: "1.00"), balanceReadAt: now, spending: DaySpending(cents: 1, readAt: now))
-        let widget = WidgetSnapshot(balance: CardBalance(amount: "2.00"), balanceReadAt: later, spending: DaySpending(cents: 2, readAt: later), autoReadAt: later)
+        let widget = WidgetSnapshot(balance: CardBalance(amount: "2.00"), balanceReadAt: later, spending: DaySpending(cents: 2, readAt: later))
         let merged = cached.keepingNewer(from: widget)
         XCTAssertEqual(merged.balance?.amount, "2.00"); XCTAssertEqual(merged.spending?.cents, 2)
-        XCTAssertNotNil(merged.timetable); XCTAssertEqual(merged.autoReadAt, later)
+        XCTAssertNotNil(merged.timetable)
         XCTAssertEqual(widget.keepingNewer(from: cached).balance?.amount, "2.00")
         var demo = cached; demo.isDemo = true
         XCTAssertEqual(demo.keepingNewer(from: widget).balance?.amount, "1.00")
         XCTAssertEqual(cached.keepingNewer(from: demo).balance?.amount, "1.00")
         let old = #"{"isDemo":false,"balance":{"amount":"3.00"}}"#
         XCTAssertEqual(try? JSONDecoder().decode(WidgetSnapshot.self, from: Data(old.utf8)).balance?.amount, "3.00")
+    }
+
+    /// 应用触发的、点出来的、没到点的都不算自动更新。
+    func testOnlyScheduledReloadsCountAsAutomatic() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = ReloadLog(folder: folder)
+        func visit(_ minutes: Double, _ widget: String = "home.medium") -> Bool {
+            let time = now.addingTimeInterval(minutes * 60)
+            return log.begin(.balance, widget: widget, at: time, next: time.addingTimeInterval(600))
+        }
+        XCTAssertFalse(log.isPlaced(.balance))
+        XCTAssertFalse(visit(0), "刚放上去的第一次")
+        XCTAssertTrue(log.isPlaced(.balance)); XCTAssertFalse(log.isPlaced(.sports))
+        XCTAssertTrue(visit(10), "到点了")
+        XCTAssertTrue(visit(47), "系统晚来也算")
+        XCTAssertFalse(visit(50), "还没到点")
+        log.askedByPerson(at: now.addingTimeInterval(75 * 60))
+        XCTAssertFalse(visit(75.1), "过了点，但是应用叫的")
+        XCTAssertFalse(visit(75.2, "lock.rect"))
+        XCTAssertTrue(visit(86), "应用那次已经用掉了，下一次到点还是自动")
+        XCTAssertTrue(visit(86, "lock.rect"))
+        // 应用叫了但系统一直没理，隔得够久就不再算在应用头上。
+        log.askedByPerson(at: now.addingTimeInterval(90 * 60))
+        XCTAssertFalse(visit(100)); log.askedByPerson(at: now.addingTimeInterval(101 * 60))
+        XCTAssertTrue(visit(117))
+    }
+
+    func testReloadRecordKeepsNewestAndCountsToday() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = ReloadLog(folder: folder), night = Fixture.date(2026, 12, 22, 23, 50)
+        XCTAssertEqual(log.record(.sports), .init())
+        log.add(.sports, at: night, problem: "没读到")
+        XCTAssertEqual(log.record(.sports).problem, "没读到")
+        log.add(.sports, at: night.addingTimeInterval(1200), problem: nil)
+        log.add(.sports, at: night.addingTimeInterval(2400), problem: nil)
+        let record = log.record(.sports)
+        XCTAssertEqual(record.times.first, night.addingTimeInterval(2400)); XCTAssertNil(record.problem)
+        XCTAssertEqual(record.count(on: night.addingTimeInterval(3000)), 2); XCTAssertEqual(record.count(on: night), 1)
+        for index in 0..<120 { log.add(.balance, at: now.addingTimeInterval(Double(index)), problem: nil) }
+        XCTAssertEqual(log.record(.balance).times.count, ReloadLog.capacity)
+        log.clear()
+        XCTAssertEqual(log.record(.balance), .init()); XCTAssertEqual(log.record(.sports), .init())
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
     func testWaterNoticeGoesAwayByItself() throws {

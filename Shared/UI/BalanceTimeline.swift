@@ -26,11 +26,15 @@ struct BalanceTimeline: TimelineProvider {
     /// 到期后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
     func getTimeline(in context: Context, completion: @escaping (Timeline<BalanceEntry>) -> Void) {
         // 刚点了“显示”就先把已有的数字亮出来，收起以后再去读新的。
+        let widget = "\(hidesNumbers ? "lock" : "home").\(context.family)"
         if hidesNumbers, let saved = SharedStore().load(), let end = saved.lockBalanceShownUntil, end > .now {
+            // 收起时的那次更新是点出来的，不算自动。
+            _ = ReloadLog().begin(.balance, widget: widget, next: .distantFuture)
             return completion(Timeline(entries: [entry(saved), entry(saved, at: end)], policy: .atEnd))
         }
+        let isAutomatic = ReloadLog().begin(.balance, widget: widget, next: .now + WidgetSnapshot.refreshInterval)
         Task {
-            let snapshot = await BalanceFeed.shared.latest(), now = Date.now
+            let snapshot = await BalanceFeed.shared.latest(isAutomatic: isAutomatic), now = Date.now
             let changes = [WaterCode.endOfDay(now), snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
             let dates = [now] + changes.sorted()
             completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(now + WidgetSnapshot.refreshInterval)))

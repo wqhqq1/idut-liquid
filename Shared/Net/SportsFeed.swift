@@ -6,19 +6,21 @@ actor SportsFeed {
 
     private var reading: Task<SportsCount?, Never>?
 
-    func latest() async -> SportsCount? {
+    func latest(isAutomatic: Bool) async -> SportsCount? {
         if let reading { return await reading.value }
         guard let saved = SharedStore().load() else { return nil }
         guard !saved.isDemo, let count = saved.sports, count.isDue(at: .now), let pass = KeychainStore(.widget).loadSports() else { return saved.sports }
-        let task = Task { await Self.read(pass, count) }
+        let task = Task { await Self.read(pass, count, isAutomatic) }
         reading = task
         defer { reading = nil }
         return await task.value
     }
 
-    private static func read(_ pass: SportsPass, _ old: SportsCount) async -> SportsCount? {
-        let reader = SportsReader(transport: URLSessionTransport(timeout: 10))
-        guard let count = try? await reader.count(with: pass, required: old.required, now: .now) else { return old }
+    private static func read(_ pass: SportsPass, _ old: SportsCount, _ isAutomatic: Bool) async -> SportsCount? {
+        let reader = SportsReader(transport: URLSessionTransport(timeout: 10)), now = Date.now
+        let count = try? await reader.count(with: pass, required: old.required, now: now)
+        if isAutomatic { ReloadLog().add(.sports, at: now, problem: count == nil ? "最近一次没读到，多半是体育平台的登录过期了，打开应用会重新登录" : nil) }
+        guard let count else { return old }
         // 读的时候用户可能退出了登录，那就什么也不留。
         guard var snapshot = SharedStore().load(), snapshot.sports != nil else { return nil }
         snapshot.sports = count

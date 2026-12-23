@@ -1,0 +1,86 @@
+import Foundation
+
+/// 小组件有没有自己更新的记录，给“我的”里那行统计用。
+///
+/// 系统来要新内容有几种原因：上次排好的时间到了，应用存了新内容叫它更新，或者用户点了小组件上的按钮。
+/// 只有第一种算自动更新。每个小组件在自己的文件里记时间，互相不会覆盖。
+struct ReloadLog: Sendable {
+    enum Source: String, CaseIterable, Sendable {
+        case balance, sports
+
+        var title: String { self == .balance ? "余额" : "体育打卡" }
+    }
+
+    /// 一个小组件上次准备内容的时间，和那次排好的下次时间。
+    struct Visit: Codable, Equatable, Sendable {
+        var at: Date
+        var next: Date
+    }
+
+    struct Record: Codable, Equatable, Sendable {
+        /// 新的在前。
+        var times: [Date] = []
+        /// 最近一次没读全时的原因。
+        var problem: String?
+
+        func count(on day: Date) -> Int { times.filter { SchoolCalendar.days(from: $0, to: day) == 0 }.count }
+    }
+
+    /// 应用叫了更新以后，这么久之内来的都算在应用头上。宁可少算一次，也不把应用触发的算进来。
+    static let askLasts: TimeInterval = 15 * 60
+    static let capacity = 100
+
+    private let folder: URL?
+
+    init(folder: URL? = SharedStore.container) { self.folder = folder }
+
+    /// 应用叫小组件更新，或者用户点了小组件上的按钮。要在真正更新之前记。
+    func askedByPerson(at now: Date = .now) { write([now], "asked") }
+
+    /// 小组件开始准备新内容时调用，返回这次是不是它自己到点来的。
+    func begin(_ source: Source, widget: String, at now: Date = .now, next: Date) -> Bool {
+        let name = "visit.\(source.rawValue).\(widget)"
+        let last: Visit? = read(name), asked: [Date]? = read("asked")
+        write(Visit(at: now, next: next), name)
+        return Self.isAutomatic(at: now, last: last, askedAt: asked?.first)
+    }
+
+    static func isAutomatic(at now: Date, last: Visit?, askedAt: Date?) -> Bool {
+        guard let last, now >= last.next.addingTimeInterval(-5) else { return false }
+        guard let askedAt, askedAt > last.at else { return true }
+        return now.timeIntervalSince(askedAt) > askLasts
+    }
+
+    func add(_ source: Source, at now: Date, problem: String?) {
+        let old = record(source)
+        write(Record(times: Array(([now] + old.times).prefix(Self.capacity)), problem: problem), source.rawValue)
+    }
+
+    func record(_ source: Source) -> Record { read(source.rawValue) ?? Record() }
+
+    /// 桌面或锁屏上放过这种小组件。
+    func isPlaced(_ source: Source) -> Bool { files.contains { $0.lastPathComponent.hasPrefix(Self.prefix + "visit.\(source.rawValue).") } }
+
+    func clear() { files.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+    // MARK: 文件
+
+    private static let prefix = "local.idut.reload."
+
+    private var files: [URL] {
+        guard let folder else { return [] }
+        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.hasPrefix(Self.prefix) }
+    }
+
+    private func file(_ name: String) -> URL? { folder?.appendingPathComponent(Self.prefix + name + ".json") }
+
+    private func read<Value: Decodable>(_ name: String) -> Value? {
+        guard let file = file(name), let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
+    }
+
+    private func write<Value: Encodable>(_ value: Value, _ name: String) {
+        guard let file = file(name), let data = try? JSONEncoder().encode(value) else { return }
+        try? data.write(to: file, options: SharedStore.writing)
+    }
+}

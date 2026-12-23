@@ -18,6 +18,7 @@ struct RefreshBalanceIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.refreshBalance?()
+        ReloadLog().askedByPerson()
         return .result()
     }
 }
@@ -29,6 +30,7 @@ struct RefreshSportsIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.refreshSports?()
+        ReloadLog().askedByPerson()
         return .result()
     }
 }
@@ -40,6 +42,7 @@ struct ShowWaterCodeIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         try await AppHooks.showWaterCode?()
+        ReloadLog().askedByPerson()
         return .result()
     }
 }
@@ -56,6 +59,7 @@ struct ShowLockBalanceIntent: AppIntent {
             snapshot.lockBalanceShownUntil = Date.now + WidgetSnapshot.lockBalanceLasts
             store.save(snapshot)
         }
+        ReloadLog().askedByPerson()
         return .result()
     }
 }

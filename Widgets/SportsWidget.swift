@@ -25,8 +25,9 @@ struct SportsWidget: Widget {
         }
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+            let isAutomatic = ReloadLog().begin(.sports, widget: "\(context.family)", next: .now + WidgetSnapshot.refreshInterval)
             Task {
-                let count = await SportsFeed.shared.latest()
+                let count = await SportsFeed.shared.latest(isAutomatic: isAutomatic)
                 completion(Timeline(entries: [Entry(date: .now, count: count)], policy: .after(.now + WidgetSnapshot.refreshInterval)))
             }
         }

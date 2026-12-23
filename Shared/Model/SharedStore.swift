@@ -13,9 +13,6 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var lockBalanceShownUntil: Date?
     /// 用户选了锁屏余额一直显示。
     var alwaysShowsLockBalance: Bool?
-    /// 小组件上一次自己去读的时间，和没读全时的原因。
-    var autoReadAt: Date?
-    var autoReadProblem: String?
 
     /// 小组件的内容过了这么久就算旧了，请系统再来要一次。系统会按电量和使用习惯安排，实际常常更久。
     static let refreshInterval: TimeInterval = 10 * 60
@@ -42,7 +39,6 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
         if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }
-        (merged.autoReadAt, merged.autoReadProblem) = (other.autoReadAt, other.autoReadProblem)
         merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged
     }
@@ -73,14 +69,16 @@ struct SharedStore: Sendable {
     @discardableResult
     func save(_ snapshot: WidgetSnapshot) -> Bool {
         guard let file, snapshot != load(), let data = try? JSONEncoder().encode(snapshot) else { return false }
-        #if os(iOS)
-        // 锁屏时小组件也要能读，所以只要求开机后解锁过一次。
-        try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        #else
-        try? data.write(to: file, options: .atomic)
-        #endif
+        try? data.write(to: file, options: Self.writing)
         return true
     }
+
+    #if os(iOS)
+    /// 锁屏时小组件也要能读，所以只要求开机后解锁过一次。
+    static let writing: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+    #else
+    static let writing: Data.WritingOptions = .atomic
+    #endif
 
     func clear() { if let file { try? FileManager.default.removeItem(at: file) } }
 

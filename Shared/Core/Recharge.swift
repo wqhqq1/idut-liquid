@@ -91,17 +91,31 @@ enum RechargeResult: Equatable, Sendable {
     }
 }
 
-/// 付款要去的应用。
+/// 付款要去的应用，和付完以后怎么回来。默认都是回到浏览器里的学校网页，这里换成回到本应用。
 enum PaymentApp {
-    static let callback = "alipayclient"
+    /// 微信只肯跳回学校在它那里登记过的域名，所以把这个域名本身登记成本应用的网址协议。
+    static let schoolScheme = "card.m.dlut.edu.cn"
 
-    /// 支付宝付完款默认回到浏览器。把返回的应用换成自己，付完就能直接回来。只改这一项。
+    /// 给微信的中转网页加上付完要去的地址。签名等其他参数原样保留。
+    static func returning(_ url: URL) -> URL {
+        let parts = url.absoluteString.split(separator: "?", maxSplits: 1).map(String.init)
+        let query = parts.count > 1 ? parts[1].split(separator: "&").filter { !$0.hasPrefix("redirect_url=") }.map(String.init) : []
+        return URL(string: parts[0] + "?" + (query + ["redirect_url=\(schoolScheme)%3A%2F%2Fwxpay%2F"]).joined(separator: "&")) ?? url
+    }
+
+    /// 支付宝的跳转地址里写着付完回哪个应用（新版写在两个地方），都换成自己。
     static func address(_ url: URL, returningTo scheme: String) -> URL {
-        guard url.scheme?.hasPrefix("alipay") == true else { return url }
+        guard url.scheme?.lowercased().hasPrefix("alipay") == true else { return url }
         let text = url.absoluteString.replacingOccurrences(
-            of: #"(%22fromAppUrlScheme%22%3A%22)[A-Za-z0-9.+\-]+(%22)"#, with: "$1\(scheme)$2", options: [.regularExpression, .caseInsensitive]
+            of: #"(%22(?:h5)?fromAppUrlScheme%22%3A%22)[A-Za-z0-9.+\-]+(%22)"#, with: "$1\(scheme)$2", options: [.regularExpression, .caseInsensitive]
         )
         return URL(string: text) ?? url
+    }
+
+    /// 微信或支付宝付完以后打开本应用用的地址。
+    static func isReturn(_ url: URL) -> Bool {
+        let scheme = url.scheme?.lowercased()
+        return scheme == schoolScheme || scheme == AppLink.scheme && AppLink(url) == nil
     }
 }
 

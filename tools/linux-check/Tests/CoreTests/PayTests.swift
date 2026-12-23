@@ -109,8 +109,27 @@ final class PayTests: XCTestCase {
     func testAlipayReturnsToThisApp() {
         let raw = "alipay://alipayclient/?%7B%22requestType%22%3A%22SafePay%22%2C%22fromAppUrlScheme%22%3A%22alipays%22%2C%22dataString%22%3A%22a%3D%5C%221%5C%22%22%7D"
         XCTAssertEqual(PaymentApp.address(URL(string: raw)!, returningTo: "idut").absoluteString, raw.replacingOccurrences(of: "%22alipays%22", with: "%22idut%22"))
+        // 新版支付宝的地址里还有第二处。
+        let new = raw.replacingOccurrences(of: "%22%7D", with: "%22%2C%22h5FromAppUrlScheme%22%3A%22https%22%2C%22sourceSceneType%22%3A%22h5Route%22%7D")
+        let changed = PaymentApp.address(URL(string: new)!, returningTo: "idut").absoluteString
+        XCTAssertTrue(changed.contains("%22fromAppUrlScheme%22%3A%22idut%22")); XCTAssertTrue(changed.contains("%22h5FromAppUrlScheme%22%3A%22idut%22"))
+        XCTAssertTrue(changed.contains("%22sourceSceneType%22%3A%22h5Route%22"))
         let wechat = URL(string: "weixin://wap/pay?prepayid%3D1&package=2")!
         XCTAssertEqual(PaymentApp.address(wechat, returningTo: "idut"), wechat)
+    }
+
+    func testWechatReturnsToThisApp() {
+        let raw = "https://wx.tenpay.com/cgi-bin/mmpayweb-bin/checkmweb?prepay_id=wx1&ct=17&sign=a%2Bb%3D&package=3"
+        let back = "&redirect_url=card.m.dlut.edu.cn%3A%2F%2Fwxpay%2F"
+        XCTAssertEqual(PaymentApp.returning(URL(string: raw)!).absoluteString, raw + back)
+        XCTAssertEqual(PaymentApp.returning(URL(string: raw + "&redirect_url=https%3A%2F%2Fcard.m.dlut.edu.cn%2Fa")!).absoluteString, raw + back)
+        XCTAssertEqual(PaymentApp.returning(PaymentApp.returning(URL(string: raw)!)).absoluteString, raw + back)
+        for text in ["card.m.dlut.edu.cn://wxpay/", "CARD.m.dlut.edu.cn://", "idut://safepay/?%7B%7D", "idut://"] {
+            XCTAssertTrue(PaymentApp.isReturn(URL(string: text)!), text)
+        }
+        for text in ["idut://card", "idut://paycode", "https://card.m.dlut.edu.cn/", "weixin://wap/pay"] {
+            XCTAssertFalse(PaymentApp.isReturn(URL(string: text)!), text)
+        }
     }
 
     func testPaymentHours() {

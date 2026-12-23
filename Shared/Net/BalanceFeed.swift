@@ -8,16 +8,16 @@ actor BalanceFeed {
     private var reading: Task<WidgetSnapshot?, Never>?
 
     /// 应用刚读过就直接用，不重复打扰学校的服务器。
-    func latest() async -> WidgetSnapshot? {
+    func latest(isAutomatic: Bool) async -> WidgetSnapshot? {
         if let reading { return await reading.value }
         guard let saved = SharedStore().load(), !saved.isDemo, saved.isDue(at: .now) else { return SharedStore().load() }
-        let task = Task { await Self.read(saved) }
+        let task = Task { await Self.read(saved, isAutomatic) }
         reading = task
         defer { reading = nil }
         return await task.value
     }
 
-    private static func read(_ saved: WidgetSnapshot) async -> WidgetSnapshot? {
+    private static func read(_ saved: WidgetSnapshot, _ isAutomatic: Bool) async -> WidgetSnapshot? {
         let store = KeychainStore(.widget)
         guard store.loadSession() != nil else { return saved }
         let device = await MainActor.run {
@@ -45,8 +45,7 @@ actor BalanceFeed {
         case .success(let list): snapshot.spending = TradeLog(trades: list, since: now, until: now).spending
         case .failure(let error): problem = problem ?? SchoolError.describe(error)
         }
-        snapshot.autoReadAt = now
-        snapshot.autoReadProblem = problem
+        if isAutomatic { ReloadLog().add(.balance, at: now, problem: problem) }
         SharedStore().save(snapshot)
         return snapshot
     }

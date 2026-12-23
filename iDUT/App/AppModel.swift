@@ -166,6 +166,7 @@ final class AppModel {
             WebSession.reset()
             PageRecorder.discard()
             shared.clear()
+            ReloadLog().clear()
             store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
             defaults.removeObject(forKey: Preference.quickActions)
@@ -176,7 +177,7 @@ final class AppModel {
         mode = .signedOut
         scheduleExamAlarms()
         updateIconMenu()
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
     }
 
     func enterDemo() {
@@ -244,7 +245,13 @@ final class AppModel {
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
-        if shared.save(snapshot) { WidgetCenter.shared.reloadAllTimelines() }
+        if shared.save(snapshot) { reloadWidgets() }
+    }
+
+    /// 先记一笔再叫小组件更新，这样统计里不会把它当成自动更新。
+    private func reloadWidgets() {
+        ReloadLog().askedByPerson()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: 刷新
@@ -658,7 +665,8 @@ final class AppModel {
         case .sports: run(.sports)
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
-        case nil: break
+        // 付完款回来。充值页还开着就由它自己查结果，应用被系统关过的话去看余额。
+        case nil: if PaymentApp.isReturn(url), sheet == nil, web == nil { run(.card) }
         }
     }
 

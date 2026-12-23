@@ -74,6 +74,14 @@ phone_shots() {
   sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
   sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
+  # 放几条自动更新的记录，看“我的”里怎么写。
+  local group; group=$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')
+  if [ -d "$group" ]; then
+    python3 -c 'import json,sys,time; now=time.time()-978307200; json.dump({"times":[now-60*m for m in (4,29,52,1500)]}, open(sys.argv[1]+"/local.idut.reload.balance.json","w"))' "$group"
+    python3 -c 'import json,sys; json.dump({"times":[],"problem":"最近一次没读到，多半是体育平台的登录过期了，打开应用会重新登录"}, open(sys.argv[1]+"/local.idut.reload.sports.json","w"))' "$group"
+    echo '{"at":0,"next":0}' > "$group/local.idut.reload.visit.sports.systemMedium.json"
+  else echo "没找到共享容器: $group" >> out/steps.txt; fi
+  shot "$phone" 35-auto-updates 09:20 -demo YES -startTab profile -startAtBottom YES
   shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
   sim 20 ui "$phone" content_size extra-extra-extra-large
   shot "$phone" 34-lock-large 09:20 -demo YES -startPage widgets -startAtBottom YES

@@ -38,7 +38,7 @@ struct ProfileView: View {
                     updated("交易流水", model.trades.updatedAt)
                     updated("服务列表", model.services.updatedAt)
                     if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
-                    if model.mode == .signedIn { WidgetReadStatus() }
+                    if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
                     LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示")
                 }
                 Section {
@@ -53,6 +53,7 @@ struct ProfileView: View {
                         }
                 }
             }
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
             .navigationTitle("我的")
         }
     }
@@ -82,26 +83,59 @@ struct ProfileView: View {
     }
 }
 
-/// 小组件有没有在自己更新，一眼就能看出来。
+/// 小组件有没有在自己更新，一眼就能看出来。点开能看每一次的时间。
 private struct WidgetReadStatus: View {
-    @State private var snapshot: WidgetSnapshot?
+    @Environment(AppModel.self) private var model
+    @State private var sources = [ReloadLog.Source.balance]
+    @State private var records: [ReloadLog.Source: ReloadLog.Record] = [:]
     @State private var canRead = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LabeledContent("小组件自动更新", value: value)
-            if let problem = snapshot?.autoReadProblem { Text(problem).font(.footnote).foregroundStyle(.secondary) }
+        ForEach(sources, id: \.self) { source in
+            let record = records[source] ?? .init()
+            NavigationLink {
+                WidgetReadHistory(title: source.title, record: record)
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent("\(source.title)自动更新", value: canRead ? summary(record) : "签名不支持")
+                    if let problem = record.problem { Text(problem).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
         }
         .onAppear {
-            snapshot = SharedStore().load()
-            canRead = KeychainStore(.widget).loadSession() != nil
+            let log = ReloadLog()
+            sources = ReloadLog.Source.allCases.filter { $0 == .balance || log.isPlaced($0) }
+            records = Dictionary(uniqueKeysWithValues: sources.map { ($0, log.record($0)) })
+            canRead = model.mode == .demo || KeychainStore(.widget).loadSession() != nil
         }
     }
 
-    private var value: String {
-        guard canRead else { return "这次的签名不支持" }
-        guard let date = snapshot?.autoReadAt else { return "还没有" }
-        return "\(SchoolCalendar.monthDay(date)) \(SchoolCalendar.time(date))"
+    private func summary(_ record: ReloadLog.Record) -> String {
+        guard let last = record.times.first else { return "还没有" }
+        let count = record.count(on: .now)
+        return count > 0 ? "今天 \(count) 次 · \(SchoolCalendar.time(last))" : "\(SchoolCalendar.monthDay(last)) \(SchoolCalendar.time(last))"
+    }
+}
+
+/// 每一次自动更新的时间。
+private struct WidgetReadHistory: View {
+    var title: String
+    var record: ReloadLog.Record
+
+    var body: some View {
+        List {
+            Section {
+                if let problem = record.problem { Text(problem).font(.subheadline).foregroundStyle(Palette.warning) }
+                if record.times.isEmpty { Text("还没有").foregroundStyle(.secondary) }
+                ForEach(record.times, id: \.self) { time in
+                    LabeledContent(SchoolCalendar.monthDay(time), value: SchoolCalendar.time(time)).monospacedDigit()
+                }
+            } footer: {
+                Text("只记小组件到时间自己更新的，打开应用和点小组件上的按钮带来的都不算。小组件请系统每 10 分钟更新一次，实际隔多久由系统决定。")
+            }
+        }
+        .navigationTitle("\(title)自动更新")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
