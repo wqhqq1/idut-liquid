@@ -33,10 +33,9 @@ struct CardView: View {
                             }
                             .buttonStyle(.glassProminent).tint(Palette.action)
                             HStack(spacing: 12) {
-                                Button { model.run(.recharge, from: "card.recharge") } label: {
+                                RechargeButton {
                                     Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
                                 }
-                                .sheetSource("card.recharge")
                                 Button { Task { await model.requestWaterCode() } } label: {
                                     Label(waterTitle, systemImage: "shower.fill").frame(maxWidth: .infinity)
                                 }

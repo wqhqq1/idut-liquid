@@ -1,0 +1,50 @@
+# 在 iOS 27 的模拟器上检查充值弹窗的变形动画和顶部渐变。
+# 手机上装的是 Xcode 26 编出来的应用，所以把它搬到 iOS 27 的模拟器里跑，再和 Xcode 27 编的比一比。
+name: iOS 27 检查
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/ci/morph.sh", ".github/workflows/morph.yml", "iDUT/Features/RechargeButton.swift"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: morph
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-26, name: sdk26 }
+          - { runner: xcode-27, name: sdk27 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ci/build.sh
+      - run: tar -C "$(dirname "$(find build/Build/Products -maxdepth 2 -name '*.app' | head -1)")" -cf app.tar iDUT.app
+      - uses: actions/upload-artifact@v4
+        with: { name: "app-${{ matrix.name }}", path: app.tar, retention-days: 1 }
+
+  look:
+    needs: build
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [sdk26, sdk27]
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "app-${{ matrix.name }}" }
+      - run: tar -xf app.tar && tools/ci/morph.sh "$PWD/iDUT.app" "out/${{ matrix.name }}"
+      - if: always()
+        run: tools/ci/publish.sh check-${{ matrix.name }}
+        env:
+          GH_TOKEN: ${{ github.token }}

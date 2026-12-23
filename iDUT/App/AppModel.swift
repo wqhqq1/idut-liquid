@@ -78,8 +78,8 @@ final class AppModel {
     var homePath: [HomePage] = []
     var web: WebRoute?
     var sheet: AppSheet?
-    /// 弹窗是从哪个按钮打开的，动画从那里长出来。不是点按钮打开时为空。
-    private(set) var sheetSource: String?
+    /// 充值按钮自己弹的弹窗开着。
+    var isRecharging = false
     var isSigningIn = false
     /// 一句短提示，几秒后自动消失。
     var notice: String?
@@ -739,17 +739,16 @@ final class AppModel {
         }
     }
 
-    func run(_ action: AppAction, from source: String? = nil) {
+    func run(_ action: AppAction) {
         guard mode != .signedOut else { return }
-        sheetSource = source
         func show(_ page: HomePage) { (tab, homePath) = (.home, [page]) }
         switch action {
         case .timetable: tab = .timetable
         case .card: show(.card)
         case .exams: show(.exams)
         case .sports: show(.sports)
-        case .payCode: sheet = .payCode
-        case .recharge: sheet = .recharge
+        case .payCode: present(.payCode)
+        case .recharge: present(.recharge)
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
         case .map: openPage("校园地图", SchoolLinks.campusMap)
         case .network: openPage("网络自助", SchoolLinks.networkHelp)
@@ -759,11 +758,22 @@ final class AppModel {
         }
     }
 
+    /// 充值按钮自己弹的弹窗开着时，最外层弹不出别的，要等它先收起来。
+    private func present(_ next: AppSheet) {
+        guard isRecharging else { return sheet = next }
+        guard next != .recharge else { return }
+        isRecharging = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            sheet = next
+        }
+    }
+
     /// 从长按图标的菜单点进来。
-    func run(_ id: String, from source: String? = nil) {
+    func run(_ id: String) {
         guard mode != .signedOut, let action = availableQuickActions.first(where: { $0.id == id }) else { return }
         switch action.target {
-        case .app(let action): run(action, from: source)
+        case .app(let action): run(action)
         case .service(let service): open(service)
         }
     }

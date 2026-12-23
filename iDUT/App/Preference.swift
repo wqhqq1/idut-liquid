@@ -27,6 +27,8 @@ enum Preference {
     /// 弹窗一打开就是展开的样子。
     static let startExpanded = "startExpanded"
     static let startAtBottom = "startAtBottom"
+    /// 打开几秒后自己点开充值，用来检查变形动画。
+    static let startMorph = "startMorph"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {
