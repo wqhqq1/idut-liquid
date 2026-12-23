@@ -1,5 +1,5 @@
-# 用 Xcode 26 编译，再在手机和 iPad 模拟器里逐页截图，并打一个待签名的 ipa。
-# 只在应用代码或脚本有变化时才跑。
+# 用 Xcode 26 打一个待签名的 ipa，再在模拟器里截图。
+# 只在应用代码或脚本有变化时才跑，截图只截 tools/ci/changed.txt 里写的页面；手动运行时全部截。
 name: 编译与截图
 
 on:
@@ -16,11 +16,23 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      only: ${{ steps.pages.outputs.only }}
+      devices: ${{ steps.pages.outputs.devices }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        run: tools/ci/plan.sh ${{ github.event_name }} >> "$GITHUB_OUTPUT"
+
   screenshots:
+    needs: plan
+    if: needs.plan.outputs.devices != '[]'
     strategy:
       fail-fast: false
       matrix:
-        device: [phone, pad]
+        device: ${{ fromJSON(needs.plan.outputs.devices) }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -32,7 +44,7 @@ jobs:
       - name: 截图
         run: tools/ci/screenshots.sh ${{ matrix.device }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ needs.plan.outputs.only }}
       - name: 保存结果
         if: always()
         run: tools/ci/publish.sh previews-${{ matrix.device }}
