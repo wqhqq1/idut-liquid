@@ -16,10 +16,12 @@ enum ClassIsland {
         Live.activities.filter { $0.activityState == .pending }.map(\.attributes.alert).sorted { $0.showsAt < $1.showsAt }
     }
 
-    /// 照着接下来的课重排一遍：多余的取消，缺的补上，已经排对的不动。
-    static func sync(_ plan: [ClassAlert], now: Date = .now) async {
+    /// 照着接下来的课重排一遍：多余的取消，缺的补上，已经排对的不动。返回没排上的。
+    static func sync(_ plan: [ClassAlert], now: Date = .now) async -> [ClassAlert] {
         await ClassIslandKeeper.tidy(at: now)
-        let wanted = Dictionary(plan.prefix(limit).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // 已经开始的课不用再排，还挂在岛上的下面会留着。
+        let ahead = plan.filter { $0.start > now }.prefix(limit)
+        let wanted = Dictionary(ahead.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var placed: Set<String> = []
         for activity in Live.activities where [.active, .pending, .stale].contains(activity.activityState) {
             let alert = activity.attributes.alert
@@ -31,16 +33,18 @@ enum ClassIsland {
                 await activity.end(nil, dismissalPolicy: .immediate)
             }
         }
-        guard isEnabled else { return }
+        guard isEnabled else { return [] }
 
         var planned = (UserDefaults.standard.dictionary(forKey: Preference.classIslandPlanned) as? [String: Date] ?? [:]).filter { now.timeIntervalSince($0.value) < 2 * 86_400 }
-        for alert in plan.prefix(limit) where !placed.contains(alert.id) {
-            // 上过岛又不见了，是用户自己划掉的，不再弹出来。
-            if alert.showsAt <= now, alert.start <= now || planned[alert.id].map({ $0 <= now }) == true { continue }
+        for alert in ahead where placed.count < limit && !placed.contains(alert.id) {
+            // 上过岛又不见了，是用户自己关掉的，不再弹出来。
+            if alert.showsAt <= now, let shown = planned[alert.id], shown <= now { continue }
             do { try request(alert, now: now) } catch { break }
             planned[alert.id] = alert.showsAt
+            placed.insert(alert.id)
         }
         UserDefaults.standard.set(planned, forKey: Preference.classIslandPlanned)
+        return plan.filter { $0.showsAt > now && !placed.contains($0.id) }
     }
 
     /// 排不下别的实时活动时，让出最晚的那一节。下次打开应用会补回来。

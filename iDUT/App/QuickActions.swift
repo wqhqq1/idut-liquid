@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 }
 
 extension AppDelegate: UNUserNotificationCenterDelegate {
-    /// 应用开着时也照样显示考试提醒。
+    /// 应用开着时也照样显示提醒。
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
@@ -131,11 +131,12 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 
-    /// 点提醒就打开考试安排。
+    /// 点考试提醒打开考试安排，点上课提醒打开课表。
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        QuickActionRelay.shared.pending = QuickAction.id(of: .exams)
+        let isClass = response.notification.request.identifier.hasPrefix(ClassNotice.prefix)
+        QuickActionRelay.shared.pending = QuickAction.id(of: isClass ? .timetable : .exams)
         completionHandler()
     }
 }

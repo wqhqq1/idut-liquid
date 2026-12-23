@@ -42,7 +42,7 @@ prepare() { # 设备
 island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   local device=$1 kind=$2; shift 2
   sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
-  sleep 3
+  sleep 7
   # later 要看应用关掉以后到点还会不会上岛。
   [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
   sim 60 launch "$device" com.apple.Preferences > /dev/null
@@ -63,8 +63,8 @@ phone_shots() {
   shot "$phone" 04-timetable 09:20 -demo YES -startTab timetable
   shot "$phone" 66-course-editor 09:20 -demo YES -startTab timetable -startCourseEditor YES
   shot "$phone" 67-class-island 09:20 -demo YES -startPage classIsland
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
+  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
   shot "$phone" 59-buttons-balance 09:20 -demo YES -startPage widgets -startWidgetButtons balance
   shot "$phone" 53-network 09:20 -demo YES -startPage network

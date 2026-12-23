@@ -2,6 +2,7 @@ import SwiftUI
 import WidgetKit
 
 /// 课表小组件的内容。尺寸由外面传进来，应用里也能拿它做预览。
+/// 只列课表，不做倒数和“正在上课”这类状态，那些交给灵动岛。
 struct ScheduleWidgetContent: View {
     var table: Timetable?
     var now: Date
@@ -27,13 +28,6 @@ struct ScheduleWidgetContent: View {
 extension ScheduleMoment {
     var dayText: String { SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: date)) }
     var weekText: String? { week.map { "第 \($0) 周" } }
-
-    /// 例如“正在上课”“下一节”“明天”。
-    func label(for session: ClassSession) -> String {
-        if session.start <= date { return "正在上课" }
-        let day = SchoolCalendar.relativeDay(session.start, now: date)
-        return day == "今天" ? "下一节" : day
-    }
 
     static func range(_ session: ClassSession) -> String {
         "\(SchoolCalendar.time(session.start)) – \(SchoolCalendar.time(session.end))"
@@ -69,37 +63,46 @@ private struct SmallSchedule: View {
     var moment: ScheduleMoment
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text([moment.dayText, moment.weekText].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 6)
-            if let session = moment.today.first ?? moment.next {
-                let tint = table.tint(for: session.meeting.name)
-                Text(moment.label(for: session)).font(.caption.weight(.semibold)).foregroundStyle(tint.solid).widgetAccentable()
-                Text(session.meeting.name)
-                    .font(.headline)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .padding(.top, 1)
-                Text(ScheduleMoment.range(session)).font(.subheadline.monospacedDigit()).padding(.top, 3)
-                if let room = session.meeting.room {
-                    Text(room).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                Text(footer).font(.caption2).foregroundStyle(.secondary)
-            } else {
-                Text("接下来一周没有课").font(.headline)
+        let isToday = !moment.today.isEmpty
+        let list = isToday ? moment.today : moment.tomorrow
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 4) {
+                Text(isToday || list.isEmpty ? moment.dayText : "明天").foregroundStyle(Palette.accent).widgetAccentable()
+                if let week = moment.weekText { Text(week).foregroundStyle(.secondary) }
+                Spacer(minLength: 0)
+                if list.count > 3 { Text("共 \(list.count) 节").fontWeight(.regular).foregroundStyle(.secondary) }
+            }
+            .font(.caption.weight(.semibold))
+            if list.isEmpty {
+                Spacer(minLength: 0)
+                NoClassLine(moment: moment)
                 Spacer(minLength: 0)
             }
+            ForEach(list.prefix(3)) { SmallSessionRow(session: $0, tint: table.tint(for: $0.meeting.name)) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
 
-    private var footer: String {
-        guard let first = moment.today.first else { return "今天没有课了" }
-        let rest = moment.today.count - 1
-        return rest > 0 ? "之后还有 \(rest) 节" : first.start <= moment.date ? "这是今天最后一节" : "今天只剩这一节"
+/// 小号里的一节课：课名一行，几点在哪一行。
+private struct SmallSessionRow: View {
+    var session: ClassSession
+    var tint: Palette.Tint
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Capsule().fill(tint.solid).frame(width: 3).widgetAccentable()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(session.meeting.name).font(.footnote.weight(.semibold)).lineLimit(1)
+                Text([SchoolCalendar.time(session.start), session.meeting.room].compactMap { $0 }.joined(separator: " "))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -123,7 +126,7 @@ private struct MediumSchedule: View {
                 if moment.today.isEmpty && !list.isEmpty {
                     Text("明天").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 }
-                ForEach(list.prefix(moment.today.isEmpty ? 2 : 3)) { WidgetSessionRow(session: $0, table: table, moment: moment) }
+                ForEach(list.prefix(moment.today.isEmpty ? 2 : 3)) { WidgetSessionRow(session: $0, table: table) }
                 if list.isEmpty { NoClassLine(moment: moment) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: list.isEmpty ? .leading : .topLeading)
@@ -146,11 +149,11 @@ private struct LargeSchedule: View {
                 if let week = moment.weekText { Text(week).font(.subheadline).foregroundStyle(.secondary) }
             }
             if today.isEmpty { Text("没有课了").font(.subheadline).foregroundStyle(.secondary) }
-            ForEach(today) { WidgetSessionRow(session: $0, table: table, moment: moment) }
+            ForEach(today) { WidgetSessionRow(session: $0, table: table) }
             Divider().padding(.vertical, 1)
             Text("明天").font(.headline)
             if tomorrow.isEmpty { NoClassLine(moment: moment) }
-            ForEach(tomorrow) { WidgetSessionRow(session: $0, table: table, moment: moment) }
+            ForEach(tomorrow) { WidgetSessionRow(session: $0, table: table) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -175,10 +178,8 @@ private struct NoClassLine: View {
 private struct WidgetSessionRow: View {
     var session: ClassSession
     var table: Timetable
-    var moment: ScheduleMoment
 
     var body: some View {
-        let isCurrent = session.start <= moment.date
         HStack(spacing: 9) {
             Capsule().fill(table.tint(for: session.meeting.name).solid).frame(width: 4).widgetAccentable()
             VStack(alignment: .leading, spacing: 1) {
@@ -189,7 +190,6 @@ private struct WidgetSessionRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if isCurrent { Text("上课中").font(.caption2.weight(.semibold)).foregroundStyle(table.tint(for: session.meeting.name).solid) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
@@ -221,13 +221,13 @@ private struct CircularSchedule: View {
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            if let session = moment.today.first {
+            if let session = moment.today.first(where: { $0.start > moment.date }) ?? moment.today.first {
                 VStack(spacing: 0) {
                     Image(systemName: "book.closed.fill").font(.caption).lockEdge()
-                    Text(SchoolCalendar.time(session.start <= moment.date ? session.end : session.start))
+                    Text(SchoolCalendar.time(session.start))
                         .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
                         .lockFigure()
-                    Text(session.start <= moment.date ? "下课" : "上课").font(.system(size: 9)).lockEdge()
+                    Text("上课").font(.system(size: 9)).lockEdge()
                 }
                 .padding(.horizontal, 6)
                 .widgetAccentable()
@@ -248,11 +248,10 @@ private struct RectangularSchedule: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let session = moment.today.first ?? moment.next {
-                Text(moment.label(for: session)).font(.caption.weight(.medium)).foregroundStyle(.secondary).lockEdge()
+                Text("\(SchoolCalendar.relativeDay(session.start, now: moment.date)) \(ScheduleMoment.range(session))")
+                    .font(.caption.weight(.medium).monospacedDigit()).foregroundStyle(.secondary).lockEdge()
                 Text(session.meeting.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
-                Text([ScheduleMoment.range(session), session.meeting.room].compactMap { $0 }.joined(separator: " "))
-                    .font(.caption.monospacedDigit())
-                    .lockEdge()
+                Text(session.meeting.room ?? "地点未公布").font(.caption).lockEdge()
             } else {
                 Text("课表").font(.caption).foregroundStyle(.secondary)
                 Text("接下来一周没有课").font(.headline)
