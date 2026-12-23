@@ -235,15 +235,16 @@ extension SchoolClient {
     static let rechargePage = "https://card.m.dlut.edu.cn/cardpay/openCardPayNew"
 
     func rechargeDesk() async throws -> RechargeDesk {
-        let page = try await cardPage("/cardpay/openCardPayNew", [("displayflag", "1"), ("id", "28")])
-        guard let desk = RechargeDesk.parse(page) else { throw SchoolError.unavailable("学校的充值页面变了，暂时读不出来，可以先用网页版") }
-        return desk
+        try await cardPage(
+            "/cardpay/openCardPayNew", [("displayflag", "1"), ("id", "28")], missing: "学校的充值页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parse
+        )
     }
 
     /// 网费充值的页面、上次选的校区和付款方式，还有那个校区的网费余额。
     func networkDesk() async throws -> RechargeDesk {
-        let page = try await cardPage("/netpay/openNetPay", [("displayflag", "1"), ("id", "29")])
-        guard var desk = RechargeDesk.parseNetwork(page) else { throw SchoolError.unavailable("学校的网费页面变了，暂时读不出来，可以先用网页版") }
+        var desk = try await cardPage(
+            "/netpay/openNetPay", [("displayflag", "1"), ("id", "29")], missing: "学校的网费页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parseNetwork
+        )
         // 上次的选择读不到也不要紧，还能自己选。
         if let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder]) { desk.choose(last: last) }
         if let campus = desk.campus { desk.balance = try await networkBalance(of: desk.holder, in: campus) }
@@ -260,9 +261,9 @@ extension SchoolClient {
     }
 
     func networkBalance(of holder: String, in campus: String) async throws -> String {
-        let result = try await askCard("/channel/queryNetAccBalance", ["netaccno": holder, "factorycode": campus])
-        guard let balance = result["netaccbal"].string else { throw SchoolError.unavailable("学校没有返回网费余额，请稍后重试") }
-        return balance
+        try await askCard(
+            "/channel/queryNetAccBalance", ["netaccno": holder, "factorycode": campus], missing: "学校没有返回网费余额，请稍后重试"
+        ) { $0["netaccbal"].string }
     }
 
     /// 充网费。除了玉兰卡，都只是开单。用玉兰卡会立刻扣卡里的钱，要用户确认过再调用。
@@ -282,7 +283,7 @@ extension SchoolClient {
             guard let page = result["htmlpost"].string else { throw Self.noOrder }
             return order(way, amount, .page(page), result)
         case .ccb:
-            return RechargeOrder(way: way, amount: amount, door: .page(try form("/netpay/transferFromCcb2Net", params)))
+            return RechargeOrder(way: way, amount: amount, door: .page(try await form("/netpay/transferFromCcb2Net", params)))
         case .campusCard:
             let reply = try await askCardOnce("/netpay/consumeFromYktToNet", params.merging(["paytxamt": amount, "partnerjourno": "", "txdate": ""]) { $1 })
             return RechargeOrder(way: way, amount: amount, door: reply == nil ? .unknown : .paid)
@@ -302,15 +303,15 @@ extension SchoolClient {
             guard let page = result["htmlpost"].string else { throw Self.noOrder }
             return order(way, amount, .page(page), result)
         case .ccb:
-            return RechargeOrder(way: way, amount: amount, door: .page(try form("/ccbpay/transferFromCcb2Card", params)))
+            return RechargeOrder(way: way, amount: amount, door: .page(try await form("/ccbpay/transferFromCcb2Card", params)))
         case .campusCard:
             throw SchoolError.unavailable("不能用玉兰卡给玉兰卡充值")
         }
     }
 
     /// 建行没有单独的接口，学校网页是直接提交表单，银行的网页随后打开。
-    func form(_ path: String, _ params: [String: String]) throws -> String {
-        guard let pass = cardPass else { throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录") }
+    func form(_ path: String, _ params: [String: String]) async throws -> String {
+        let pass = try await enterCard()
         let fields = params.merging(["openid": pass.openID]) { $1 }.sorted { $0.key < $1.key }
         let inputs = fields.map { "<input type=\"hidden\" name=\"\($0.key)\" value=\"\(Self.escape($0.value))\">" }.joined()
         return "<form method=\"post\" action=\"https://card.m.dlut.edu.cn\(path)\">\(inputs)</form><script>document.forms[0].submit();</script>"
@@ -328,6 +329,8 @@ extension SchoolClient {
 
     func result(of order: RechargeOrder) async throws -> RechargeResult {
         guard let serial = order.serial, let returnURL = order.returnURL else { return .pending(nil) }
-        return RechargeResult.parse(try await cardPage("/wxpay/queryWxWapPayStatus", [("partnerjourno", serial), ("returnurl", returnURL)], carriesPass: false))
+        return try await cardPage(
+            "/wxpay/queryWxWapPayStatus", [("partnerjourno", serial), ("returnurl", returnURL)], carriesPass: false, missing: "", RechargeResult.parse
+        )
     }
 }

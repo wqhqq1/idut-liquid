@@ -7,14 +7,19 @@ extension SchoolClient {
     func networkUsage() async throws -> NetworkUsage {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         await renewKeyIfNeeded()
-        for round in 0..<3 {
-            if !hasNetworkHelp { hasNetworkHelp = try await enterNetworkHelp() }
-            if hasNetworkHelp, let usage = try await requestUsage() { return usage }
-            // 登录状态过期了，重新进一次；还不行就用保存的密码重新登录。
-            hasNetworkHelp = false
-            if round == 1, await !signInAgain() { break }
-        }
-        throw SchoolError.unavailable("没能进入学校的网络自助，请稍后重试，或先打开网页版")
+        let stuck = "没能进入学校的网络自助，请稍后重试，或先打开网页版"
+        do {
+            // 出错时重新进一次；还不行就用保存的密码重新登录。
+            return try await retrying(.network) { _ in
+                hasNetworkHelp = false
+                return true
+            } _: {
+                if !hasNetworkHelp { hasNetworkHelp = try await enterNetworkHelp() }
+                if hasNetworkHelp, let usage = try await requestUsage() { return usage }
+                hasNetworkHelp = false
+                throw SchoolError.needLogin(stuck)
+            }
+        } catch SchoolError.needLogin { throw SchoolError.unavailable(stuck) }
     }
 
     /// 网页那边已经进去了，直接接着用它的登录状态。

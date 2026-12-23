@@ -9,12 +9,21 @@ enum SchoolError: Error, Equatable {
     case rejected(String)
     case network(String)
     case unavailable(String)
+    /// 学校收到了请求，明确说没办成。
+    case refused(String)
 
     var message: String {
         switch self {
-        case .needLogin(let text), .rejected(let text), .network(let text), .unavailable(let text): text
+        case .needLogin(let text), .rejected(let text), .network(let text), .unavailable(let text), .refused(let text): text
         case .captchaRequired: "学校要求输入图片验证码"
         }
+    }
+
+    /// 学校的话听着像是没认出登录，例如“openid无效”。这样的请求学校没有受理，重新登录以后可以再发。
+    static func soundsLikeLogin(_ text: String) -> Bool {
+        func has(_ words: [String]) -> Bool { words.contains { text.range(of: $0, options: .caseInsensitive) != nil } }
+        return has(["openid", "登录", "登陆", "会话", "session", "token", "令牌"])
+            && has(["无效", "失效", "过期", "超时", "未", "请", "重新", "错误", "不存在", "为空", "invalid", "expired"])
     }
 
     static let offline = "没有网络连接，请检查网络后重试"

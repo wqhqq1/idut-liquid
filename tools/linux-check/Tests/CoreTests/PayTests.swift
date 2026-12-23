@@ -79,7 +79,7 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(alipay, RechargeOrder(way: .alipay, amount: "12.5", door: .page("<form></form><script>1</script>"), serial: "000222", returnURL: "R"))
         XCTAssertEqual(JSON.encode(card.sent.last!.body.raw!), #"{"idserial":"2099","openid":"OPEN/ID+1=","payWay":"4","txamt":"12.5"}"#)
         do { _ = try await client.openRecharge("10", by: .unionPay, for: "2099"); XCTFail() }
-        catch { XCTAssertEqual(error as? SchoolError, .unavailable("不在缴费期间")) }
+        catch { XCTAssertEqual(error as? SchoolError, .refused("不在缴费期间")) }
         let count = card.sent.count
         let bank = try await client.openRecharge("10", by: .ccb, for: "20\"99")
         guard case .page(let page) = bank.door else { return XCTFail() }
@@ -240,7 +240,7 @@ final class PayTests: XCTestCase {
         )
         card.replies[path] = #"{"success":false,"message":"余额不足"}"#
         do { _ = try await client.openNetworkRecharge("20", by: .campusCard, at: desk); XCTFail() }
-        catch { XCTAssertEqual(error as? SchoolError, .unavailable("余额不足")) }
+        catch { XCTAssertEqual(error as? SchoolError, .refused("余额不足")) }
         XCTAssertEqual(sent(), 2)
         card.replies[path] = "<html>登录</html>"
         let unknown = try await client.openNetworkRecharge("20", by: .campusCard, at: desk)

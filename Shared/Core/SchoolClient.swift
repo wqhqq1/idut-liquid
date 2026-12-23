@@ -20,6 +20,8 @@ actor SchoolClient {
     private var silentSignIn: Task<Bool, Never>?
     /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
     private var renewalPausedUntil = Date.distantPast
+    /// 重新登录了学校还是不认的，先歇几分钟，免得每个请求都登录一遍。
+    private var retryPausedUntil: [SchoolPlace: Date] = [:]
     /// 已经换掉的旧凭据。网页里可能还留着，不能再收回来盖住新的。
     private var retired: Set<String> = []
     /// 卡系统的通行证，只在内存里，过期就重新登录一次。
@@ -62,8 +64,8 @@ actor SchoolClient {
 
     func signOut() {
         session = nil
-        cardPass = nil
-        hasNetworkHelp = false
+        forgetVisits()
+        retryPausedUntil = [:]
         jar.removeAll()
         loginJar.removeAll()
         retired = []
@@ -75,6 +77,7 @@ actor SchoolClient {
     private func adopt(_ renewed: SchoolSession, isNew: Bool = false) {
         let session = isNew ? renewed : store.loadSession().map(renewed.merging) ?? renewed
         self.session = session
+        if isNew { forgetVisits() }
         renewalPausedUntil = .distantPast
         store.saveSession(session)
         rebuildCookies()
@@ -97,6 +100,13 @@ actor SchoolClient {
     func dropCookies(of host: String) {
         retired.formUnion(jar.cookies.filter { $0.domain == host }.map(\.value))
         jar.keep { $0.domain != host }
+    }
+
+    /// 忘掉已经进过的卡系统和网络自助，下次重新进。和把应用划掉重开一样。
+    func forgetVisits() {
+        cardPass = nil
+        hasNetworkHelp = false
+        for host in ["api.m.dlut.edu.cn", "card.m.dlut.edu.cn", "lightapp.m.dlut.edu.cn"] { dropCookies(of: host) }
     }
 
     /// 网页里新产生的登录状态同步回来，原生请求就能接着用。
@@ -251,6 +261,7 @@ actor SchoolClient {
         let merged = session.merging(saved)
         guard merged != session else { return }
         self.session = merged
+        if merged.signedInAt != session.signedInAt { forgetVisits() }
         rebuildCookies()
     }
 
@@ -344,6 +355,43 @@ actor SchoolClient {
         return false
     }
 
+    /// 学校的请求出错时，先续上登录再试一次，还不行才把错误抛出去。没有网络和登录本身出的错不管，重来也没用。
+    ///
+    /// `refresh` 是比重新登录省事的办法，做了就返回 true。它不管用时再用保存的密码重新登录。
+    func retrying<Value>(
+        _ place: SchoolPlace, refresh: (SchoolError) async -> Bool = { _ in false }, _ work: () async throws -> Value
+    ) async throws -> Value {
+        guard session != nil else { throw SchoolError.needLogin("请先登录") }
+        let before = session?.signedInAt
+        var problem: SchoolError
+        do { return try await work() } catch let error as SchoolError { problem = error }
+        switch problem {
+        case .needLogin, .unavailable, .refused: break
+        case .network, .rejected, .captchaRequired: throw problem
+        }
+        guard now() >= retryPausedUntil[place] ?? .distantPast else { throw problem }
+
+        if await refresh(problem) {
+            do { return try await work() } catch let error as SchoolError { problem = error }
+        }
+        if await signInAgain(after: problem, since: before) {
+            do { return try await work() } catch let error as SchoolError { problem = error }
+        }
+        if case .needLogin = problem { retryPausedUntil[place] = now() + 180 }
+        throw problem
+    }
+
+    private func signInAgain(after problem: SchoolError, since before: Date?) async -> Bool {
+        // 从出错到现在，别处已经重新登录过了。
+        let isFresh = session?.signedInAt != before
+        switch problem {
+        case .needLogin: return isFresh ? true : await signInAgain()
+        // 没说是登录的问题。半小时内登录过就不再登，免得学校维护时反复登录。
+        case .unavailable: return isFresh || now().timeIntervalSince(before ?? .distantPast) < 1800 ? false : await signInAgain()
+        default: return false
+        }
+    }
+
     /// 打开学校网页或读教务数据前调用。续不上时旧票据可能还有效，所以不报错。
     func prepareForWeb() async {
         await renewKeyIfNeeded()
@@ -368,12 +416,7 @@ actor SchoolClient {
     func timetable() async throws -> Timetable {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         await prepareForWeb()
-        do {
-            return try await loadTimetable()
-        } catch SchoolError.needLogin(let message) {
-            guard await renewTickets(force: true) else { throw SchoolError.needLogin(message) }
-            return try await loadTimetable()
-        }
+        return try await retrying(.timetable) { _ in await renewTickets(force: true) } _: { try await loadTimetable() }
     }
 
     private func loadTimetable() async throws -> Timetable {
@@ -472,12 +515,7 @@ actor SchoolClient {
     func cardBalance() async throws -> CardBalance {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         await renewKeyIfNeeded()
-        do {
-            return try await requestBalance()
-        } catch SchoolError.needLogin(let message) {
-            guard await signInAgain() else { throw SchoolError.needLogin(message) }
-            return try await requestBalance()
-        }
+        return try await retrying(.balance) { try await requestBalance() }
     }
 
     private func requestBalance() async throws -> CardBalance {
@@ -491,6 +529,7 @@ actor SchoolClient {
                 throw SchoolError.needLogin("登录状态失效了，请重新登录")
             }
         }
+        if [401, 403].contains(response.status) { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
         throw SchoolError.unavailable("余额没读到，可能是学校接口暂时不可用，可以先打开网页版玉兰卡")
     }
 
@@ -499,12 +538,7 @@ actor SchoolClient {
     func services() async throws -> [SchoolService] {
         guard session != nil else { throw SchoolError.needLogin("请先登录") }
         await renewKeyIfNeeded()
-        do {
-            return try await loadServices()
-        } catch SchoolError.needLogin(let message) {
-            guard await signInAgain() else { throw SchoolError.needLogin(message) }
-            return try await loadServices()
-        }
+        return try await retrying(.services) { try await loadServices() }
     }
 
     private static let pageSize = 45
@@ -564,6 +598,9 @@ actor SchoolClient {
         return SchoolService.parsePage(root)
     }
 }
+
+/// 学校那边各自管登录的几处。一处总是不认登录时，不影响别处重试。
+enum SchoolPlace: Hashable, Sendable { case card, balance, services, timetable, network }
 
 private extension HTTPResponse {
     var isLoginPage: Bool {

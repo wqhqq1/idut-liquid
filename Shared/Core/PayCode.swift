@@ -40,11 +40,9 @@ struct PayOutcome: Equatable, Sendable {
 
 extension SchoolClient {
     func payCode() async throws -> PayCode {
-        let page = try await cardPage("/virtualcard/openVirtualcard", [("displayflag", "1"), ("id", "19")])
-        guard let code = PayCode.parse(page) else {
-            throw SchoolError.unavailable("学校这次没有给付款码，请再试一次，或打开网页版")
-        }
-        return code
+        try await cardPage(
+            "/virtualcard/openVirtualcard", [("displayflag", "1"), ("id", "19")], missing: "学校这次没有给付款码，请再试一次，或打开网页版", PayCode.parse
+        )
     }
 
     func outcome(of code: PayCode) async throws -> PayOutcome {

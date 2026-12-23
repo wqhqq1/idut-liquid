@@ -27,6 +27,10 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
     var pages: [String: String] = [:]
     var replies: [String: String] = [:]
     var sent: [(path: String, body: JSON)] = []
+    /// 先由它回应，返回空就照平常的来。
+    var intercept: ((HTTPRequest) throws -> HTTPResponse?)?
+
+    func sealed(_ r: HTTPRequest, _ text: String) -> HTTPResponse { reply(r, #"{"datajson":"\#(envelope.seal(text)!)"}"#) }
 
     private func reply(_ r: HTTPRequest, _ body: String, status: Int = 200, to: String? = nil, cookie: String? = nil) -> HTTPResponse {
         let cookies = cookie.map { [StoredCookie(name: $0, value: "1", domain: r.url.host!, hostOnly: true, expires: Date().addingTimeInterval(9999))] } ?? []
@@ -35,6 +39,7 @@ final class FakeCard: HTTPTransport, @unchecked Sendable {
 
     func send(_ r: HTTPRequest) async throws -> HTTPResponse {
         let host = r.url.host!, cookies = r.headers["Cookie"] ?? ""
+        if let answer = try intercept?(r) { return answer }
         guard ["api.m.dlut.edu.cn", "card.m.dlut.edu.cn"].contains(host) else {
             let response = try await school.send(r)
             if r.url.query?.contains("userLoginCas") == true { keyAlive = true }

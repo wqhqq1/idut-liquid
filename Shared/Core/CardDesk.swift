@@ -3,6 +3,9 @@ import Foundation
 /// 进入卡系统后拿到的通行证：之后的每个请求都要带上它。
 struct CardPass: Equatable, Sendable {
     var openID: String
+    var enteredAt = Date.distantPast
+    /// 学校每次给的号可能一样，靠它分清是哪一次进来的。
+    private let visit = UUID()
 
     /// 首页里有一个隐藏的输入框放着它。
     init?(home: String) {
@@ -60,7 +63,7 @@ enum HTMLInput {
 extension SchoolClient {
     /// 学校 App 打开玉兰卡时，服务器会按登录凭据预填一张登录表单，网页马上自动提交。这里做同样的两步。
     /// 几处同时要用时只登录一次。
-    private func enterCard() async throws -> CardPass {
+    func enterCard() async throws -> CardPass {
         if let cardPass { return cardPass }
         if let cardEntry { return try await cardEntry.value }
         let entry = Task { try await openCard() }
@@ -72,9 +75,10 @@ extension SchoolClient {
     private func openCard() async throws -> CardPass {
         await renewKeyIfNeeded()
         let page = try await enter(SchoolLinks.cardHome) { CardPass(home: $0.body) != nil }
-        guard let pass = CardPass(home: page.body) else {
+        guard var pass = CardPass(home: page.body) else {
             throw SchoolError.unavailable("没能进入学校的玉兰卡系统，请稍后重试，或先打开网页版")
         }
+        pass.enteredAt = now()
         cardPass = pass
         return pass
     }
@@ -93,23 +97,42 @@ extension SchoolClient {
     }
 
     /// 网页那边已经进了卡系统时，直接用它的通行证。
-    func adoptCardPass(home: String) { cardPass = CardPass(home: home) ?? cardPass }
+    func adoptCardPass(home: String) {
+        guard var pass = CardPass(home: home) else { return }
+        pass.enteredAt = now()
+        cardPass = pass
+    }
 
     /// 调用卡系统的接口，返回 `resultData`。
     func askCard(_ path: String, _ params: [String: String], numbers: [String: Int] = [:]) async throws -> JSON {
-        let reply = try await replyFromCard(path, params, numbers: numbers)
-        guard reply["success"].bool == true else {
-            throw SchoolError.unavailable(reply["message"].string ?? "学校的玉兰卡系统没有返回内容，请稍后重试")
-        }
-        return reply["resultData"]
+        try await askCard(path, params, numbers: numbers, missing: "") { $0 }
     }
 
-    /// 会直接扣钱的请求用这个：只发一次，没收到明确的答复也不重发，免得扣两次。
+    /// 同上，再从里面取要的内容。取不出来也算出错，会先续上登录再问一次，还不行才说 `missing`。
+    func askCard<Value>(
+        _ path: String, _ params: [String: String], numbers: [String: Int] = [:], missing: String, _ read: (JSON) -> Value?
+    ) async throws -> Value {
+        try await withCardPass { pass in
+            let reply = try await sendToCard(path, params, numbers: numbers, pass: pass)
+            guard reply["success"].bool == true else {
+                throw reply["message"].string.map(SchoolError.refused) ?? .unavailable("学校的玉兰卡系统没有返回内容，请稍后重试")
+            }
+            guard let value = read(reply["resultData"]) else { throw SchoolError.unavailable(missing) }
+            return value
+        }
+    }
+
+    /// 会直接扣钱的请求用这个：发出去以后无论出什么错都不自动重发，免得扣两次。所以发之前先把旧的登录换掉。
     /// 返回空就是发出去了但不知道办没办成；学校明确说没办成时抛出错误。
     func askCardOnce(_ path: String, _ params: [String: String], numbers: [String: Int] = [:]) async throws -> JSON? {
-        let pass = try await enterCard()
-        guard let reply = try? await sendToCard(path, params, numbers: numbers, pass: pass) else { return nil }
-        guard reply["success"].bool == true else { throw SchoolError.unavailable(reply["message"].string ?? "学校没有办成，也没说原因") }
+        if let cardPass, isOld(cardPass) { forgetVisits() }
+        let pass = try await withCardPass { $0 }
+        guard let reply = try? await post(path, params, numbers: numbers, pass: pass) else { return nil }
+        do { try Self.checkLogin(reply) } catch {
+            forgetVisits()
+            throw SchoolError.refused("学校没认出登录，这次没有办成。登录已经换新，再点一次就好")
+        }
+        guard reply["success"].bool == true else { throw SchoolError.refused(reply["message"].string ?? "学校没有办成，也没说原因") }
         return reply["resultData"]
     }
 
@@ -118,9 +141,11 @@ extension SchoolClient {
         try await withCardPass { pass in try await sendToCard(path, params, numbers: numbers, pass: pass) }
     }
 
-    /// 打开卡系统的一个网页，返回网页内容。参数和首页菜单里的链接一致。
+    /// 打开卡系统的一个网页，从里面取要的内容，取不出来就说 `missing`。参数和首页菜单里的链接一致。
     /// 大多数网页里都带着通行证，没有就说明登录过期了。付款结果页不一定带，用 `carriesPass` 关掉这项检查。
-    func cardPage(_ path: String, _ params: [(String, String)], carriesPass: Bool = true) async throws -> String {
+    func cardPage<Value>(
+        _ path: String, _ params: [(String, String)], carriesPass: Bool = true, missing: String, _ read: (String) -> Value?
+    ) async throws -> Value {
         try await withCardPass { pass in
             let query = FormEncoding.query([("openid", pass.openID)] + params)
             let page = try await follow(
@@ -129,35 +154,52 @@ extension SchoolClient {
             )
             if page.status >= 500 { throw SchoolError.unavailable("学校的玉兰卡系统暂时不可用（\(page.status)），请稍后重试") }
             guard page.isSuccess, page.url.host?.hasPrefix("api.m.") != true, !carriesPass || CardPass(home: page.body) != nil else {
-                throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录")
+                throw Self.cardExpired
             }
-            return page.body
+            guard let value = read(page.body) else {
+                throw SchoolError.soundsLikeLogin(HTMLTag.plainText(page.body)) ? Self.cardExpired : .unavailable(missing)
+            }
+            return value
         }
     }
 
-    /// 带着通行证做一件事。通行证过期时重新登录一次，过期的请求学校没有受理，所以可以重发。
+    private static let cardExpired = SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录")
+
+    /// 带着通行证做一件事。出错时先重新进一次卡系统，和把应用划掉重开一样；还不行就重新登录学校，再不行才报错。
     private func withCardPass<Value>(_ work: (CardPass) async throws -> Value) async throws -> Value {
-        guard session != nil else { throw SchoolError.needLogin("请先登录") }
-        var problem = "登录状态失效了，请重新登录"
-        for _ in 0..<3 {
-            var used: CardPass?
-            do {
-                let pass = try await enterCard()
-                used = pass
-                return try await work(pass)
-            } catch SchoolError.needLogin(let message) {
-                problem = message
-                if let used {
-                    if cardPass == used { cardPass = nil }
-                } else if await !signInAgain() {
-                    break
-                }
-            }
+        var used: CardPass?
+        return try await retrying(.card) { error in
+            // 进都没进去，再进一次也一样。
+            guard let used else { return false }
+            // 别处已经换过通行证了，用新的再试。
+            guard cardPass == used else { return true }
+            // 没说是登录的问题，又刚进来不久，多半是学校自己的事。
+            if case .needLogin = error {} else if !isOld(used) { return false }
+            forgetVisits()
+            return true
+        } _: {
+            used = nil
+            let pass = try await enterCard()
+            used = pass
+            return try await work(pass)
         }
-        throw SchoolError.needLogin(problem)
     }
+
+    private func isOld(_ pass: CardPass) -> Bool { now().timeIntervalSince(pass.enteredAt) >= 600 }
 
     private func sendToCard(_ path: String, _ params: [String: String], numbers: [String: Int], pass: CardPass) async throws -> JSON {
+        let reply = try await post(path, params, numbers: numbers, pass: pass)
+        try Self.checkLogin(reply)
+        return reply
+    }
+
+    /// 有时登录过期了，学校照样正常回话，只在说明里写一句“openid无效”。
+    private static func checkLogin(_ reply: JSON) throws {
+        guard reply["success"].bool != true, let message = reply["message"].string, SchoolError.soundsLikeLogin(message) else { return }
+        throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录（学校说：\(message)）")
+    }
+
+    private func post(_ path: String, _ params: [String: String], numbers: [String: Int], pass: CardPass) async throws -> JSON {
         var params: [String: Any] = params
         for (key, value) in numbers { params[key] = value }
         params["openid"] = pass.openID
@@ -176,7 +218,7 @@ extension SchoolClient {
         // 登录过期时会回到登录页，或者直接拒绝。
         guard response.isSuccess, let root = JSON(text: envelope.openBody(response.body) ?? response.body), root.object != nil else {
             if response.status >= 500 { throw SchoolError.unavailable("学校的玉兰卡系统暂时不可用（\(response.status)），请稍后重试") }
-            throw SchoolError.needLogin("玉兰卡的登录状态失效了，请重新登录")
+            throw Self.cardExpired
         }
         return root
     }

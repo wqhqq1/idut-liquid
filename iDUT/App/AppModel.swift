@@ -666,8 +666,10 @@ final class AppModel {
             await prepareWeb()
             do {
                 return try await ExamReader().read(now: AppClock.now)
-            } catch SchoolError.needLogin(let message) {
-                guard await client.forceRenewal() else { throw SchoolError.needLogin(message) }
+            } catch let error as SchoolError {
+                // 没网时再来一遍也没用，别的都先续上登录再读一次。
+                if case .network = error { throw error }
+                guard await client.forceRenewal() else { throw error }
                 await prepareWeb()
                 return try await ExamReader().read(now: AppClock.now)
             }

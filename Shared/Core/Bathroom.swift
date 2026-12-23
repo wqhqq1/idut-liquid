@@ -62,9 +62,7 @@ extension SchoolClient {
     }
 
     private func readBathroom() async throws -> Bathroom {
-        guard let found = Bathroom.parse(try await askCard("/bathroom/queryBoilingBathroom", [:])) else {
-            throw SchoolError.unavailable("没读到浴室的开放时间，请稍后重试")
-        }
+        let found = try await askCard("/bathroom/queryBoilingBathroom", [:], missing: "没读到浴室的开放时间，请稍后重试", Bathroom.parse)
         bathroom = found
         return found
     }

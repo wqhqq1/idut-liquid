@@ -43,16 +43,19 @@ extension SchoolClient {
                 if let meter = try await electricMeter(of: holder, in: campus) { return (campus, meter) }
             } catch let error as SchoolError {
                 // 学校说这个校区查不到，就换下一个；登录和网络的问题换了也没用。
-                guard case .unavailable = error else { throw error }
-                problem = error
+                switch error {
+                case .unavailable, .refused: problem = error
+                default: throw error
+                }
             }
         }
         throw problem
     }
 
     func electricityDesk() async throws -> RechargeDesk {
-        let page = try await cardPage("/elepay/openElePay", [("displayflag", "1"), ("id", "30")])
-        guard var desk = RechargeDesk.parseElectricity(page) else { throw SchoolError.unavailable("学校的电费页面变了，暂时读不出来，可以先用网页版") }
+        var desk = try await cardPage(
+            "/elepay/openElePay", [("displayflag", "1"), ("id", "30")], missing: "学校的电费页面变了，暂时读不出来，可以先用网页版", RechargeDesk.parseElectricity
+        )
         let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": desk.holder])
         if let last { desk.choose(last: last) }
         let (campus, meter) = try await findMeter(of: desk.holder, last: desk.campus)
@@ -84,7 +87,7 @@ extension SchoolClient {
         case .ccb:
             // 表单里没有的几栏，网页写的就是 undefined。
             let blanks = ["buildingid": "undefined", "floorid": "undefined", "schoolid": "undefined", "isnewfactory": "1"]
-            return RechargeOrder(way: way, amount: amount, door: .page(try form("/elepay/transferFromCcb2Ele", params.merging(blanks) { $1 })))
+            return RechargeOrder(way: way, amount: amount, door: .page(try await form("/elepay/transferFromCcb2Ele", params.merging(blanks) { $1 })))
         case .campusCard:
             let reply = try await askCardOnce("/elepay/consumeFromYktToEle", params.merging(["paytxamt": amount, "txdate": ""]) { $1 }, numbers: isNew)
             return RechargeOrder(way: way, amount: amount, door: reply == nil ? .unknown : .paid)
