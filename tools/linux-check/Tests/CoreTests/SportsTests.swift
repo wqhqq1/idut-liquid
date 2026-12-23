@@ -98,7 +98,7 @@ final class SportsTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot(sports: old).keepingNewer(from: WidgetSnapshot(sports: new)).sports, new)
         XCTAssertEqual(WidgetSnapshot(sports: new).keepingNewer(from: WidgetSnapshot(sports: old)).sports, new)
         XCTAssertEqual(WidgetSnapshot(sports: old).keepingNewer(from: WidgetSnapshot()).sports, old)
-        XCTAssertFalse(old.isDue(at: now.addingTimeInterval(8 * 60))); XCTAssertTrue(old.isDue(at: now.addingTimeInterval(9 * 60)))
+        XCTAssertFalse(old.isDue(at: now.addingTimeInterval(18 * 60))); XCTAssertTrue(old.isDue(at: now.addingTimeInterval(19 * 60)))
     }
 }
 

@@ -4,7 +4,7 @@ import UserNotifications
 
 /// 应用自带的常用功能。首页顶上的按钮和长按图标的菜单都用它。
 enum AppAction: String, CaseIterable {
-    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network
+    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network, traffic
 
     var title: String {
         switch self {
@@ -18,6 +18,7 @@ enum AppAction: String, CaseIterable {
         case .grades: "成绩"
         case .map: "校园地图"
         case .network: "网费"
+        case .traffic: "校园网流量"
         }
     }
 
@@ -33,6 +34,7 @@ enum AppAction: String, CaseIterable {
         case .grades: "chart.bar.fill"
         case .map: "map.fill"
         case .network: "wifi"
+        case .traffic: "gauge.with.dots.needle.50percent"
         }
     }
 }

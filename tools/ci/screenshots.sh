@@ -41,13 +41,19 @@ prepare() { # 设备
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  shot "$phone" 53-network 09:20 -demo YES -startPage network
+  shot "$phone" 54-home-bottom 09:20 -demo YES -startAtBottom YES
+  shot "$phone" 55-home-cards 09:20 -demo YES -startPage homeCards
+  shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
+  shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
+  shot "$phone" 56-network-dark 20:10 -demo YES -startPage network -appearance dark
+  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
   shot "$phone" 52-net-dark 20:10 -demo YES -startSheet network -startExpanded YES -appearance dark
   shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
   shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
   shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 01-welcome 17:30
   shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
   shot "$phone" 37-recharge-full 09:20 -demo YES -startSheet recharge -startExpanded YES
@@ -68,7 +74,6 @@ phone_shots() {
   shot "$phone" 09-profile 09:20 -demo YES -startTab profile
   shot "$phone" 10-search 09:20 -demo YES -startTab search
   shot "$phone" 13-signin 17:30 -startSignIn YES
-  shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 16-widgets-dark 20:10 -demo YES -startPage widgets -appearance dark
   shot "$phone" 19-card-filter 20:10 -demo YES -startPage card -startTradeFilter panel
   shot "$phone" 20-card-range 20:10 -demo YES -startPage card -startTradeFilter range
@@ -94,7 +99,6 @@ phone_shots() {
     echo '{"at":0,"next":0}' > "$group/local.idut.reload.visit.sports.systemMedium.json"
   else echo "没找到共享容器: $group" >> out/steps.txt; fi
   shot "$phone" 35-auto-updates 09:20 -demo YES -startTab profile -startAtBottom YES
-  shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
   sim 20 ui "$phone" content_size extra-extra-extra-large
   shot "$phone" 34-lock-large 09:20 -demo YES -startPage widgets -startAtBottom YES
   sim 20 ui "$phone" content_size accessibility-large
@@ -105,6 +109,7 @@ phone_shots() {
 pad_shots() {
   local pad; pad=$(pick 'iPad Pro 11-inch'); prepare "$pad"
   shot "$pad" 21-ipad-home 09:20 -demo YES
+  shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
   shot "$pad" 22-ipad-timetable 14:00 -demo YES -startTab timetable
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30

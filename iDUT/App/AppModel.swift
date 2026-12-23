@@ -9,7 +9,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, widgets, shortcuts, homeActions, sports, sportsReads, widgetReads, reminders
+    case exams, card, network, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
 }
 
 /// 从哪里都能弹出来的页面。
@@ -60,6 +60,7 @@ final class AppModel {
     private(set) var services = Loadable<[SchoolService]>()
     private(set) var trades = Loadable<TradeLog>()
     private(set) var network = Loadable<NetworkFee>()
+    private(set) var usage = Loadable<NetworkUsage>()
     /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
@@ -68,6 +69,7 @@ final class AppModel {
     private(set) var remindsExams = true
     private(set) var examReminders = ExamReminder.usual
     private var actionIDs: [ActionPlace: [String]] = [:]
+    private(set) var homeCards = HomeCard.allCases
     /// 今天的洗浴用水码。
     private(set) var waterCode: WaterCode?
     private var waterNotice: WaterNotice?
@@ -110,6 +112,7 @@ final class AppModel {
         )
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
+        homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
         remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
         if let minutes = defaults.array(forKey: Preference.examReminders) as? [Int] { examReminders = minutes.map { ExamReminder(minutes: $0) } }
         sheet = defaults.string(forKey: Preference.startSheet).flatMap(AppSheet.init)
@@ -195,6 +198,8 @@ final class AppModel {
             defaults.removeObject(forKey: Preference.pinned)
             for place in ActionPlace.allCases { defaults.removeObject(forKey: place.key) }
             actionIDs = [:]
+            defaults.removeObject(forKey: Preference.homeCards)
+            homeCards = HomeCard.allCases
         }
         await WaterCodeActivity.end()
         resetContent()
@@ -216,6 +221,7 @@ final class AppModel {
         trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
         sports = Loadable(value: DemoData.sports(now: now), updatedAt: now)
         network = Loadable(value: SampleData.network(now: now), updatedAt: now)
+        usage = Loadable(value: SampleData.usage(now: now), updatedAt: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
         if defaults.string(forKey: Preference.startTradeFilter) == "range" {
@@ -239,6 +245,7 @@ final class AppModel {
         rangedTrades = Loadable()
         sports = Loadable()
         network = Loadable()
+        usage = Loadable()
         sheet = nil
         pinned = []
         waterCode = nil
@@ -259,6 +266,7 @@ final class AppModel {
         trades = restore(.trades, as: TradeLog.self)
         sports = restore(.sports, as: SportsCount.self)
         network = restore(.network, as: NetworkFee.self)
+        usage = restore(.usage, as: NetworkUsage.self)
         waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
         publish()
@@ -268,7 +276,7 @@ final class AppModel {
     func publish() {
         var snapshot = WidgetSnapshot(
             timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
-            spending: trades.value?.spending, sports: sports.value, network: network.value, isDemo: mode == .demo, waterNotice: waterNotice,
+            spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value, isDemo: mode == .demo, waterNotice: waterNotice,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
         if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
@@ -305,15 +313,42 @@ final class AppModel {
         await refresh(\.timetable, cacheKey: .timetable) { try await client.timetable() }
     }
 
-    /// 余额、流水和网费一起读，当天支出从流水里算。
+    /// 余额、流水、网费和流量一起读，当天支出从流水里算。
     func refreshMoney() async {
         async let log: Void = refreshTrades()
-        async let fee: Void = refreshNetworkFee()
+        async let internet: Void = refreshNetwork()
         await refreshBalance()
-        _ = await (log, fee)
+        _ = await (log, internet)
     }
 
-    /// 网费只在小组件里顺带显示，读不到也不在界面上报错。
+    /// 本月流量和网费余额。
+    func refreshNetwork() async {
+        async let fee: Void = refreshNetworkFee()
+        await refresh(\.usage, cacheKey: .usage) { [self] in
+            do {
+                return try await client.networkUsage()
+            } catch let error as SchoolError {
+                guard case .unavailable = error, await !client.hasNetworkHelp else { throw error }
+                // 没能直接进去，借看不见的网页进一次，再把登录状态拿回来。
+                await prepareWeb()
+                try await NetworkDoor().open()
+                await client.absorb(await WebSession.pull())
+                await client.adoptNetworkHelp()
+                return try await client.networkUsage()
+            }
+        }
+        await fee
+    }
+
+    func refreshNetworkFromWidget() async {
+        await restoreSession()
+        await refreshNetwork()
+    }
+
+    /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。
+    var networkBalance: String? { network.value?.amount ?? usage.value?.balance }
+
+    /// 网费没读到也不在界面上报错，充值页面里会说原因。
     private func refreshNetworkFee() async {
         let client = self.client, campus = network.value?.campus
         await refresh(\.network, cacheKey: .network) { try await client.networkFee(in: campus, now: AppClock.now) }
@@ -761,6 +796,7 @@ final class AppModel {
         case .card: run(.card)
         case .payCode: run(.payCode)
         case .sports: run(.sports)
+        case .network: run(.traffic)
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         // 付完款回来。充值页还开着就由它自己查结果，应用被系统关过的话去看余额。
@@ -781,6 +817,7 @@ final class AppModel {
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
         case .map: openPage("校园地图", SchoolLinks.campusMap)
         case .network: present(.network)
+        case .traffic: show(.network)
         case .waterCode:
             show(.card)
             Task { await requestWaterCode() }
@@ -850,6 +887,23 @@ final class AppModel {
                 icon: UIApplicationShortcutIcon(systemImageName: action.symbol)
             )
         }
+    }
+
+    // MARK: 首页的卡片
+
+    func toggle(_ card: HomeCard) {
+        setHomeCards(homeCards.contains(card) ? homeCards.filter { $0 != card } : homeCards + [card])
+    }
+
+    func moveHomeCards(from source: IndexSet, to destination: Int) {
+        var cards = homeCards
+        cards.move(fromOffsets: source, toOffset: destination)
+        setHomeCards(cards)
+    }
+
+    private func setHomeCards(_ cards: [HomeCard]) {
+        homeCards = cards
+        if mode == .signedIn { defaults.set(cards.map(\.rawValue), forKey: Preference.homeCards) }
     }
 
     // MARK: 打开网页

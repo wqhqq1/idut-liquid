@@ -2,7 +2,7 @@ import Foundation
 
 /// 从小组件和灵动岛跳回应用的地址。
 enum AppLink: String, CaseIterable, Sendable {
-    case timetable, card, payCode, waterCode, sports
+    case timetable, card, payCode, waterCode, sports, network
 
     static let scheme = "idut"
 

@@ -77,6 +77,12 @@ struct TraceRedactor: Sendable {
         if !isCode {
             result = replace(result, #"(?<![\w./])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])|(?i)(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])"#) { _ in "〔IP 地址〕" }
         }
+        // 邮箱，和单独写出来的邮箱名。
+        for address in Set(matches(in: result, #"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+"#)) {
+            result = result.replacingOccurrences(of: address, with: "〔邮箱〕")
+            let name = address.prefix { $0 != "@" }
+            if !isCode, name.count >= 4 { result = result.replacingOccurrences(of: String(name), with: "〔邮箱名〕") }
+        }
         result = replace(result, #"(?i)data:[\w/+.\-]+;base64,[A-Za-z0-9+/=]+"#) { _ in "〔内嵌图片〕" }
         result = replace(result, #"\b(?=[A-Za-z0-9+/_\-]*\d)(?=[A-Za-z0-9+/_\-]*[A-Za-z])[A-Za-z0-9+_\-]{24,}={0,2}"#) { "〔令牌\($0[0].count)位〕" }
         result = replace(result, #"(?<!\d)\d{7,}(?!\d)"#) { "〔\($0[0].count)位数字〕" }
@@ -91,6 +97,11 @@ struct TraceRedactor: Sendable {
             result = replace(result, #"(?<![\w.#:/\-])\d{4,6}(?![\w.%:/\-年])"#) { "〔\($0[0].count)位数字〕" }
         }
         return result
+    }
+
+    private func matches(in text: String, _ pattern: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
     }
 
     private static func mask(_ value: String) -> String {

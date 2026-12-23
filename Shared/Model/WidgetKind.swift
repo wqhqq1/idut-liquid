@@ -2,6 +2,7 @@ enum WidgetKind {
     static let schedule = "local.idut.schedule"
     static let balance = "local.idut.balance"
     static let sports = "local.idut.sports"
+    static let network = "local.idut.network"
     static let lockBalance = "local.idut.balance.lock"
     static let water = "local.idut.water.lock"
     static let waterControl = "local.idut.water"

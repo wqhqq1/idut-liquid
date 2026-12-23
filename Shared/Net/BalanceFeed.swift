@@ -19,16 +19,7 @@ actor BalanceFeed {
 
     private static func read(_ saved: WidgetSnapshot, _ isAutomatic: Bool) async -> WidgetSnapshot? {
         let store = KeychainStore(.widget)
-        guard store.loadSession() != nil else { return saved }
-        let device = await MainActor.run {
-            DeviceProfile(clientID: "", systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model)
-        }
-        // 系统留给小组件的时间不多，比应用里更早放弃。
-        let client = SchoolClient(
-            transport: URLSessionTransport(timeout: 10), store: store, encryptor: SchoolEncryptor(), device: device, cardCipher: CardCipher()
-        )
-        _ = await client.restore()
-
+        guard let client = await SchoolClient.forWidget(store) else { return saved }
         let now = Date.now
         async let balance = result { try await client.cardBalance() }
         async let trades = result { try await client.cardTrades(from: now, to: now) }
@@ -53,7 +44,23 @@ actor BalanceFeed {
         return snapshot
     }
 
-    private static func result<Value: Sendable>(_ work: @Sendable () async throws -> Value) async -> Result<Value, any Error> {
+    static func result<Value: Sendable>(_ work: @Sendable () async throws -> Value) async -> Result<Value, any Error> {
         do { return .success(try await work()) } catch { return .failure(error) }
+    }
+}
+
+extension SchoolClient {
+    /// 小组件里用的，登录会话来自共享的钥匙串。没登录时为空。
+    static func forWidget(_ store: KeychainStore) async -> SchoolClient? {
+        guard store.loadSession() != nil else { return nil }
+        let device = await MainActor.run {
+            DeviceProfile(clientID: "", systemVersion: UIDevice.current.systemVersion, model: UIDevice.current.model)
+        }
+        // 系统留给小组件的时间不多，比应用里更早放弃。
+        let client = SchoolClient(
+            transport: URLSessionTransport(timeout: 10), store: store, encryptor: SchoolEncryptor(), device: device, cardCipher: CardCipher()
+        )
+        _ = await client.restore()
+        return client
     }
 }

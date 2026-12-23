@@ -27,6 +27,7 @@ struct ProfileView: View {
                         }
                         Toggle("课表总是显示周末", isOn: $showWeekend)
                         Toggle("课表用列表显示", isOn: $asList)
+                        NavigationLink("首页卡片") { HomeCardEditor() }
                         NavigationLink("首页常用服务") { PinEditor() }
                         ForEach(ActionPlace.allCases, id: \.self) { place in
                             NavigationLink(place.title) { QuickActionEditor(place: place) }
@@ -42,6 +43,7 @@ struct ProfileView: View {
                         updated("玉兰卡余额", model.balance.updatedAt)
                         updated("交易流水", model.trades.updatedAt)
                         updated("服务列表", model.services.updatedAt)
+                        if model.usage.updatedAt != nil { updated("校园网流量", model.usage.updatedAt) }
                         if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
                         if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
                         LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")

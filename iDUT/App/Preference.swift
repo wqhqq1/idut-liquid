@@ -8,6 +8,7 @@ enum Preference {
     static let pinned = "pinnedServices"
     static let quickActions = "quickActions"
     static let homeActions = "homeActions"
+    static let homeCards = "homeCards"
     static let alwaysShowsLockBalance = "alwaysShowsLockBalance"
     static let payWay = "payWay"
     static let networkPayWay = "networkPayWay"

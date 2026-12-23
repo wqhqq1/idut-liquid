@@ -3,7 +3,7 @@ import Foundation
 /// 上次读到的课表、考试等内容，让应用一打开就有东西看。
 /// 不含任何凭据，设备锁屏时由系统加密，退出登录会全部删掉。
 struct LocalCache: Sendable {
-    enum Key: String, CaseIterable, Sendable { case timetable, exams, balance, services, trades, waterCode, sports, sportsHistory, network }
+    enum Key: String, CaseIterable, Sendable { case timetable, exams, balance, services, trades, waterCode, sports, sportsHistory, network, usage }
 
     struct Entry<Value: Codable>: Codable {
         var savedAt: Date

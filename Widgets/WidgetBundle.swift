@@ -7,6 +7,7 @@ struct IDUTWidgets: WidgetBundle {
         ScheduleWidget()
         BalanceWidget()
         SportsWidget()
+        NetworkWidget()
         WaterCodeWidget()
         WaterCodeLiveActivity()
         WaterCodeControl()

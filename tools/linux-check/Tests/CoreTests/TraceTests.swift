@@ -71,4 +71,10 @@ final class TraceTests: XCTestCase {
         trace.add("页面", at: 1, "不该出现")
         XCTAssertFalse(trace.text.contains("不该出现")); XCTAssertTrue(trace.text.contains("记录已满"))
     }
+
+    /// 网络自助的回应里会带学校邮箱，还会把邮箱名单独再写一遍。
+    func testHidesMailAddress() {
+        let clean = TraceRedactor(secrets: []).clean(#"{"Email":"zhang_san1@mail.dlut.edu.cn","c_search":"mail.dlut.edu.cn, zhang_san1, 邮件服务"}"#)
+        XCTAssertFalse(clean.contains("zhang_san1")); XCTAssertTrue(clean.contains("邮件服务") && clean.contains("mail.dlut.edu.cn"))
+    }
 }

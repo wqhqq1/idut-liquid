@@ -32,9 +32,11 @@ struct HomeView: View {
                 switch page {
                 case .exams: ExamsView()
                 case .card: CardView()
+                case .network: NetworkView()
                 case .widgets: WidgetGuide()
                 case .shortcuts: QuickActionEditor(place: .icon)
                 case .homeActions: QuickActionEditor(place: .home)
+                case .homeCards: HomeCardEditor()
                 case .sportsReads: SportsReadHistory()
                 case .widgetReads: WidgetReadHistory(source: .balance)
                 case .sports: SportsView()
@@ -57,40 +59,67 @@ struct HomeView: View {
                         .frame(maxWidth: 1100)
                 }
             }
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
             .ignoresSafeArea(edges: .top)
             .background(Palette.page)
             .refreshable { await model.pullToRefresh { await $0.refreshAll() } }
         }
     }
 
+    /// 卡片的顺序由用户定。宽屏分两栏，窄屏一栏。
     @ViewBuilder
     private func content(now: Date) -> some View {
-        if sizeClass == .regular && !typeSize.isAccessibilitySize {
-            HStack(alignment: .top, spacing: 20) {
-                TodaySection(now: now)
-                VStack(spacing: 24) {
-                    summary(now: now)
-                    PinnedSection()
+        VStack(spacing: 28) {
+            if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                HStack(alignment: .top, spacing: 20) {
+                    ForEach(HomeCard.columns(model.homeCards), id: \.self) { column($0, now: now) }
                 }
+            } else {
+                column(HomeCard.rows(model.homeCards), now: now)
             }
-        } else {
-            VStack(spacing: 28) {
-                TodaySection(now: now)
-                summary(now: now)
-                PinnedSection()
-            }
+            Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
+                .buttonStyle(.glass)
+                .font(.subheadline.weight(.medium))
         }
     }
 
-    private func summary(now: Date) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return VStack(spacing: 12) {
-            layout {
-                BalanceTile(now: now)
-                NextExamTile(now: now)
+    private func column(_ rows: [[HomeCard]], now: Date) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element) { index, cards in
+                row(cards, now: now).padding(.top, index == 0 ? 0 : gap(rows[index - 1], cards))
             }
-            .fixedSize(horizontal: false, vertical: true)
-            SportsTile(now: now)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func gap(_ above: [HomeCard], _ below: [HomeCard]) -> CGFloat {
+        (above + below).contains(where: \.isSection) ? 28 : 12
+    }
+
+    private func row(_ cards: [HomeCard], now: Date) -> some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            ForEach(cards) { card in
+                tile(card, now: now)
+                    .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
+                    .contextMenu {
+                        Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
+                        Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(card) } }
+                    }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func tile(_ card: HomeCard, now: Date) -> some View {
+        switch card {
+        case .today: TodaySection(now: now)
+        case .balance: BalanceTile(now: now)
+        case .exams: NextExamTile(now: now)
+        case .network: NetworkTile(now: now)
+        case .sports: SportsTile(now: now)
+        case .services: PinnedSection()
         }
     }
 }
@@ -297,7 +326,7 @@ struct PlaceholderRows: View {
     }
 }
 
-// MARK: 余额、考试与体育打卡
+// MARK: 余额、考试、校园网与体育打卡
 
 /// 卡片最下面那行更新时间。
 private func updateLine<Value>(_ content: Loadable<Value>, now: Date) -> String {
@@ -369,6 +398,60 @@ private struct NextExamTile: View {
         case 1: return "明天"
         default: return "\(days) 天后"
         }
+    }
+}
+
+private struct NetworkTile: View {
+    var now: Date
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationLink(value: HomePage.network) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Label("校园网", systemImage: "wifi").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Spacer()
+                    if model.usage.value != nil { Text(model.usage.isLoading ? "正在更新" : updateLine(model.usage, now: now)).font(.caption).foregroundStyle(.secondary) }
+                }
+                if let usage = model.usage.value, usage.isCurrent(at: now) {
+                    pair(NetworkFigure(usage: usage, size: 30)) {
+                        Text(usage.paceText).font(.subheadline.weight(.medium)).foregroundStyle(usage.pace == .fine ? AnyShapeStyle(.secondary) : AnyShapeStyle(Palette.warning))
+                    }
+                    PaceBar(usage: usage, now: now)
+                    pair(Text(usage.isOver ? "已用 \(NetworkUsage.text(usage.usedGB)) GB" : "每天还能用 \(NetworkUsage.text(usage.dailyGB(at: now))) GB")) {
+                        if let fee = model.networkBalance {
+                            Text(NetworkFeeText.line(fee, now: now)).foregroundStyle(NetworkUsage.isLow(fee, at: now) ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
+                        }
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .monospacedDigit()
+                } else {
+                    Text(status).font(.title3.weight(.semibold))
+                    if !model.usage.isLoading, model.usage.error != nil { Text("点开查看原因").font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            .animation(.smooth, value: model.usage.value)
+            .card()
+        }
+        .buttonStyle(PressScale())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 两句话分在左右两头，特大字号时上下排。
+    private func pair<Second: View>(_ first: some View, @ViewBuilder _ second: () -> Second) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            first.frame(maxWidth: .infinity, alignment: .leading)
+            second()
+        }
+    }
+
+    private var status: String {
+        if model.usage.isLoading { return "读取中" }
+        if model.usage.error != nil { return "没读到" }
+        return model.usage.value == nil ? "还没读过" : "新的一月，等更新"
     }
 }
 

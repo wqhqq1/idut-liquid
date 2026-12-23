@@ -1,6 +1,6 @@
 import Foundation
 
-/// 小组件要显示的内容。只有课表、余额、当天支出的合计、网费余额和体育打卡次数，不含用水码、姓名、学号和任何凭据。
+/// 小组件要显示的内容。只有课表、余额、当天支出的合计、网费余额、本月流量和体育打卡次数，不含用水码、姓名、学号和任何凭据。
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     var timetable: Timetable?
     var balance: CardBalance?
@@ -8,6 +8,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var spending: DaySpending?
     var sports: SportsCount?
     var network: NetworkFee?
+    var usage: NetworkUsage?
     var isDemo = false
     var waterNotice: WaterNotice?
     /// 在锁屏上点了“显示”，到这个时间再藏起来。
@@ -15,9 +16,23 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// 用户选了锁屏余额一直显示。
     var alwaysShowsLockBalance: Bool?
 
-    /// 小组件的内容过了这么久就算旧了，请系统再来要一次。系统会按电量和使用习惯安排，实际常常更久。
-    static let refreshInterval: TimeInterval = 10 * 60
+    /// 小组件的内容过了这么久就算旧了，请系统再来要一次。
+    ///
+    /// 系统一天大约只给七十次，要得太勤会提前用完，之后整天都不更新。所以白天二十分钟一次，夜里不要。
+    static let refreshInterval: TimeInterval = 20 * 60
+    static let quietHours = 0..<6
+
+    /// 请系统最早什么时候再来。落在夜里就推到早上。
+    static func nextRefresh(after now: Date) -> Date {
+        let next = now + refreshInterval, calendar = SchoolCalendar.calendar
+        guard quietHours.contains(calendar.component(.hour, from: next)) else { return next }
+        return calendar.date(bySettingHour: quietHours.upperBound, minute: 0, second: 0, of: next) ?? next
+    }
+
     static let lockBalanceLasts: TimeInterval = 30
+
+    /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。
+    var networkBalance: String? { network?.amount ?? usage?.balance }
 
     func showsLockBalance(at now: Date) -> Bool {
         if alwaysShowsLockBalance == true { return true }
@@ -41,6 +56,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
         if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }
         if let network = other.network, network.readAt > self.network?.readAt ?? .distantPast { merged.network = network }
+        if let usage = other.usage, usage.readAt > self.usage?.readAt ?? .distantPast { merged.usage = usage }
         merged.lockBalanceShownUntil = other.lockBalanceShownUntil
         return merged
     }

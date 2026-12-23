@@ -6,6 +6,10 @@ enum SampleData {
     static func spending(now: Date) -> DaySpending { DaySpending(cents: 2130, readAt: now) }
     static func sports(now: Date) -> SportsCount { SportsCount(done: 19, runs: 13, clubs: 4, contests: 2, readAt: now) }
     static func network(now: Date) -> NetworkFee { NetworkFee(amount: "36.50", campus: "N001", readAt: now) }
+    /// 用得不快不慢，和月份走到的位置差不多。
+    static func usage(now: Date) -> NetworkUsage {
+        NetworkUsage(used: NetworkUsage.usualQuota * min(0.72 * NetworkUsage.share(of: now), 0.98), balance: "36.50", readAt: now)
+    }
     static let week = 17
 
     static func timetable(now: Date) -> Timetable {

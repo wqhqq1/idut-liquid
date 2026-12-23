@@ -7,6 +7,7 @@ import AppIntents
 enum AppHooks {
     static var refreshBalance: (() async -> Void)?
     static var refreshSports: (() async -> Void)?
+    static var refreshNetwork: (() async -> Void)?
     static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
@@ -31,6 +32,18 @@ struct RefreshSportsIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.refreshSports?()
+        ReloadLog().askedByPerson()
+        return .result()
+    }
+}
+
+struct RefreshNetworkIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "刷新校园网流量"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.refreshNetwork?()
         ReloadLog().askedByPerson()
         return .result()
     }

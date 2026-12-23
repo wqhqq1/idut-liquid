@@ -23,6 +23,8 @@ actor SchoolClient {
     /// 卡系统的通行证，只在内存里，过期就重新登录一次。
     var cardPass: CardPass?
     var cardEntry: Task<CardPass, any Error>?
+    /// 已经进过网络自助，它的登录状态在 Cookie 里。
+    var hasNetworkHelp = false
     /// 最近一次读到的浴室和开放时间。
     var bathroom = Bathroom.usual
 
@@ -55,6 +57,7 @@ actor SchoolClient {
     func signOut() {
         session = nil
         cardPass = nil
+        hasNetworkHelp = false
         jar.removeAll()
         loginJar.removeAll()
         store.saveSession(nil)

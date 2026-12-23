@@ -17,15 +17,16 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额和体育打卡 10 分钟后算过期，会请系统来更新，具体多久由系统安排。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
                         }
                         HStack(spacing: 14) {
+                            tile(.systemSmall) { network(.systemSmall, now) }
                             tile(.systemSmall) { sports(.systemSmall, now) }
-                            Text(sportsHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        tile(.systemMedium) { network(.systemMedium, now) }
                         tile(.systemMedium) { sports(.systemMedium, now) }
                         tile(.systemMedium) { schedule(.systemMedium, now) }
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
@@ -44,6 +45,10 @@ struct WidgetGuide: View {
                             HStack(spacing: 14) {
                                 balance(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 sports(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                            }
+                            HStack(spacing: 14) {
+                                network(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                                network(.accessoryCircular, now).frame(width: 64, height: 64).frame(maxWidth: 160)
                             }
                         }
                         .padding(.vertical, 18)
@@ -111,9 +116,8 @@ struct WidgetGuide: View {
         SportsWidgetContent(count: model.sports.value, now: now, family: family)
     }
 
-    private var sportsHint: String {
-        let hint = "打开应用时会读一次次数，之后小组件自己更新。"
-        return model.sports.value == nil ? "还没读过次数。" + hint : hint
+    private func network(_ family: WidgetFamily, _ now: Date) -> some View {
+        NetworkWidgetContent(usage: model.usage.value, fee: model.networkBalance, now: now, family: family)
     }
 
     private func tile<Content: View>(_ family: WidgetFamily, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {

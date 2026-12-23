@@ -33,12 +33,14 @@ struct BalanceTimeline: TimelineProvider {
             _ = ReloadLog().begin(.balance, widget: widget, next: .distantFuture)
             return completion(Timeline(entries: [entry(saved), entry(saved, at: end)], policy: .atEnd))
         }
-        let isAutomatic = ReloadLog().begin(.balance, widget: widget, next: .now + WidgetSnapshot.refreshInterval)
+        let isAutomatic = ReloadLog().begin(.balance, widget: widget, next: WidgetSnapshot.nextRefresh(after: .now))
         Task {
             let snapshot = await BalanceFeed.shared.latest(isAutomatic: isAutomatic), now = Date.now
-            let changes = [WaterCode.endOfDay(now), snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
+            // 有人说排得很远的内容会拖住下一次更新，所以零点那次到晚上才排。
+            let midnight = WaterCode.endOfDay(now)
+            let changes = [midnight.timeIntervalSince(now) < 4 * 3600 ? midnight : nil, snapshot?.waterNotice?.endsAt].compactMap { $0 }.filter { $0 > now }
             let dates = [now] + changes.sorted()
-            completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(now + WidgetSnapshot.refreshInterval)))
+            completion(Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(WidgetSnapshot.nextRefresh(after: now))))
         }
     }
 

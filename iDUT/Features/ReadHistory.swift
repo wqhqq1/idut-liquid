@@ -29,7 +29,7 @@ struct WidgetReadHistory: View {
             } header: {
                 Text("系统来取内容")
             } footer: {
-                Text("每次取完都请系统 10 分钟后再来，实际隔多久由系统决定。过了时间还没来，就是系统还没安排。")
+                Text("每次取完都请系统 20 分钟后再来，夜里 0 点到 6 点不来，实际隔多久由系统决定。过了时间还没来，就是系统还没安排。")
             }
             Section {
                 LabeledContent("后台 App 刷新", value: refreshes ? "开" : "关")

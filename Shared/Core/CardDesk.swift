@@ -71,21 +71,25 @@ extension SchoolClient {
 
     private func openCard() async throws -> CardPass {
         await renewKeyIfNeeded()
-        let agent = WebAgent.campus.userAgent
-        var page = try await follow(SchoolLinks.cardHome, agent: agent)
-        if CardPass(home: page.body) == nil, let key = HTMLInput.value(of: "ssokey", in: page.body) {
-            guard !key.isEmpty else { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
-            let form = ["schoolcode", "username", "password", "ssokey"].map { ($0, HTMLInput.value(of: $0, in: page.body) ?? "") }
-            page = try await follow(page.url.absoluteString, post: Post(body: FormEncoding.query(form), headers: [
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Origin": "https://api.m.dlut.edu.cn", "Referer": page.url.absoluteString
-            ]), agent: agent)
-        }
+        let page = try await enter(SchoolLinks.cardHome) { CardPass(home: $0.body) != nil }
         guard let pass = CardPass(home: page.body) else {
             throw SchoolError.unavailable("没能进入学校的玉兰卡系统，请稍后重试，或先打开网页版")
         }
         cardPass = pass
         return pass
+    }
+
+    /// 从学校的统一入口进一个应用。服务器有时直接放行，有时先给一张预填好的登录表单，要再提交一次。
+    func enter(_ address: String, isInside: (HTTPResponse) -> Bool) async throws -> HTTPResponse {
+        let agent = WebAgent.campus.userAgent
+        let page = try await follow(address, agent: agent)
+        guard !isInside(page), let key = HTMLInput.value(of: "ssokey", in: page.body) else { return page }
+        guard !key.isEmpty else { throw SchoolError.needLogin("登录状态失效了，请重新登录") }
+        let form = ["schoolcode", "username", "password", "ssokey"].map { ($0, HTMLInput.value(of: $0, in: page.body) ?? "") }
+        return try await follow(page.url.absoluteString, post: Post(body: FormEncoding.query(form), headers: [
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Origin": "https://api.m.dlut.edu.cn", "Referer": page.url.absoluteString
+        ]), agent: agent)
     }
 
     /// 网页那边已经进了卡系统时，直接用它的通行证。

@@ -13,6 +13,7 @@ struct IDUTApp: App {
         // 小组件和灵动岛的按钮会让系统在后台启动应用，这时没有界面，只跑下面这几件事。
         AppHooks.refreshBalance = { await model.refreshBalanceFromWidget() }
         AppHooks.refreshSports = { await model.refreshSportsFromWidget() }
+        AppHooks.refreshNetwork = { await model.refreshNetworkFromWidget() }
         AppHooks.refreshWidgets = { try await model.refreshWidgetsFromShortcut() }
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.endWaterCode = { await WaterCodeActivity.end() }
