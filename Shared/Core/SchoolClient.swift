@@ -20,6 +20,8 @@ actor SchoolClient {
     private var silentSignIn: Task<Bool, Never>?
     /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
     private var renewalPausedUntil = Date.distantPast
+    /// 已经换掉的旧凭据。网页里可能还留着，不能再收回来盖住新的。
+    private var retired: Set<String> = []
     /// 卡系统的通行证，只在内存里，过期就重新登录一次。
     var cardPass: CardPass?
     var cardEntry: Task<CardPass, any Error>?
@@ -51,6 +53,10 @@ actor SchoolClient {
     func restore() -> SchoolSession? {
         session = store.loadSession()
         rebuildCookies()
+        if !device.clientID.isEmpty, var saved = store.loadCredentials(), saved.clientID != device.clientID {
+            saved.clientID = device.clientID
+            store.saveCredentials(saved)
+        }
         return session
     }
 
@@ -60,11 +66,14 @@ actor SchoolClient {
         hasNetworkHelp = false
         jar.removeAll()
         loginJar.removeAll()
+        retired = []
         store.saveSession(nil)
         store.saveCredentials(nil)
     }
 
-    private func adopt(_ session: SchoolSession) {
+    /// 续期得来的要和存着的那份合起来，重新登录得来的整份换掉。
+    private func adopt(_ renewed: SchoolSession, isNew: Bool = false) {
+        let session = isNew ? renewed : store.loadSession().map(renewed.merging) ?? renewed
         self.session = session
         renewalPausedUntil = .distantPast
         store.saveSession(session)
@@ -74,7 +83,9 @@ actor SchoolClient {
     private func rebuildCookies() {
         guard let session else { return }
         let fresh = session.cookies(now: now())
-        for name in Set(fresh.map(\.name)) { jar.removeAll(named: name) }
+        let names = Set(fresh.map(\.name)), values = Set(fresh.map(\.value))
+        retired.formUnion(jar.cookies.filter { names.contains($0.name) && !values.contains($0.value) }.map(\.value))
+        for name in names { jar.removeAll(named: name) }
         for cookie in fresh { jar.store(cookie, now: now()) }
     }
 
@@ -83,27 +94,34 @@ actor SchoolClient {
     /// 网页里新产生的登录状态同步回来，原生请求就能接着用。
     func absorb(_ cookies: [StoredCookie]) {
         for cookie in cookies where cookie.domain == "dlut.edu.cn" || cookie.domain.hasSuffix(".dlut.edu.cn") {
-            jar.store(cookie, now: now())
+            if !retired.contains(cookie.value) { jar.store(cookie, now: now()) }
         }
+    }
+
+    /// 网页要从头登录时调用。以前从网页收来的登录状态可能已经过期，都不要了，只留原生页面还在用的那两个系统。
+    func dropWebLeftovers() {
+        let inUse: Set<String> = ["card.m.dlut.edu.cn", "lightapp.m.dlut.edu.cn"]
+        jar.keep { inUse.contains($0.domain) }
+        rebuildCookies()
     }
 
     // MARK: 登录
 
     func login(studentNumber: String, password: String, captcha: String = "", remember: Bool) async throws -> SchoolSession {
         let session = try await requestLogin(studentNumber: studentNumber, password: password, captcha: captcha)
-        adopt(session)
-        store.saveCredentials(remember ? Credentials(studentNumber: studentNumber, password: password) : nil)
+        adopt(session, isNew: true)
+        store.saveCredentials(remember ? Credentials(studentNumber: studentNumber, password: password, clientID: device.clientID) : nil)
         return session
     }
 
-    private func requestLogin(studentNumber: String, password: String, captcha: String) async throws -> SchoolSession {
+    private func requestLogin(studentNumber: String, password: String, captcha: String, clientID: String? = nil) async throws -> SchoolSession {
         guard let encrypted = try? encryptor.encrypt(password) else {
             throw SchoolError.unavailable("密码加密失败，请重启应用后再试")
         }
         let query = FormEncoding.query([
             ("m", "user"), ("a", "userLoginCas"), ("school", "dlut"),
             ("student_number", studentNumber), ("password", encrypted),
-            ("client_id", device.clientID), ("device_type", "android"), ("app_version", "3.3.12"),
+            ("client_id", clientID ?? device.clientID), ("device_type", "android"), ("app_version", "3.3.12"),
             ("uid", "0"), ("platform", "android"), ("city_id", "10"), ("equipment_type", "phone"),
             ("os_version", device.systemVersion), ("phone_type", device.model), ("stu_identity", ""),
             ("verfiy_image_code", captcha), ("identity", "")
@@ -144,16 +162,18 @@ actor SchoolClient {
             name: info["name"].string,
             studentNumber: info["student_number"].string ?? studentNumber,
             identity: info["identity"].string,
-            userID: info["user_id"].string
+            userID: info["user_id"].string,
+            signedInAt: current
         )
     }
 
     private func loginError(_ code: Int, _ root: JSON) -> SchoolError {
         // 只有 60061 才是要验证码；密码错误时服务器也会顺手带一张图。
         if code == 60061 { return .captchaRequired(root["data"]["image"].string ?? "") }
-        if let message = root["errmsg"].string { return .rejected(message) }
+        let wrongPassword = SchoolError.rejected("学号或密码不对，请重新输入")
+        if let message = root["errmsg"].string { return code == 94003 && !message.contains("密码") ? wrongPassword : .rejected(message) }
         switch code {
-        case 94003, 401: return .rejected("学号或密码不对，请重新输入")
+        case 94003, 401: return wrongPassword
         case 404: return .unavailable("学校服务器暂时不可用，请稍后再试")
         default: return .rejected("登录失败（错误码 \(code)）")
         }
@@ -207,10 +227,10 @@ actor SchoolClient {
     }
 
     /// skey 用到一半就换新的。换不到时继续用旧的，由后面的请求判断是否失效。
-    func renewKeyIfNeeded() async {
+    func renewKeyIfNeeded(before next: Date? = nil) async {
         takeNewerSession()
         if let keyRenewal { return await keyRenewal.value }
-        guard let session, session.skeyRefreshDue(at: now()) else { return }
+        guard let session, session.skeyRefreshDue(at: now(), before: next) else { return }
         let task = Task { await renewKey() }
         keyRenewal = task
         await task.value
@@ -219,10 +239,10 @@ actor SchoolClient {
 
     /// 应用和小组件共用一份会话，对方续过期就用新的。
     private func takeNewerSession() {
-        guard let session, let saved = store.loadSession(), saved.studentNumber == session.studentNumber,
-              saved.skeySavedAt > session.skeySavedAt
-                || (saved.ticketsSavedAt ?? .distantPast) > (session.ticketsSavedAt ?? .distantPast) else { return }
-        self.session = saved
+        guard let session, let saved = store.loadSession() else { return }
+        let merged = session.merging(saved)
+        guard merged != session else { return }
+        self.session = merged
         rebuildCookies()
     }
 
@@ -237,10 +257,10 @@ actor SchoolClient {
     }
 
     /// 保证统一认证票据可用。返回 false 表示只能重新登录。
-    private func renewTickets(force: Bool) async -> Bool {
+    private func renewTickets(force: Bool, before next: Date? = nil) async -> Bool {
         guard let session else { return false }
         if !force {
-            if !session.ticketRefreshDue(at: now()) { return true }
+            if !session.ticketRefreshDue(at: now(), before: next) { return true }
             if now() < renewalPausedUntil { return false }
         }
         if let renewal { return await renewal.value }
@@ -253,6 +273,7 @@ actor SchoolClient {
     }
 
     private func performRenewal() async -> Bool {
+        if takeNewerTickets() { return true }
         if let session, let tickets = session.tickets, let token = session.renewToken,
            let root = try? await signedCall([
                ("m", "user"), ("a", "checkCasService"), ("tgtinfo", tickets), ("pword", token),
@@ -267,7 +288,15 @@ actor SchoolClient {
             adopt(updated)
             return true
         }
+        // 续票令牌可能刚被另一边用掉了，那就有现成的新票。
+        if takeNewerTickets() { return true }
         return await signInAgain()
+    }
+
+    private func takeNewerTickets() -> Bool {
+        let before = session?.ticketsSavedAt
+        takeNewerSession()
+        return session?.ticketsSavedAt != before
     }
 
     /// 用户允许保存密码时，凭据失效后静默重登一次。
@@ -280,17 +309,31 @@ actor SchoolClient {
     }
 
     private func performSilentSignIn() async -> Bool {
-        guard let saved = store.loadCredentials() else { return false }
+        // 应用或另一个小组件刚登录过，直接用它的。
+        let before = session?.signedInAt
+        takeNewerSession()
+        if session?.signedInAt != before { return true }
+        guard var saved = store.loadCredentials(), saved.canTry(at: now()) else { return false }
         do {
-            adopt(try await requestLogin(studentNumber: saved.studentNumber, password: saved.password, captcha: ""))
+            let fresh = try await requestLogin(studentNumber: saved.studentNumber, password: saved.password, captcha: "", clientID: saved.clientID)
+            // 等回应的时候用户可能退出了登录。
+            guard session != nil else { return false }
+            adopt(fresh, isNew: true)
+            guard saved.refusals != nil else { return true }
+            saved.resume()
+            store.saveCredentials(saved)
             return true
-        } catch SchoolError.rejected {
+        } catch SchoolError.rejected(let message) where message.contains("密码") {
             // 密码已经不对了（比如改过密码），删掉它，避免反复试错把账号锁住。
             store.saveCredentials(nil)
-            return false
+        } catch SchoolError.rejected, SchoolError.captchaRequired {
+            guard session != nil else { return false }
+            saved.pause(at: now())
+            store.saveCredentials(saved)
         } catch {
-            return false
+            // 没网或学校服务器出错，和密码无关，下次再试。
         }
+        return false
     }
 
     /// 打开学校网页或读教务数据前调用。续不上时旧票据可能还有效，所以不报错。
@@ -300,6 +343,17 @@ actor SchoolClient {
     }
 
     func forceRenewal() async -> Bool { await renewTickets(force: true) }
+
+    /// 小组件每次更新前调用，在后台把登录状态一直续下去。`next` 是下次更新的时间。
+    func keepAlive(until next: Date) async {
+        await renewKeyIfNeeded(before: next)
+        _ = await renewTickets(force: false, before: next)
+    }
+
+    /// 能不能在登录过期后自己重新登录。
+    nonisolated static func canSignInAgain(_ store: CredentialStore, at now: Date) -> Bool {
+        store.loadCredentials()?.canTry(at: now) == true
+    }
 
     // MARK: 课表
 

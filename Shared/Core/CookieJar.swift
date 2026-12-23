@@ -70,6 +70,8 @@ struct CookieJar: Sendable {
 
     mutating func removeAll() { cookies.removeAll() }
 
+    mutating func keep(_ isKept: (StoredCookie) -> Bool) { cookies.removeAll { !isKept($0) } }
+
     /// 同名 Cookie 只发路径最具体的那一份。
     func header(for url: URL, now: Date = Date()) -> String? {
         guard let host = url.host?.lowercased() else { return nil }

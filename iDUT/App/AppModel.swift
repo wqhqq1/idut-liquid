@@ -1,6 +1,7 @@
 import Observation
 import SwiftUI
 import UIKit
+import WebKit
 import WidgetKit
 
 enum AppTab: String, Hashable {
@@ -41,6 +42,14 @@ struct WebRoute: Identifiable, Equatable {
     var recorder: PageRecorder?
     /// 不打开地址，直接显示这段网页。银行付款用。
     var page: String?
+    /// 上面那段网页算是哪个地址的。
+    var pageAddress = SchoolClient.rechargePage
+
+    /// 演示用：停在登录页，换好登录状态以后打开另一页。
+    static let expiredLogin = WebRoute(
+        title: "登录过期演示", url: "data:text/html;charset=utf-8,<meta name=viewport content='width=device-width'><h2>重新登录好了</h2>",
+        page: "<meta name=viewport content='width=device-width'><h2>统一身份认证</h2>", pageAddress: "https://sso.dlut.edu.cn/cas/login"
+    )
 
     static func == (left: WebRoute, right: WebRoute) -> Bool { left.id == right.id }
 }
@@ -119,6 +128,7 @@ final class AppModel {
         if let start = defaults.string(forKey: Preference.startTab).flatMap(AppTab.init) { tab = start }
         if let page = defaults.string(forKey: Preference.startPage).flatMap(HomePage.init) { homePath = [page] }
         isSigningIn = defaults.bool(forKey: Preference.startSignIn)
+        if defaults.bool(forKey: Preference.startExpiredWeb) { web = .expiredLogin }
         if defaults.bool(forKey: Preference.demo) {
             enterDemo()
         } else if let session = store.loadSession() {
@@ -468,7 +478,7 @@ final class AppModel {
                 return try await ExamReader().read(now: AppClock.now)
             } catch SchoolError.needLogin(let message) {
                 guard await client.forceRenewal() else { throw SchoolError.needLogin(message) }
-                await WebSession.push(await client.webCookies())
+                await prepareWeb()
                 return try await ExamReader().read(now: AppClock.now)
             }
         }
@@ -967,8 +977,33 @@ final class AppModel {
     /// 网页加载前调用：续期登录状态，再交给网页。
     func prepareWeb() async {
         await client.prepareForWeb()
-        await WebSession.push(await client.webCookies())
+        let login = await client.session?.stamp
+        if WebSession.isStale(for: login) {
+            await client.dropWebLeftovers()
+            WebSession.reset()
+        }
+        await WebSession.push(await client.webCookies(), for: login)
     }
+
+    /// 回到应用时先把登录状态续好，打开网页就不用等。
+    func renewLoginIfNeeded() async {
+        guard mode == .signedIn, isRestored else { return }
+        await client.prepareForWeb()
+    }
+
+    /// 网页停在了登录页：换一份新的登录状态给它。返回接下来该打开的地址，换不到时为空。
+    func renewLogin(of web: WKWebView, for route: WebRoute, byPassword: Bool) async -> String? {
+        if mode == .demo { return route.page == nil ? nil : route.url }
+        guard mode == .signedIn else { return nil }
+        let isRenewed = byPassword ? await client.signInAgain() : await client.forceRenewal()
+        guard isRenewed, let session = await client.session else { return nil }
+        await client.dropWebLeftovers()
+        await WebSession.refill(web, with: await client.webCookies(), for: session.stamp)
+        return route.service?.signedURL(verify: session.verify) ?? route.url
+    }
+
+    /// 有没有存着密码，登录过期时能自己重新登录。
+    var canSignInAgain: Bool { mode == .demo || SchoolClient.canSignInAgain(store, at: .now) }
 
     /// 准备好登录状态，返回真正要打开的地址。
     func address(for route: WebRoute) async -> String {
@@ -978,7 +1013,7 @@ final class AppModel {
     }
 
     /// 网页关闭后调用：网页里新产生的登录状态给原生请求接着用。
-    func finishWeb() async {
-        await client.absorb(await WebSession.pull())
+    func finishWeb(_ web: WKWebView) async {
+        await client.absorb(await WebSession.pull(from: web))
     }
 }

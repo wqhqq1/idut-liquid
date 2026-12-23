@@ -3,7 +3,7 @@ import Security
 
 /// 登录凭据只存在本机钥匙串：不进 iCloud，不进备份，也不写进普通文件。
 ///
-/// 登录会话放在应用和小组件共用的分组里，小组件才能自己更新余额。密码只有应用会读写。
+/// 登录会话和密码放在应用和小组件共用的分组里，小组件才能自己更新，登录过期时也能自己重新登录。
 /// 钥匙串写不进去时（个别预览环境会这样）只留在内存里，关掉应用就没了。
 final class KeychainStore: CredentialStore, @unchecked Sendable {
     enum Owner { case app, widget }
@@ -57,14 +57,21 @@ final class KeychainStore: CredentialStore, @unchecked Sendable {
     // MARK: 密码
 
     func loadCredentials() -> Credentials? {
-        guard owner == .app else { return nil }
-        return (read("credentials", group: nil) ?? lock.withLock { fallback["credentials"] }).flatMap(decode)
+        if let group = SharedStore.group, let data = read("credentials", group: group) { return decode(data) }
+        guard owner == .app, let data = read("credentials", group: nil) ?? lock.withLock({ fallback["credentials"] }) else { return nil }
+        let credentials: Credentials? = decode(data)
+        // 旧版本只存在应用自己的分组里，读到就搬过去，小组件才能用。
+        if credentials != nil, SharedStore.group != nil { saveCredentials(credentials) }
+        return credentials
     }
 
+    /// 小组件只能改已经存着的，或者在密码不对时删掉它。
     func saveCredentials(_ credentials: Credentials?) {
+        guard let credentials, let data = try? JSONEncoder().encode(credentials) else { return remove("credentials") }
+        if let group = SharedStore.group, update("credentials", data, group: group) || owner == .widget { return }
         guard owner == .app else { return }
         remove("credentials")
-        guard let credentials, let data = try? JSONEncoder().encode(credentials) else { return }
+        if let group = SharedStore.group, add("credentials", data, group: group) { return }
         if !add("credentials", data, group: nil) { lock.withLock { fallback["credentials"] = data } }
     }
 

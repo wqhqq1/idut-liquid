@@ -112,6 +112,7 @@ private struct WidgetReadStatus: View {
     @State private var sources = [ReloadLog.Source.balance]
     @State private var records: [ReloadLog.Source: ReloadLog.Record] = [:]
     @State private var canRead = true
+    @State private var canSignIn = true
 
     var body: some View {
         ForEach(sources, id: \.self) { source in
@@ -125,6 +126,10 @@ private struct WidgetReadStatus: View {
                 }
             }
         }
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent("登录过期时", value: canSignIn ? "自动重新登录" : "要手动登录")
+            if !canSignIn { Text("登录时打开“记住密码”，应用和小组件就能自己重新登录。").font(.footnote).foregroundStyle(.secondary) }
+        }
         .onAppear(perform: read)
         // 停在这一页切出去再回来，数字也要跟着变。
         .onChange(of: scenePhase) { _, phase in if phase == .active { read() } }
@@ -135,6 +140,7 @@ private struct WidgetReadStatus: View {
         sources = ReloadLog.Source.allCases.filter { $0 == .balance || log.isPlaced($0) }
         records = Dictionary(uniqueKeysWithValues: sources.map { ($0, log.record($0)) })
         canRead = model.mode == .demo || KeychainStore(.widget).loadSession() != nil
+        canSignIn = model.canSignInAgain
     }
 
     private func summary(_ record: ReloadLog.Record) -> String {
@@ -151,8 +157,8 @@ struct AboutView: View {
                 Text("这是个人自用的非官方客户端，与大连理工大学没有隶属关系。数据都来自学校自己的系统，学校改接口后可能会失效。")
             }
             Section("账号安全") {
-                Text("密码加密后只发给学校的登录接口。选了“记住密码”时，密码存在这台设备的钥匙串里，不会同步，也不会备份。")
-                Text("登录凭据也只存在钥匙串里，余额小组件用它来自己更新，但读不到密码。学校网页的登录状态只留在内存中，关掉应用就没了。体育平台的凭据例外，也存在钥匙串里，好让小组件更新次数。")
+                Text("密码加密后只发给学校的登录接口。选了“记住密码”时，密码存在这台设备的钥匙串里，不会同步，也不会备份，应用和小组件用它在登录过期后自动重新登录。")
+                Text("登录凭据也只存在钥匙串里，小组件用它来自己更新。学校网页的登录状态只留在内存中，关掉应用就没了。体育平台的凭据例外，也存在钥匙串里，好让小组件更新次数。")
             }
             Section("来源与许可") {
                 Text("登录、课表、考试、余额、服务列表和体育平台的接口逻辑移植自 zhchmmx 的 my-dut，以 GPL-3.0 许可发布，所以本应用同样遵循 GPL-3.0。以后如果把它发给别人，要一并提供源代码。")

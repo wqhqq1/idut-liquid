@@ -20,6 +20,8 @@ enum Preference {
     static let startTab = "startTab"
     static let startPage = "startPage"
     static let startSignIn = "startSignIn"
+    /// 打开一个假的登录页，用来检查登录过期后会不会自己换新再打开。
+    static let startExpiredWeb = "startExpiredWeb"
     static let startWaterCode = "startWaterCode"
     /// panel 展开筛选，range 直接筛出上周。
     static let startTradeFilter = "startTradeFilter"

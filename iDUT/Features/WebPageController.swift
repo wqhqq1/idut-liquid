@@ -15,7 +15,22 @@ final class WebPageController: NSObject {
     private(set) var url: URL?
     private(set) var problem: String?
     private(set) var agent: WebAgent
+    /// 登录过期了，正在换新的登录状态。
+    private(set) var isRenewing = false
     var notice: String?
+
+    /// 换一份新的登录状态给网页，由外面接上。返回换好以后该打开的地址。
+    @ObservationIgnored var renewLogin: (@MainActor (WKWebView, _ byPassword: Bool) async -> String?)?
+    @ObservationIgnored private var renewals = 0
+    @ObservationIgnored private var renewedAt = Date.distantPast
+    /// 登录好以后还要接着打开的地址。
+    @ObservationIgnored private var nextStops: [String] = []
+    /// 显示过几页，用来等新的一页出来。
+    @ObservationIgnored private var commits = 0
+    /// 学校网页说没有权限看这一页，多半是登录过期了。
+    @ObservationIgnored private var isRefused = false
+    /// 用户自己在网页里点了退出，就不替他登录回来。
+    @ObservationIgnored private var hasSignedOut = false
 
     @ObservationIgnored let web: WKWebView
     @ObservationIgnored private let route: WebRoute
@@ -65,7 +80,7 @@ final class WebPageController: NSObject {
         self.address = address
         if let page = route.page {
             // 银行付款的中转网页，打开后自己提交。
-            web.loadHTMLString(page, baseURL: URL(string: SchoolClient.rechargePage))
+            web.loadHTMLString(page, baseURL: URL(string: route.pageAddress))
             return
         }
         guard let url = URL(string: address) else {
@@ -92,7 +107,60 @@ final class WebPageController: NSObject {
     func close() {
         web.stopLoading()
         observers = []
+        renewLogin = nil
         web.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    // MARK: 登录过期
+
+    /// 登录状态有效时，登录页会马上自己跳走，停在上面就是过期了。
+    private func checkLogin() async {
+        let isRefused = isRefused
+        guard let stopped = web.url, isRefused || LoginPage.matches(stopped) else { return continueToNextStop() }
+        guard renewLogin != nil, !isRenewing, !hasSignedOut else { return }
+        try? await Task.sleep(for: .seconds(2))
+        guard !isRenewing, !web.isLoading, web.url == stopped else { return }
+        if Date.now.timeIntervalSince(renewedAt) > 600 { renewals = 0 }
+        // 刚换过还说没有权限，那就是真的不让看，照实显示。
+        if isRefused, renewals > 0 { return }
+        isRenewing = true
+        await renew(from: stopped)
+        isRenewing = false
+    }
+
+    /// 先续期，还不行就用保存的密码登录，各试一次，不来回折腾。
+    private func renew(from stopped: URL) async {
+        while renewals < 2, let renewLogin {
+            let address = await renewLogin(web, renewals > 0)
+            renewals += 1
+            renewedAt = .now
+            guard let address else {
+                renewals = 2
+                break
+            }
+            recorder?.note("登录过期", "已经换新，重新打开")
+            self.address = address
+            nextStops = LoginPage.way(from: stopped, to: address)
+            let start = commits, goal = commits + nextStops.count
+            continueToNextStop()
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(250))
+                if web.isLoading || commits == start { continue }
+                if commits >= goal || isAtLogin { break }
+            }
+            guard isAtLogin else { return }
+            // 统一认证有时先露一下登录页再跳走。
+            try? await Task.sleep(for: .seconds(1.5))
+            guard isAtLogin, !web.isLoading else { return }
+        }
+        notice = "登录过期了，请在这一页里登录，或到“我的”里重新登录"
+    }
+
+    private var isAtLogin: Bool { web.url.map(LoginPage.matches) ?? false }
+
+    private func continueToNextStop() {
+        guard !nextStops.isEmpty, let url = URL(string: nextStops.removeFirst()) else { return }
+        web.load(URLRequest(url: url))
     }
 
     // MARK: 玉兰卡子页面
@@ -207,6 +275,7 @@ extension WebPageController: WKNavigationDelegate {
         let inside: Set<String> = ["http", "https", "about", "data", "blob", "javascript"]
         if navigationAction.targetFrame?.isMainFrame ?? true, let url = navigationAction.request.url {
             recorder?.note("跳转", "\(navigationAction.request.httpMethod ?? "GET") \(url.absoluteString)")
+            if url.path.lowercased().contains("logout") { hasSignedOut = true }
         }
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(), !inside.contains(scheme) else {
             return decisionHandler(.allow)
@@ -218,15 +287,28 @@ extension WebPageController: WKNavigationDelegate {
         }
     }
 
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+    ) {
+        if navigationResponse.isForMainFrame {
+            let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+            isRefused = (status == 401 || status == 403) && navigationResponse.response.url?.host?.hasSuffix(".dlut.edu.cn") == true
+        }
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel)
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         problem = nil
         hasContent = true
+        commits += 1
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         recorder?.note("页面打开", web.url?.absoluteString ?? "")
         web.evaluateJavaScript("window.Whistle && Whistle.__onReady && Whistle.__onReady();", completionHandler: nil)
         Task { await findCardPage() }
+        Task { await checkLogin() }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {

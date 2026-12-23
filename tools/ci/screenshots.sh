@@ -41,10 +41,13 @@ prepare() { # 设备
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  WAIT=3 shot "$phone" 60-login-page 09:20 -demo YES -startExpiredWeb YES
+  WAIT=9 shot "$phone" 61-login-renewed 09:20 -demo YES -startExpiredWeb YES
+  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
+  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
   shot "$phone" 59-buttons-balance 09:20 -demo YES -startPage widgets -startWidgetButtons balance
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 53-network 09:20 -demo YES -startPage network
   shot "$phone" 54-home-bottom 09:20 -demo YES -startAtBottom YES
   shot "$phone" 55-home-cards 09:20 -demo YES -startPage homeCards
@@ -58,7 +61,6 @@ phone_shots() {
   shot "$phone" 52-net-dark 20:10 -demo YES -startSheet network -startExpanded YES -appearance dark
   shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
   shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
-  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
   shot "$phone" 01-welcome 17:30
   shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
   shot "$phone" 37-recharge-full 09:20 -demo YES -startSheet recharge -startExpanded YES

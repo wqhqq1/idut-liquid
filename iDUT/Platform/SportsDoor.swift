@@ -108,7 +108,7 @@ final class SportsDoor: NSObject {
 
     private func pass(_ base: String, _ headers: [String: String], _ userID: String) async -> SportsPass {
         var jar = CookieJar()
-        for cookie in await WebSession.pull() { jar.store(cookie) }
+        for cookie in await WebSession.pull(from: web) { jar.store(cookie) }
         return SportsPass(base: base, headers: headers, userID: userID, cookie: URL(string: base).flatMap { jar.header(for: $0) } ?? "")
     }
 

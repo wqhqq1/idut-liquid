@@ -16,12 +16,19 @@ struct SchoolSession: Codable, Equatable, Sendable {
     var studentNumber: String
     var identity: String?
     var userID: String?
-
-    var skeyRefreshDue: Bool { skeyRefreshDue(at: Date()) }
+    /// 用密码登录的时间，续期不会改它。旧版本存下来的会话里没有。
+    var signedInAt: Date?
 
     /// 过了有效期的一半就续，和官方客户端一致。
-    func skeyRefreshDue(at now: Date) -> Bool {
-        now.timeIntervalSince(skeySavedAt) >= Double(max(skeyHours, 1)) * 3600 / 2
+    ///
+    /// 撑不到 `next`（下次有机会续的时间）的也要提前续。小组件夜里不更新，不这样做过一夜就失效了。
+    func skeyRefreshDue(at now: Date, before next: Date? = nil) -> Bool {
+        Self.isDue(savedAt: skeySavedAt, lifetime: Double(max(skeyHours, 1)) * 3600, now: now, next: next)
+    }
+
+    private static func isDue(savedAt: Date, lifetime: TimeInterval, now: Date, next: Date?) -> Bool {
+        if now.timeIntervalSince(savedAt) >= lifetime / 2 { return true }
+        return next.map { savedAt + lifetime < $0 + 1200 } ?? false
     }
 
     var ticketLifetime: TimeInterval {
@@ -29,9 +36,34 @@ struct SchoolSession: Codable, Equatable, Sendable {
         return seconds
     }
 
-    func ticketRefreshDue(at now: Date) -> Bool {
+    func ticketRefreshDue(at now: Date, before next: Date? = nil) -> Bool {
         guard let savedAt = ticketsSavedAt, !ticketItems.isEmpty else { return true }
-        return now.timeIntervalSince(savedAt) > ticketLifetime / 2
+        return Self.isDue(savedAt: savedAt, lifetime: ticketLifetime, now: now, next: next)
+    }
+
+    /// 登录状态换没换过，看这几个时间就知道。
+    struct Stamp: Equatable, Sendable {
+        var signedInAt: Date?
+        var skeySavedAt: Date
+        var ticketsSavedAt: Date?
+    }
+
+    var stamp: Stamp { Stamp(signedInAt: signedInAt, skeySavedAt: skeySavedAt, ticketsSavedAt: ticketsSavedAt) }
+
+    /// 应用和小组件会各自续期，一边续了 skey，另一边续了票据。合起来取各自新的那份，免得互相盖掉。
+    func merging(_ other: SchoolSession) -> SchoolSession {
+        guard other.studentNumber == studentNumber else { return self }
+        // 重新登录过的整份都是新的，不和以前的混着用。
+        let (mine, theirs) = (signedInAt ?? .distantPast, other.signedInAt ?? .distantPast)
+        guard mine == theirs else { return mine > theirs ? self : other }
+        var merged = self
+        if other.skeySavedAt > skeySavedAt {
+            (merged.skey, merged.skeySavedAt, merged.skeyHours) = (other.skey, other.skeySavedAt, other.skeyHours)
+        }
+        if (other.ticketsSavedAt ?? .distantPast) > (ticketsSavedAt ?? .distantPast) {
+            (merged.tickets, merged.ticketsSavedAt, merged.renewToken) = (other.tickets, other.ticketsSavedAt, other.renewToken)
+        }
+        return merged
     }
 
     var ticketItems: [JSON] {
@@ -87,4 +119,20 @@ protocol CredentialStore: Sendable {
 struct Credentials: Codable, Equatable, Sendable {
     var studentNumber: String
     var password: String
+    /// 学校用它认设备，小组件登录时要和应用用同一个。
+    var clientID: String?
+    /// 学校连着几次没让自动登录通过，例如要验证码。
+    var refusals: Int?
+    var pausedUntil: Date?
+
+    func canTry(at now: Date) -> Bool { now >= pausedUntil ?? .distantPast }
+
+    /// 小组件一天要更新几十次，不停下来会把账号试到锁住。第一次停一小时，之后翻倍，最多半天。
+    mutating func pause(at now: Date) {
+        let count = (refusals ?? 0) + 1
+        refusals = count
+        pausedUntil = now + 3600 * min(12, pow(2, Double(min(count, 5) - 1)))
+    }
+
+    mutating func resume() { (refusals, pausedUntil) = (nil, nil) }
 }

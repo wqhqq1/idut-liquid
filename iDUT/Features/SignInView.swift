@@ -89,7 +89,7 @@ struct SignInView: View {
                 Section {
                     Toggle("记住密码", isOn: $remembers)
                 } footer: {
-                    Text("存在这台设备的钥匙串里，登录状态失效时用它自动重新登录。关掉后，失效时要手动输入。")
+                    Text("存在这台设备的钥匙串里，登录过期时应用和小组件用它自动重新登录。关掉后，过期时要手动输入。")
                 }
                 Section {
                     Button(action: submit) {

@@ -49,8 +49,25 @@ actor BalanceFeed {
     }
 }
 
+/// 几个小组件常常同时来更新，登录状态让它们排着队续，后面的直接用前面续好的。
+private actor LoginKeeper {
+    static let shared = LoginKeeper()
+
+    private var last: Task<Void, Never>?
+
+    func keep(_ client: SchoolClient) async {
+        let previous = last
+        let task = Task {
+            await previous?.value
+            await client.keepAlive(until: WidgetSnapshot.nextRefresh(after: .now))
+        }
+        last = task
+        await task.value
+    }
+}
+
 extension SchoolClient {
-    /// 小组件里用的，登录会话来自共享的钥匙串。没登录时为空。
+    /// 小组件里用的，登录会话来自共享的钥匙串，快过期时顺便续好。没登录时为空。
     static func forWidget(_ store: KeychainStore) async -> SchoolClient? {
         guard store.loadSession() != nil else { return nil }
         let device = await MainActor.run {
@@ -61,6 +78,7 @@ extension SchoolClient {
             transport: URLSessionTransport(timeout: 10), store: store, encryptor: SchoolEncryptor(), device: device, cardCipher: CardCipher()
         )
         _ = await client.restore()
+        await LoginKeeper.shared.keep(client)
         return client
     }
 }

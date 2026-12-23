@@ -32,7 +32,9 @@ struct RootView: View {
             model.run(id)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refreshMoneyIfStale() } }
+            guard phase == .active else { return }
+            Task { await model.renewLoginIfNeeded() }
+            Task { await model.refreshMoneyIfStale() }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.askForNotices() } }
