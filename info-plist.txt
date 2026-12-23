@@ -1,0 +1,100 @@
+{
+  "BuildMachineOSBuild" => "25G342"
+  "CFBundleDevelopmentRegion" => "zh-Hans"
+  "CFBundleDisplayName" => "i大工"
+  "CFBundleExecutable" => "iDUT"
+  "CFBundleIcons" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIcons~ipad" => {
+    "CFBundlePrimaryIcon" => {
+      "CFBundleIconFiles" => [
+        0 => "AppIcon60x60"
+        1 => "AppIcon76x76"
+      ]
+      "CFBundleIconName" => "AppIcon"
+    }
+  }
+  "CFBundleIdentifier" => "local.idut.liquid"
+  "CFBundleInfoDictionaryVersion" => "6.0"
+  "CFBundleLocalizations" => [
+    0 => "zh-Hans"
+  ]
+  "CFBundleName" => "iDUT"
+  "CFBundlePackageType" => "APPL"
+  "CFBundleShortVersionString" => "0.8.12"
+  "CFBundleSupportedPlatforms" => [
+    0 => "iPhoneSimulator"
+  ]
+  "CFBundleURLTypes" => [
+    0 => {
+      "CFBundleURLName" => "local.idut.liquid"
+      "CFBundleURLSchemes" => [
+        0 => "idut"
+        1 => "card.m.dlut.edu.cn"
+      ]
+    }
+  ]
+  "CFBundleVersion" => "34"
+  "DTCompiler" => "com.apple.compilers.llvm.clang.1_0"
+  "DTPlatformBuild" => "23F81a"
+  "DTPlatformName" => "iphonesimulator"
+  "DTPlatformVersion" => "26.5"
+  "DTSDKBuild" => "23F81a"
+  "DTSDKName" => "iphonesimulator26.5"
+  "DTXcode" => "2660"
+  "DTXcodeBuild" => "17F113"
+  "ITSAppUsesNonExemptEncryption" => false
+  "LSApplicationCategoryType" => "public.app-category.education"
+  "LSRequiresIPhoneOS" => true
+  "MinimumOSVersion" => "26.0"
+  "NSAccentColorName" => "AccentColor"
+  "NSAppTransportSecurity" => {
+    "NSAllowsArbitraryLoadsInWebContent" => true
+    "NSExceptionDomains" => {
+      "202.118.65.138" => {
+        "NSExceptionAllowsInsecureHTTPLoads" => true
+      }
+      "dlut.edu.cn" => {
+        "NSExceptionAllowsInsecureHTTPLoads" => true
+        "NSIncludesSubdomains" => true
+      }
+    }
+  }
+  "NSCameraUsageDescription" => "学校网页需要拍照或扫码时使用"
+  "NSFaceIDUsageDescription" => "用玉兰卡付网费前，确认是你本人"
+  "NSLocationWhenInUseUsageDescription" => "校园地图等网页需要显示你的位置时使用"
+  "NSMicrophoneUsageDescription" => "学校网页需要录制视频时使用"
+  "NSPhotoLibraryAddUsageDescription" => "把网页里的图片存到相册时使用"
+  "NSSupportsLiveActivities" => true
+  "UIApplicationSceneManifest" => {
+    "UIApplicationSupportsMultipleScenes" => true
+    "UISceneConfigurations" => {
+    }
+  }
+  "UIApplicationSupportsIndirectInputEvents" => true
+  "UIDeviceFamily" => [
+    0 => 1
+    1 => 2
+  ]
+  "UILaunchScreen" => {
+    "UILaunchScreen" => {
+    }
+  }
+  "UISupportedInterfaceOrientations~ipad" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationPortraitUpsideDown"
+    2 => "UIInterfaceOrientationLandscapeLeft"
+    3 => "UIInterfaceOrientationLandscapeRight"
+  ]
+  "UISupportedInterfaceOrientations~iphone" => [
+    0 => "UIInterfaceOrientationPortrait"
+    1 => "UIInterfaceOrientationLandscapeLeft"
+    2 => "UIInterfaceOrientationLandscapeRight"
+  ]
+}
