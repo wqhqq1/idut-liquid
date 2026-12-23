@@ -2,8 +2,9 @@ import Foundation
 
 /// 上次读到的课表、考试等内容，让应用一打开就有东西看。
 /// 不含任何凭据，设备锁屏时由系统加密，退出登录会全部删掉。
+/// 课表例外，开机解锁过一次就能读：锁着屏时系统也会叫醒应用，要靠它往后排课前上岛。小组件那份课表也是这样存的。
 struct LocalCache: Sendable {
-    enum Key: String, CaseIterable, Sendable { case timetable, exams, balance, services, trades, waterCode, sports, sportsHistory, network, usage }
+    enum Key: String, CaseIterable, Sendable { case timetable, ownCourses, exams, balance, services, trades, waterCode, sports, sportsHistory, network, usage }
 
     struct Entry<Value: Codable>: Codable {
         var savedAt: Date
@@ -26,7 +27,16 @@ struct LocalCache: Sendable {
 
     func save<Value: Codable>(_ value: Value, _ key: Key, at date: Date) {
         guard let file = file(key), let data = try? JSONEncoder().encode(Entry(savedAt: date, value: value)) else { return }
-        try? data.write(to: file, options: [.atomic, .completeFileProtection])
+        let isTimetable = key == .timetable || key == .ownCourses
+        try? data.write(to: file, options: [.atomic, isTimetable ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection])
+    }
+
+    /// 文件在，但现在读不了，说明手机正锁着。
+    var isLocked: Bool {
+        Key.allCases.contains { key in
+            guard let file = file(key), FileManager.default.fileExists(atPath: file.path) else { return false }
+            return (try? Data(contentsOf: file)) == nil
+        }
     }
 
     func clear() {

@@ -12,6 +12,10 @@ enum DemoData {
 
     static func timetable(now: Date) -> Timetable { SampleData.timetable(now: now) }
 
+    static let ownCourse = OwnCourse(
+        name: "羽毛球训练", teachers: "", weeks: Array(1...18), times: [.init(weekday: 4, startUnit: 9, endUnit: 10, room: "体育馆 2 号场")], semesterName: "演示学期"
+    )
+
     static func exams(now: Date) -> ExamBoard {
         func exam(_ name: String, day: Int, _ hour: Int, _ minute: Int, length: Int, _ place: String, _ seat: String) -> Exam {
             let calendar = SchoolCalendar.calendar

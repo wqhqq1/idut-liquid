@@ -52,6 +52,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     func keepingNewer(from other: WidgetSnapshot) -> WidgetSnapshot {
         guard !isDemo, !other.isDemo else { return self }
         var merged = self
+        // 锁屏时应用读不到自己的缓存，不能把小组件里的课表冲掉。
+        if timetable == nil { merged.timetable = other.timetable }
         if let date = other.balanceReadAt, date > balanceReadAt ?? .distantPast { (merged.balance, merged.balanceReadAt) = (other.balance, date) }
         if let spending = other.spending, spending.readAt > self.spending?.readAt ?? .distantPast { merged.spending = spending }
         if let sports = other.sports, sports.readAt > self.sports?.readAt ?? .distantPast { merged.sports = sports }

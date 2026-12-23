@@ -10,7 +10,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, network, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
+    case exams, card, network, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
 }
 
 /// 从哪里都能弹出来的页面。
@@ -64,6 +64,8 @@ final class AppModel {
     private(set) var studentNumber = ""
 
     private(set) var timetable = Loadable<Timetable>()
+    /// 自己加的课。
+    private(set) var ownCourses: [OwnCourse] = []
     private(set) var exams = Loadable<ExamBoard>()
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
@@ -76,6 +78,11 @@ final class AppModel {
     private(set) var sports = Loadable<SportsCount>()
     private(set) var pinned: [String] = []
     private(set) var remindsExams = true
+    /// 课前自动上灵动岛，提前几分钟。
+    private(set) var showsClassIsland = true
+    private(set) var classIslandMinutes = ClassAlert.usual
+    /// 系统里已经排好的课，设置页显示用。
+    private(set) var islandWaiting: [ClassAlert] = []
     private(set) var examReminders = ExamReminder.usual
     private var actionIDs: [ActionPlace: [String]] = [:]
     private(set) var homeCards = HomeCard.allCases
@@ -100,6 +107,7 @@ final class AppModel {
     @ObservationIgnored private let store = KeychainStore(.app)
     /// 提醒一批一批地排，后面的等前面的排完。
     @ObservationIgnored private var alarms: Task<Void, Never>?
+    @ObservationIgnored private var islands: Task<Void, Never>?
     /// 上一次借网页登录体育平台的时间。
     @ObservationIgnored private var sportsEnteredAt = Date.distantPast
     @ObservationIgnored private var sportsAttempt: SportsAttempt?
@@ -107,6 +115,7 @@ final class AppModel {
     @ObservationIgnored private var readsSportsQuickly = false
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var missesCache = false
     @ObservationIgnored private let cache = LocalCache()
     @ObservationIgnored private let shared = SharedStore()
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -122,6 +131,8 @@ final class AppModel {
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
         homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
+        showsClassIsland = defaults.object(forKey: Preference.showsClassIsland) as? Bool ?? true
+        classIslandMinutes = defaults.object(forKey: Preference.classIslandMinutes) as? Int ?? ClassAlert.usual
         remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
         if let minutes = defaults.array(forKey: Preference.examReminders) as? [Int] { examReminders = minutes.map { ExamReminder(minutes: $0) } }
         sheet = defaults.string(forKey: Preference.startSheet).flatMap(AppSheet.init)
@@ -142,12 +153,14 @@ final class AppModel {
 
     func start() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
+        if let trial = defaults.string(forKey: Preference.startClassTrial) { try? await ClassIsland.test(startsNow: trial == "now") }
         if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
         await restoreSession()
         updateIconMenu()
         guard mode == .signedIn, !hasStarted else { return }
         hasStarted = true
         scheduleExamAlarms()
+        scheduleClassIsland()
         await refreshAll()
     }
 
@@ -159,6 +172,7 @@ final class AppModel {
     }
 
     func refreshBalanceFromWidget() async {
+        scheduleClassIsland()
         await restoreSession()
         await refreshMoney()
     }
@@ -215,6 +229,7 @@ final class AppModel {
         resetContent()
         mode = .signedOut
         scheduleExamAlarms()
+        scheduleClassIsland()
         updateIconMenu()
         reloadWidgets()
     }
@@ -225,6 +240,7 @@ final class AppModel {
         name = DemoData.name
         studentNumber = DemoData.studentNumber
         timetable = Loadable(value: DemoData.timetable(now: now), updatedAt: now)
+        ownCourses = [DemoData.ownCourse]
         exams = Loadable(value: DemoData.exams(now: now), updatedAt: now)
         balance = Loadable(value: DemoData.balance, updatedAt: now)
         services = Loadable(value: DemoData.services, updatedAt: now)
@@ -247,6 +263,7 @@ final class AppModel {
 
     private func resetContent() {
         timetable = Loadable()
+        ownCourses = []
         exams = Loadable()
         balance = Loadable()
         services = Loadable()
@@ -264,28 +281,37 @@ final class AppModel {
         tab = .home
     }
 
+    /// 已经有内容的不动，只补空着的。
     private func loadCache() {
-        func restore<Value: Codable>(_ key: LocalCache.Key, as type: Value.Type) -> Loadable<Value> {
-            guard let entry = cache.load(key, as: type) else { return Loadable() }
-            return Loadable(value: entry.value, updatedAt: entry.savedAt)
+        func restore<Value: Codable>(_ content: inout Loadable<Value>, _ key: LocalCache.Key) {
+            guard content.value == nil, let entry = cache.load(key, as: Value.self) else { return }
+            content.value = entry.value
+            content.updatedAt = entry.savedAt
         }
-        timetable = restore(.timetable, as: Timetable.self)
-        exams = restore(.exams, as: ExamBoard.self)
-        balance = restore(.balance, as: CardBalance.self)
-        services = restore(.services, as: [SchoolService].self)
-        trades = restore(.trades, as: TradeLog.self)
-        sports = restore(.sports, as: SportsCount.self)
-        network = restore(.network, as: NetworkFee.self)
-        usage = restore(.usage, as: NetworkUsage.self)
-        waterCode = cache.load(.waterCode, as: WaterCode.self)?.value
+        restore(&timetable, .timetable)
+        if ownCourses.isEmpty { ownCourses = cache.load(.ownCourses, as: [OwnCourse].self)?.value ?? [] }
+        restore(&exams, .exams)
+        restore(&balance, .balance)
+        restore(&services, .services)
+        restore(&trades, .trades)
+        restore(&sports, .sports)
+        restore(&network, .network)
+        restore(&usage, .usage)
+        if waterCode == nil { waterCode = cache.load(.waterCode, as: WaterCode.self)?.value }
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
+        missesCache = cache.isLocked
         publish()
+    }
+
+    /// 锁着屏被系统叫醒时读不到缓存，等真正打开应用再读一遍。
+    func loadMissedCache() {
+        if missesCache, mode == .signedIn { loadCache() }
     }
 
     /// 把课表、余额和当天支出交给小组件。
     func publish() {
         var snapshot = WidgetSnapshot(
-            timetable: timetable.value, balance: balance.value, balanceReadAt: balance.updatedAt,
+            timetable: schedule, balance: balance.value, balanceReadAt: balance.updatedAt,
             spending: trades.value?.spending, sports: sports.value, network: network.value, usage: usage.value, isDemo: mode == .demo, waterNotice: waterNotice,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance)
         )
@@ -321,7 +347,67 @@ final class AppModel {
     func refreshTimetable() async {
         let client = self.client
         await refresh(\.timetable, cacheKey: .timetable) { try await client.timetable() }
+        scheduleClassIsland()
     }
+
+    // MARK: 课前上岛
+
+    func setShowsClassIsland(_ isOn: Bool) {
+        showsClassIsland = isOn
+        defaults.set(isOn, forKey: Preference.showsClassIsland)
+        scheduleClassIsland()
+    }
+
+    func setClassIslandMinutes(_ minutes: Int) {
+        classIslandMinutes = minutes
+        defaults.set(minutes, forKey: Preference.classIslandMinutes)
+        scheduleClassIsland()
+    }
+
+    /// 接下来几天要上岛的课。
+    func upcomingClasses(now: Date) -> [ClassAlert] {
+        schedule.map { ClassAlert.upcoming(in: $0, minutesBefore: classIslandMinutes, now: now) } ?? []
+    }
+
+    /// 课表、设置或登录状态变了，或者每次打开应用，都重排一遍。系统一次只让排几节，要常常补。
+    func scheduleClassIsland() {
+        let earlier = islands
+        islands = Task {
+            await earlier?.value
+            // 演示和自动截图时不碰系统里的。
+            guard mode != .demo else { return }
+            // 课表还没读到时先不动，免得把排好的都取消了。
+            let isOff = mode == .signedOut || !showsClassIsland
+            guard isOff || schedule != nil else { return }
+            await ClassIsland.sync(isOff ? [] : upcomingClasses(now: .now))
+            islandWaiting = ClassIsland.waiting
+        }
+    }
+
+    // MARK: 自己加的课
+
+    /// 要显示的课表：学校的加上自己加的。
+    var schedule: Timetable? { timetable.value?.adding(ownCourses) }
+
+    func ownCourse(of meeting: CourseMeeting) -> OwnCourse? { ownCourses.first { $0.id == meeting.ownID } }
+
+    func save(_ course: OwnCourse) {
+        if let index = ownCourses.firstIndex(where: { $0.id == course.id }) { ownCourses[index] = course } else { ownCourses.append(course) }
+        keepOwnCourses()
+    }
+
+    func remove(_ course: OwnCourse) {
+        ownCourses.removeAll { $0.id == course.id }
+        keepOwnCourses()
+    }
+
+    private func keepOwnCourses() {
+        if mode == .signedIn { cache.save(ownCourses, .ownCourses, at: AppClock.now) }
+        publish()
+        scheduleClassIsland()
+    }
+
+    // MARK: 刷新余额和流量
 
     /// 余额、流水、网费和流量一起读，当天支出从流水里算。
     func refreshMoney() async {
@@ -375,6 +461,7 @@ final class AppModel {
     /// 从后台回到应用时，超过五分钟没更新就再读一次。
     func refreshMoneyIfStale() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
+        scheduleClassIsland()
         guard mode == .signedIn, hasStarted else { return }
         let oldest = min(balance.updatedAt ?? .distantPast, trades.value?.until ?? .distantPast)
         if AppClock.now.timeIntervalSince(oldest) > 300 { await refreshMoney() }

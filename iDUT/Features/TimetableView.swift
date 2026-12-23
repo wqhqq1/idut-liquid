@@ -7,6 +7,7 @@ struct TimetableView: View {
     @AppStorage(Preference.showWeekend) private var showWeekend = false
     @State private var week: Int?
     @State private var selected: CourseMeeting?
+    @State private var editing: OwnCourse?
 
     /// 辅助功能的大字号在七列格子里放不下，自动改用列表。
     private var asList: Bool { prefersList || typeSize.isAccessibilitySize }
@@ -14,7 +15,7 @@ struct TimetableView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let table = model.timetable.value {
+                if let table = model.schedule {
                     schedule(table)
                 } else if model.timetable.isLoading {
                     ProgressView("正在读取课表").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -32,6 +33,10 @@ struct TimetableView: View {
             .background(Palette.page)
         }
         .sheet(item: $selected) { CourseDetail(meeting: $0) }
+        .sheet(item: $editing) { CourseEditor(course: $0) }
+        .task {
+            if UserDefaults.standard.bool(forKey: Preference.startCourseEditor) { editing = model.ownCourses.first }
+        }
     }
 
     private func schedule(_ table: Timetable) -> some View {
@@ -70,7 +75,8 @@ struct TimetableView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                Button("加一门课", systemImage: "plus") { editing = newCourse(table) }
                 Menu("显示方式", systemImage: "ellipsis") {
                     Toggle("列表显示", systemImage: "list.bullet", isOn: $prefersList)
                     Toggle("总是显示周末", systemImage: "calendar", isOn: $showWeekend)
@@ -89,6 +95,15 @@ struct TimetableView: View {
 
     private func go(to target: Int) {
         withAnimation(.smooth(duration: 0.3)) { week = target }
+    }
+
+    /// 新加的课默认每周都有，从今天这一天开始填。
+    private func newCourse(_ table: Timetable) -> OwnCourse {
+        OwnCourse(
+            weeks: Array(1...table.weekCount),
+            times: [.init(weekday: SchoolCalendar.weekday(of: AppClock.now), startUnit: 1, endUnit: min(2, table.slots.count))],
+            semesterName: table.semesterName
+        )
     }
 
     private func openWebVersion() {
@@ -187,13 +202,14 @@ private struct WeekGrid: View {
                 }
                 // 线画在课程下面，圆点画在上面，这样不会划掉课程里的字。
                 NowLine(table: table, week: week, days: days, column: column, metrics: metrics)
-                ForEach(table.meetings(inWeek: week).filter { $0.weekday <= days }) { meeting in
+                ForEach(table.lanes(inWeek: week).filter { $0.meeting.weekday <= days }) { lane in
+                    let meeting = lane.meeting, width = (column - 4) / CGFloat(lane.count)
                     Button { select(meeting) } label: {
-                        CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: column > 92)
+                        CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: width > 88)
                     }
                     .buttonStyle(PressScale())
-                    .frame(width: column - 4, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
-                    .offset(x: CGFloat(meeting.weekday - 1) * column + 2, y: metrics.top(meeting.startUnit) + 2)
+                    .frame(width: lane.count > 1 ? width - 1 : width, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
+                    .offset(x: CGFloat(meeting.weekday - 1) * column + 2 + CGFloat(lane.index) * width, y: metrics.top(meeting.startUnit) + 2)
                 }
                 NowLine(table: table, week: week, days: days, column: column, metrics: metrics, onlyDot: true)
             }

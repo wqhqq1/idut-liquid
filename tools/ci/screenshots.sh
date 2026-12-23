@@ -38,12 +38,31 @@ prepare() { # 设备
   sim 180 launch "$1" "$bundle" -demo YES > /dev/null; sleep 20
 }
 
+# 灵动岛只有应用不在前台时才显示，所以切到系统设置再截。
+island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
+  local device=$1 kind=$2; shift 2
+  sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
+  sleep 3
+  # later 要看应用关掉以后到点还会不会上岛。
+  [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
+  sim 60 launch "$device" com.apple.Preferences > /dev/null
+  while [ $# -gt 1 ]; do sleep "$1"; sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1; note "$2"; shift 2; done
+}
+
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
-  WAIT=3 shot "$phone" 60-login-page 09:20 -demo YES -startExpiredWeb YES
-  WAIT=9 shot "$phone" 61-login-renewed 09:20 -demo YES -startExpiredWeb YES
-  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
+  island "$phone" now 4 68-island-compact 28 69-island-over
+  island "$phone" later 14 70-island-expanded
+  shot "$phone" 50-net 09:20 -demo YES -startSheet network
+  shot "$phone" 62-net-loading 09:20 -demo YES -startSheet network -startLoading YES
+  shot "$phone" 63-net-loading-full 09:20 -demo YES -startSheet network -startLoading YES -startExpanded YES
+  shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
+  shot "$phone" 64-net-typing 09:20 -demo YES -startSheet network -startTyping YES
+  shot "$phone" 65-recharge-typing-full 09:20 -demo YES -startSheet recharge -startTyping YES -startExpanded YES
+  shot "$phone" 04-timetable 09:20 -demo YES -startTab timetable
+  shot "$phone" 66-course-editor 09:20 -demo YES -startTab timetable -startCourseEditor YES
+  shot "$phone" 67-class-island 09:20 -demo YES -startPage classIsland
   tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
@@ -56,8 +75,6 @@ phone_shots() {
   sim 20 ui "$phone" content_size accessibility-large
   shot "$phone" 57-home-bottom-large-text 09:20 -demo YES -startAtBottom YES
   sim 20 ui "$phone" content_size large
-  shot "$phone" 50-net 09:20 -demo YES -startSheet network
-  shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
   shot "$phone" 52-net-dark 20:10 -demo YES -startSheet network -startExpanded YES -appearance dark
   shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
   shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
@@ -73,7 +90,8 @@ phone_shots() {
   shot "$phone" 31-home-weekend 10:00 -demo YES
   shot "$phone" 32-home-weekend-dark 20:10 -demo YES -appearance dark
   day=2026-12-22
-  shot "$phone" 04-timetable 09:20 -demo YES -startTab timetable
+  WAIT=9 shot "$phone" 61-login-renewed 09:20 -demo YES -startExpiredWeb YES
+  shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
   shot "$phone" 05-timetable-dark 14:00 -demo YES -startTab timetable -appearance dark
   shot "$phone" 06-services 09:20 -demo YES -startTab services
   shot "$phone" 07-exams 09:20 -demo YES -startPage exams

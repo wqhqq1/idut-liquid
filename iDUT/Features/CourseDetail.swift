@@ -4,9 +4,10 @@ struct CourseDetail: View {
     var meeting: CourseMeeting
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var editing: OwnCourse?
 
     var body: some View {
-        let table = model.timetable.value
+        let table = model.schedule
         let tint = table?.tint(for: meeting.name) ?? Palette.tint(0)
         NavigationStack {
             ScrollView {
@@ -17,6 +18,7 @@ struct CourseDetail: View {
                         row("mappin.and.ellipse", meeting.room ?? "地点未公布", nil)
                         row("person", meeting.teachers ?? "老师未公布", nil)
                         row("calendar", meeting.weeksText, nil)
+                        if meeting.ownID != nil { row("hand.point.up.left", "自己加的课", nil) }
                     }
                     WeekDots(weeks: Set(meeting.weeks), count: table?.weekCount ?? 18, current: table?.week(on: AppClock.now), tint: tint)
                 }
@@ -28,8 +30,13 @@ struct CourseDetail: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("关闭", systemImage: "xmark") { dismiss() }
                 }
+                if let own = model.ownCourse(of: meeting) {
+                    ToolbarItem(placement: .topBarLeading) { Button("编辑") { editing = own } }
+                }
             }
         }
+        // 改完以后这一页的内容就旧了，一起收掉。
+        .sheet(item: $editing) { course in CourseEditor(course: course) { dismiss() } }
         .presentationDetents([.medium, .large])
     }
 

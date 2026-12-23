@@ -11,6 +11,7 @@ enum AppHooks {
     static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
+    static var endClassIsland: (() async -> Void)?
 }
 
 struct RefreshBalanceIntent: LiveActivityIntent {
@@ -85,6 +86,18 @@ struct EndWaterCodeIntent: LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         await AppHooks.endWaterCode?()
+        return .result()
+    }
+}
+
+/// 收掉正在岛上的课。小组件的进程看不到实时活动，也要交给应用来做。
+struct EndClassIslandIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "关闭课前上岛"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.endClassIsland?()
         return .result()
     }
 }

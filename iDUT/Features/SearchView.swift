@@ -36,7 +36,7 @@ struct SearchView: View {
         if !services.isEmpty {
             Section("服务") { ForEach(services) { serviceRow($0) } }
         }
-        if !courses.isEmpty, let table = model.timetable.value {
+        if !courses.isEmpty, let table = model.schedule {
             Section("课程") {
                 ForEach(courses) { meeting in
                     Button { selected = meeting } label: {
@@ -99,7 +99,7 @@ struct SearchView: View {
     }
 
     private var courses: [CourseMeeting] {
-        (model.timetable.value?.meetings ?? []).filter { matches($0.name, $0.teachers, $0.room) }
+        (model.schedule?.meetings ?? []).filter { matches($0.name, $0.teachers, $0.room) }
     }
 
     private var exams: [Exam] {

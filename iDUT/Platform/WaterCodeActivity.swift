@@ -16,7 +16,13 @@ enum WaterCodeActivity {
         if let running = Activity<WaterCodeAttributes>.activities.first(where: { $0.activityState == .active }) {
             await running.update(content)
         } else {
-            _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
+            do {
+                _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
+            } catch ActivityAuthorizationError.targetMaximumExceeded {
+                // 位置被排着的课占满了，用水码要紧，让一个出来。
+                await ClassIsland.makeRoom()
+                _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
+            }
         }
     }
 

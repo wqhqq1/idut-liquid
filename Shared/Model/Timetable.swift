@@ -41,9 +41,11 @@ struct CourseMeeting: Codable, Hashable, Identifiable, Sendable {
     var room: String?
     var teachers: String?
     var weeks: [Int]
+    /// 自己加的课才有，用来找回原来那条去改。
+    var ownID: UUID?
 
     var id: String {
-        "\(name)|\(weekday)|\(startUnit)|\(endUnit)|\(room ?? "")|\(teachers ?? "")|\(weeks.first ?? 0)-\(weeks.last ?? 0)-\(weeks.count)"
+        (ownID.map { "\($0)|" } ?? "") + "\(name)|\(weekday)|\(startUnit)|\(endUnit)|\(room ?? "")|\(teachers ?? "")|\(weeks.first ?? 0)-\(weeks.last ?? 0)-\(weeks.count)"
     }
 
     func isHeld(inWeek week: Int) -> Bool { weeks.contains(week) }

@@ -20,6 +20,8 @@ struct RechargeView: View {
     /// 用玉兰卡付会当场扣钱，先问一句。
     @State private var confirms = false
     @State private var isReadingBalance = false
+    /// 半屏时要不要问校区。以前选过就不问。
+    @State private var asksCampus: Bool?
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
     @State private var web: WebRoute?
@@ -45,8 +47,9 @@ struct RechargeView: View {
     }
 
     private var amount: String? { chosen.map(String.init) ?? RechargeDesk.amount(typed, upTo: kind.largest) }
-    private var ways: [PayWay] { desk?.ways ?? kind.ways }
-    private var amounts: [Int] { desk?.amounts ?? kind.usualAmounts }
+    /// 还没读到时先按上次的排，读到以后就不会多一行少一行。
+    private var ways: [PayWay] { desk?.ways ?? RechargeMemory.ways(kind) ?? kind.ways }
+    private var amounts: [Int] { desk?.amounts ?? RechargeMemory.amounts(kind) ?? kind.usualAmounts }
     private var isExpanded: Bool { detent == .large || sizeClass == .regular }
 
     /// 半屏只放几个常用金额，已经选中的一定在里面。
@@ -90,10 +93,6 @@ struct RechargeView: View {
                         }
                     }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("完成") { isTyping = false }
-                }
             }
         }
         .presentationDetents([Self.half, .large], selection: $detent)
@@ -119,9 +118,9 @@ struct RechargeView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(kind == .network ? "网费余额" : isExpanded ? "现在的余额" : "余额").foregroundStyle(.secondary)
                         Spacer()
-                        if let balance, !isReadingBalance { BalanceText(amount: balance, size: 28) } else { Text(balanceNote).foregroundStyle(.secondary) }
+                        BalanceSlot(amount: isReadingBalance ? nil : balance, size: 28, note: balanceNote)
                     }
-                    if let desk, !desk.campuses.isEmpty, isExpanded || desk.campus == nil { campusPicker(desk) }
+                    if showsCampus { campusPicker }
                 }
                 .padding(.horizontal, isExpanded ? 16 : 4)
                 .padding(.vertical, isExpanded ? 16 : 0)
@@ -164,22 +163,38 @@ struct RechargeView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaBar(edge: .bottom) { payButton }
+        .safeAreaBar(edge: .bottom) { bottomBar }
     }
 
-    private var balanceNote: String { problem != nil && !isReadingBalance ? "没读到" : desk != nil && desk?.campus == nil && kind == .network ? "先选校区" : "读取中" }
+    /// 没有数字可显示时写什么。还在读的时候为空，只放占位。
+    private var balanceNote: String? {
+        if isReadingBalance { return nil }
+        if problem != nil { return "没读到" }
+        return kind == .network && desk != nil && desk?.campus == nil ? "先选校区" : nil
+    }
 
-    private func campusPicker(_ desk: RechargeDesk) -> some View {
+    /// 半屏时只有还不知道校区才问。这一行出不出现，在读之前就定下来。
+    private var showsCampus: Bool {
+        guard kind == .network, desk?.campuses.isEmpty != true else { return false }
+        return isExpanded || asksCampus ?? (model.network.value?.campus == nil)
+    }
+
+    private var campusPicker: some View {
         HStack {
             Text("校区").foregroundStyle(.secondary)
             Spacer()
-            Picker("校区", selection: Binding { desk.campus } set: { campus in Task { await move(to: campus) } }) {
-                if desk.campus == nil { Text("请选择").tag(String?.none) }
-                ForEach(desk.campuses) { Text($0.name).tag(String?.some($0.id)) }
+            if let desk {
+                Picker("校区", selection: Binding { desk.campus } set: { campus in Task { await move(to: campus) } }) {
+                    if desk.campus == nil { Text("请选择").tag(String?.none) }
+                    ForEach(desk.campuses) { Text($0.name).tag(String?.some($0.id)) }
+                }
+                .labelsHidden()
+                .disabled(isReadingBalance || step == .ordering)
+            } else {
+                Text("某某校区").redacted(reason: .placeholder).modifier(Breathing())
             }
-            .labelsHidden()
-            .disabled(isReadingBalance || step == .ordering)
         }
+        .frame(minHeight: 34)
     }
 
     /// 半透明的底，放在玻璃上和不透明的整页上都看得清。
@@ -275,6 +290,27 @@ struct RechargeView: View {
             .accessibilityHidden(true)
     }
 
+    /// 键盘出来时，右边多一个对勾用来收起键盘，和充值按钮排在一起，下面留出空隙。
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            payButton
+            if isTyping {
+                Button("填好了", systemImage: "checkmark") { isTyping = false }
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .controlSize(.large)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, isTyping ? 14 : 10)
+        .animation(.smooth(duration: 0.25), value: isTyping)
+    }
+
     private var payButton: some View {
         Button { if way.paysAtOnce { confirms = true } else { Task { await pay() } } } label: {
             Group {
@@ -294,15 +330,18 @@ struct RechargeView: View {
         } message: {
             Text((OwnerCheck.name.map { $0 + "通过后" } ?? "点了") + "就会马上扣卡里的钱，不能撤回。")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
     }
 
     private func load() async {
         problem = nil
+        if asksCampus == nil { asksCampus = model.network.value?.campus == nil }
+        if UserDefaults.standard.bool(forKey: Preference.startTyping) { isTyping = true }
+        if UserDefaults.standard.bool(forKey: Preference.startLoading) { try? await Task.sleep(for: .seconds(600)) }
         do {
             let desk = try await model.rechargeDesk(kind)
             self.desk = desk
+            if desk.campus == nil { asksCampus = true }
+            RechargeMemory.keep(desk, for: kind)
             model.keep(desk)
             // 还没在这里选过的话，用学校记着的上次那种。
             if kind == .network, UserDefaults.standard.string(forKey: Preference.networkPayWay) == nil, let last = desk.lastWay { way = last }

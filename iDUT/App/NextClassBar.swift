@@ -75,7 +75,7 @@ private struct BarState {
     var canRetry = false
 
     init(model: AppModel, now: Date) {
-        guard let table = model.timetable.value else {
+        guard let table = model.schedule else {
             if model.timetable.isLoading {
                 self.init(title: "正在读取课表", symbol: "arrow.triangle.2.circlepath")
             } else {

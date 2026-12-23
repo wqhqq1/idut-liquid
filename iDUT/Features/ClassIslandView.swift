@@ -1,0 +1,84 @@
+import SwiftUI
+import UIKit
+
+/// 课前上岛的设置：提前多久，接下来是哪几节，还能马上试一次。
+struct ClassIslandView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isAllowed = true
+    @State private var isTesting = false
+
+    var body: some View {
+        let upcoming = model.upcomingClasses(now: AppClock.now)
+        List {
+            Section {
+                ClassBanner(alert: upcoming.first ?? .trial(at: AppClock.now), hasBegun: false, isOver: false)
+                    .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .accessibilityHidden(true)
+            }
+            Section {
+                Toggle("上课前自动上灵动岛", isOn: Binding(get: { model.showsClassIsland }, set: { model.setShowsClassIsland($0) }))
+                if model.showsClassIsland {
+                    Picker("提前多久", selection: Binding(get: { model.classIslandMinutes }, set: { model.setClassIslandMinutes($0) })) {
+                        ForEach(ClassAlert.choices, id: \.self) { Text("\($0) 分钟").tag($0) }
+                    }
+                }
+            } footer: {
+                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。\n下课时内容会清空，也可以随时按叉关掉，下一节照常。")
+            }
+            if model.showsClassIsland {
+                if !isAllowed { denied }
+                Section {
+                    ForEach(upcoming.prefix(6)) { alert in row(alert) }
+                    if upcoming.isEmpty { Text(model.schedule == nil ? "还没读到课表" : "接下来一周没有课").foregroundStyle(.secondary) }
+                } header: {
+                    Text("接下来")
+                } footer: {
+                    if !upcoming.isEmpty { Text("系统一次只让排 \(ClassIsland.limit) 节，每次打开应用会接着往后排。一两天没打开应用，后面的课就不会上岛。") }
+                }
+                Section {
+                    Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
+                } footer: {
+                    Text("假装 40 秒后上课、再过一分钟下课，看看上岛和消失。")
+                }
+            }
+        }
+        .navigationTitle("课前上岛")
+        .softTopEdge()
+        .navigationBarTitleDisplayMode(.inline)
+        // 从系统设置回来时再看一眼。
+        .onChange(of: scenePhase, initial: true) { isAllowed = ClassIsland.isEnabled || model.mode == .demo }
+    }
+
+    private func row(_ alert: ClassAlert) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(alert.name)
+                Text("\(SchoolCalendar.relativeDay(alert.start, now: AppClock.now)) \(SchoolCalendar.time(alert.start)) – \(SchoolCalendar.time(alert.end)) · \(alert.room ?? "地点未公布")")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            Text(model.islandWaiting.contains { $0.id == alert.id } ? "\(SchoolCalendar.time(alert.showsAt)) 上岛" : "")
+                .font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Palette.accent)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var denied: some View {
+        Section {
+            Label("系统里关掉了 i大工 的实时活动，上不了岛", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
+            Button("去系统设置打开") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+        }
+    }
+
+    private func test() async {
+        isTesting = true
+        do { try await ClassIsland.test() } catch { model.notice = "这次没排上，过一会儿再试" }
+        try? await Task.sleep(for: .seconds(10))
+        isTesting = false
+    }
+}
