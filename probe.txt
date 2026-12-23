@@ -1,0 +1,41 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 07:15:25.031 Df iDUTWidgets[7770:6e39] (Foundation) idutprobe 小组件 权限0 发了 0
+2026-12-23 07:15:25.061 Df iDUTWidgets[7770:6e39] (Foundation) idutprobe 小组件看到已送达 []
+2026-12-23 07:15:26.726 Df iDUT[7768:6e26] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 07:15:26.734 Df iDUT[7768:6e26] (Foundation) idutprobe 收拾后
+2026-12-23 07:15:27.035 Df iDUT[7768:6e19] (Foundation) idutprobe 应用 问权限 true
+2026-12-23 07:15:27.046 Df iDUT[7768:6e19] (Foundation) idutprobe 应用看到已送达 [] 排着 []
+2026-12-23 07:15:35.067 Df iDUT[7768:6e19] (Foundation) idutprobe 应用看到已送达 [] 排着 []
+2026-12-23 07:15:38.461 Df iDUTWidgets[7770:6e39] (Foundation) idutprobe 小组件 权限3 发了 1
+2026-12-23 07:15:38.472 Df iDUTWidgets[7770:6e39] (Foundation) idutprobe 小组件看到已送达 []
+2026-12-23 07:15:43.481 Df iDUT[8312:73f6] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 07:15:43.483 Df iDUT[8312:73f6] (Foundation) idutprobe 收拾后
+2026-12-23 07:15:44.456 Df iDUT[8312:73ea] (Foundation) idutprobe 应用 问权限 true
+2026-12-23 07:15:44.943 Df iDUT[8312:73f6] (Foundation) idutprobe 约好 2026-12-23 07:20:54 +0000
+2026-12-23 07:15:44.998 Df iDUT[8312:73f6] (Foundation) idutprobe 约好 2026-12-23 07:17:49 +0000
+2026-12-23 07:15:45.142 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-1"] 排着 []
+2026-12-23 07:15:45.152 Df iDUT[8312:73ea] (Foundation) idutprobe 变成 active
+2026-12-23 07:15:45.161 Df iDUT[8312:73f6] (Foundation) idutprobe 收拾前 课:active 上课false 下课false 过期124 离下课 -269 秒
+2026-12-23 07:15:45.167 Df iDUT[8312:73f6] (Foundation) idutprobe 收拾后 课:active 上课false 下课false 过期124
+2026-12-23 07:15:51.552 Df iDUTWidgets[8325:7441] (Foundation) idutprobe 小组件 权限3 发了 0
+2026-12-23 07:15:51.589 Df iDUTWidgets[8325:7441] (Foundation) idutprobe 小组件看到已送达 ["widget-0", "widget-1"]
+2026-12-23 07:15:53.677 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-0", "widget-1"] 排着 []
+2026-12-23 07:16:04.463 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-0", "widget-1"] 排着 []
+2026-12-23 07:17:50.259 Df iDUTWidgets[8325:7441] (Foundation) idutprobe 小组件 权限3 发了 1
+2026-12-23 07:17:50.274 Df iDUTWidgets[8325:7441] (Foundation) idutprobe 小组件看到已送达 ["widget-0", "widget-1"]
+2026-12-23 07:17:52.277 Df iDUT[8312:73ea] (Foundation) idutprobe 变成 stale
+2026-12-23 07:17:52.282 Df iDUT[8312:9f83] (Foundation) idutprobe 被叫醒了
+2026-12-23 07:17:52.282 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-0", "widget-1"] 排着 []
+2026-12-23 07:17:52.290 Df iDUT[8312:73f0] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-2 离下课 -142 秒
+2026-12-23 07:17:52.294 Df iDUT[8312:9f83] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-2 离下课 -142 秒
+2026-12-23 07:17:52.297 Df iDUT[8312:76de] (Foundation) idutprobe 收拾前 课:stale 上课false 下课false 过期-2 离下课 -142 秒
+2026-12-23 07:17:52.381 Df iDUT[8312:73f0] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期142
+2026-12-23 07:17:52.387 Df iDUT[8312:9f83] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期142
+2026-12-23 07:17:52.388 Df iDUT[8312:76de] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期142
+2026-12-23 07:17:52.400 Df iDUT[8312:73ea] (Foundation) idutprobe 变成 active
+2026-12-23 07:17:52.409 Df iDUT[8312:9f83] (Foundation) idutprobe 收拾前 课:active 上课true 下课false 过期142 离下课 -142 秒
+2026-12-23 07:17:52.419 Df iDUT[8312:9f83] (Foundation) idutprobe 收拾后 课:active 上课true 下课false 过期142
+2026-12-23 07:18:15.711 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-0", "widget-1"] 排着 []
+2026-12-23 07:18:23.767 Df iDUT[8312:73ea] (Foundation) idutprobe 应用看到已送达 ["widget-0", "widget-1"] 排着 []
+2026-12-23 07:18:29.710 Df log[13760:0] [com.apple.log:] log run noninteractively, parent: 1321 (launchd_sim), args: 'log' 'show' '--last' '8m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "idutprobe"'
