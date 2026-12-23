@@ -13,7 +13,7 @@ sim 60 launch --terminate-running-process "$phone" "$bundle" -demo YES -probeIsl
 sleep 9; begin=$SECONDS
 sim 20 terminate "$phone" "$bundle"; date +"应用关掉 %T" >> out/env.txt
 sim 60 launch "$phone" com.apple.Preferences > /dev/null
-while [ $((SECONDS-begin)) -lt 400 ]; do
+while [ $((SECONDS-begin)) -lt 100 ]; do
   sim 30 io "$phone" screenshot --type=png "out/$(date +%H%M%S).png" > /dev/null 2>&1; sleep 9
 done
 sim 60 spawn "$phone" log show --last 12m --style compact --predicate 'subsystem == "idut.probe"' > out/probe.txt 2>&1

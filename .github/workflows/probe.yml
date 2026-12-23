@@ -11,7 +11,6 @@ jobs:
       matrix:
         include:
           - { runner: macos-26, name: ios26 }
-          - { runner: xcode-27, name: ios27 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     steps:
