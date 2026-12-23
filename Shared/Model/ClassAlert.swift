@@ -10,6 +10,9 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     /// 上岛的时间。
     var showsAt: Date
 
+    /// 下课后再留一分钟才收掉。
+    var closesAt: Date { end + 60 }
+
     /// 换了教室或时间就算另一条，好把旧的换掉。
     var id: String { "\(name)|\(room ?? "")|\(Int(start.timeIntervalSince1970))|\(Int(end.timeIntervalSince1970))" }
 
@@ -25,19 +28,19 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     static let choices = [5, 10, 15, 20, 30, 45, 60]
     static let usual = 15
 
-    /// 系统里的一个名额：放一节课上岛，或者在它下课时叫醒应用来收掉。
+    /// 系统里的一个名额：放一节课上岛，或者在它下课一分钟后叫醒应用来收掉。
     enum Slot: Equatable, Sendable {
         case show(ClassAlert)
         case close(ClassAlert)
     }
 
-    /// 名额有限，按时间先后分。下一节在下课时正好接着上岛的，应用那时本来就会被叫醒，不用再占一个。
+    /// 名额有限，按时间先后分。下一节在这一分钟里就接着上岛的，应用那时本来就会被叫醒，不用再占一个。
     static func slots(for alerts: [ClassAlert], limit: Int, closes: Bool) -> [Slot] {
         var slots: [Slot] = []
         for (index, alert) in alerts.enumerated() where slots.count < limit {
             slots.append(.show(alert))
             let next = alerts.dropFirst(index + 1).first
-            let isFollowed = next.map { $0.showsAt >= alert.end && $0.showsAt.timeIntervalSince(alert.end) <= 60 } ?? false
+            let isFollowed = next.map { $0.showsAt >= alert.end && $0.showsAt <= alert.closesAt } ?? false
             if closes, slots.count < limit, !isFollowed { slots.append(.close(alert)) }
         }
         return slots
