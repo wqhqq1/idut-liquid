@@ -1,0 +1,19 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 05:25:22.999 Df iDUT[10164:8400] (Foundation) idutprobe 收拾前  离下课 0 十分之一秒
+2026-12-23 05:25:23.004 Df iDUT[10164:8400] (Foundation) idutprobe 收拾后
+2026-12-23 05:25:24.357 Df iDUT[10164:83fc] (Foundation) idutprobe 收拾前 课:active,收:pending 离下课 -237 十分之一秒
+2026-12-23 05:25:24.365 Df iDUT[10164:83fc] (Foundation) idutprobe 收拾后 课:active,收:pending
+2026-12-23 05:26:05.137 Df iDUT[11260:900c] (Foundation) idutprobe 收拾前  离下课 0 十分之一秒
+2026-12-23 05:26:05.139 Df iDUT[11260:900d] (Foundation) idutprobe 收拾前 收:pending 离下课 167 十分之一秒
+2026-12-23 05:26:05.151 Df iDUT[11260:900c] (Foundation) idutprobe 收拾后
+2026-12-23 05:26:05.151 Df iDUT[11260:900d] (Foundation) idutprobe 收拾后
+2026-12-23 05:26:18.114 Df iDUT[11848:95ed] (Foundation) idutprobe 收拾前 课:active,收:pending 离下课 -270 十分之一秒
+2026-12-23 05:26:18.121 Df iDUT[11848:95f2] (Foundation) idutprobe 收拾前 课:active,收:pending 离下课 -270 十分之一秒
+2026-12-23 05:26:18.122 Df iDUT[11848:95ed] (Foundation) idutprobe 收拾后 课:active,收:pending
+2026-12-23 05:26:18.126 Df iDUT[11848:95ed] (Foundation) idutprobe 收拾前 课:active,收:pending 离下课 -270 十分之一秒
+2026-12-23 05:26:18.127 Df iDUT[11848:95f2] (Foundation) idutprobe 收拾后 课:active,收:pending
+2026-12-23 05:26:18.131 Df iDUT[11848:95ed] (Foundation) idutprobe 收拾后 课:active,收:pending
+2026-12-23 05:27:49.043 Df iDUT[11848:95fb] (Foundation) idutprobe 收拾前 课:active,收:active 离下课 638 十分之一秒
+2026-12-23 05:27:49.223 Df iDUT[11848:95fb] (Foundation) idutprobe 收拾后
+2026-12-23 05:28:08.688 Df log[16904:0] [com.apple.log:] log run noninteractively, parent: 1447 (launchd_sim), args: 'log' 'show' '--last' '6m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "idutprobe"'
