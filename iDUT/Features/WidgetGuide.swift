@@ -20,7 +20,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按主屏幕空白处，轻点“编辑”，再搜索“i大工”。小组件约每 20 分钟更新一次，0:00 至 6:00 暂停，实际时间由系统决定。\n\n长按已添加的玉兰卡、校园网或电费小组件，轻点“编辑小组件”，可设置按钮。") {
+                    section("主屏幕", "长按主屏幕空白处，轻点“编辑”，再搜索“i大工”。小组件约每 20 分钟更新一次，0:00 至 6:00 暂停，实际时间由系统决定。\n\n长按已添加的玉兰卡、校园网或电费小组件，轻点“编辑小组件”，可设置按钮。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }

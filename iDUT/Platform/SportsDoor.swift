@@ -114,7 +114,7 @@ final class SportsDoor: NSObject {
             if web.url?.fragment?.contains("ogin") == true {
                 // 平台的登录页不会自己变，看准了就从头再来，不在这里干等。
                 loginSightings += 1
-                if loginSightings >= 7 { throw SchoolError.unavailable("体育平台登录失败，请重试") }
+                if loginSightings >= 7 { throw SchoolError.unavailable("体育平台登录失败") }
                 continue
             }
             // 刚进来时平台还在换登录状态，太早转去长跑页面会被它打回登录页。

@@ -426,7 +426,7 @@ private struct NetworkTile: View {
                         if let fee = model.networkBalance {
                             let isLow = model.isLow(.network)
                             HStack(spacing: 4) {
-                                Text(NetworkFeeText.line(fee, now: now))
+                                Text(NetworkFeeText.line(fee, now: now)).lineLimit(1)
                                 if isLow { LowMark(size: 14) }
                             }
                             .foregroundStyle(isLow ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
@@ -452,8 +452,9 @@ private struct NetworkTile: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         return layout {
             first.frame(maxWidth: .infinity, alignment: .leading)
-            second()
+            second().layoutPriority(1)
         }
+        .minimumScaleFactor(0.8)
     }
 
     private var status: String {

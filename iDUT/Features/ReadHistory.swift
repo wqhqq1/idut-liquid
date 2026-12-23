@@ -27,7 +27,7 @@ struct WidgetReadHistory: View {
                     }
                 }
             } header: {
-                Text("系统更新记录")
+                Text("更新请求")
             } footer: {
                 Text("小组件每 20 分钟请求更新一次，0:00 至 6:00 暂停，实际时间由系统决定。")
             }
@@ -102,7 +102,7 @@ struct WidgetReadHistory: View {
 
     private static func title(_ widget: String) -> String {
         let sizes = [
-            "systemSmall": "桌面小号", "systemMedium": "桌面中号", "systemLarge": "桌面大号",
+            "systemSmall": "主屏幕小号", "systemMedium": "主屏幕中号", "systemLarge": "主屏幕大号",
             "accessoryInline": "锁屏时间上方", "accessoryCircular": "锁屏圆形", "accessoryRectangular": "锁屏长方形",
         ]
         let size = widget.split(separator: ".").last.map(String.init) ?? widget
@@ -167,7 +167,7 @@ extension SportsHistory {
             attempt(1, [(0.8, "沿用上次登录，读取成功")]),
             attempt(130, [
                 (0.6, "沿用上次登录，读取失败：WebVPN 登录已过期（302）"), (3.1, "已通过 WebVPN"), (5.4, "已从学校入口进入平台"),
-                (10.9, "停在 webvpn.dlut.edu.cn #/login"), (10.9, "第 1 次失败：体育平台登录失败，请重试"),
+                (10.9, "停在 webvpn.dlut.edu.cn #/login"), (10.9, "第 1 次失败：体育平台登录失败"),
                 (12.0, "已通过 WebVPN"), (13.2, "已从学校入口进入平台"), (16.9, "已获取数据"),
             ]),
         ])
