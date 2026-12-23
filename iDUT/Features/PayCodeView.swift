@@ -96,10 +96,21 @@ struct PayCodeView: View {
     private func load() async {
         isLoading = true
         defer { isLoading = false }
+        #if DEBUG
+        let began = Date.now
+        func mark(_ step: String) { NSLog("iDUT-PAY %@ %.1f still %d", step, Date.now.timeIntervalSince(began), UIAccessibility.isReduceMotionEnabled ? 1 : 0) }
+        mark("begin")
+        #endif
         do {
             let fresh = try await model.payCode()
+            #if DEBUG
+            mark("got")
+            #endif
             // 画图放到后台，别卡住界面。
             let picture = await Task.detached { PayCodeImage.sharp(fresh.image) }.value
+            #if DEBUG
+            mark("drawn")
+            #endif
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.25)) { (code, image, problem) = (fresh, picture, nil) }
             expiresAt = .now + PayCode.lasts
