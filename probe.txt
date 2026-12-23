@@ -1,0 +1,23 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-23 06:07:47.591 Df iDUT[7206:651d] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 06:07:47.593 Df iDUT[7206:651d] (Foundation) idutprobe 收拾后
+2026-12-23 06:08:06.482 Df iDUT[7699:6a8e] (Foundation) idutprobe 收拾前  离下课 0 秒
+2026-12-23 06:08:06.484 Df iDUT[7699:6a8e] (Foundation) idutprobe 收拾后
+2026-12-23 06:08:06.908 Df iDUT[7699:6a8e] (Foundation) idutprobe 约好 2026-12-23 06:10:56 +0000
+2026-12-23 06:08:23.669 Df iDUT[8216:708d] (Foundation) idutprobe 收拾前 课:active 离下课 -112 秒
+2026-12-23 06:08:23.673 Df iDUT[8216:708d] (Foundation) idutprobe 收拾后 课:active
+2026-12-23 06:08:23.870 Df iDUT[8216:7079] (Foundation) idutprobe 变成 active
+2026-12-23 06:08:23.872 Df iDUT[8216:708f] (Foundation) idutprobe 收拾前 课:active 离下课 -112 秒
+2026-12-23 06:08:23.874 Df iDUT[8216:708f] (Foundation) idutprobe 收拾后 课:active
+2026-12-23 06:08:23.878 Df iDUT[8216:708d] (Foundation) idutprobe 收拾前 课:active 离下课 -112 秒
+2026-12-23 06:08:23.879 Df iDUT[8216:708d] (Foundation) idutprobe 收拾后 课:active
+2026-12-23 06:11:16.204 Df iDUT[8216:7079] (Foundation) idutprobe 变成 stale
+2026-12-23 06:11:16.209 Df iDUT[8216:708b] (Foundation) idutprobe 被叫醒了
+2026-12-23 06:11:17.492 Df iDUT[8216:7092] (Foundation) idutprobe 收拾前 课:stale 离下课 60 秒
+2026-12-23 06:11:28.483 Df iDUT[8216:708b] (Foundation) idutprobe 收拾前 课:stale 离下课 60 秒
+2026-12-23 06:11:33.176 Df iDUT[8216:7092] (Foundation) idutprobe 收拾后
+2026-12-23 06:11:33.396 Df iDUT[8216:708c] (Foundation) idutprobe 收拾前 课:stale 离下课 60 秒
+2026-12-23 06:11:33.564 Df iDUT[8216:708c] (Foundation) idutprobe 收拾后
+2026-12-23 06:11:35.646 Df iDUT[8216:708b] (Foundation) idutprobe 收拾后
+2026-12-23 06:12:31.846 Df log[19272:0] [com.apple.log:] log run noninteractively, parent: 1436 (launchd_sim), args: 'log' 'show' '--last' '6m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "idutprobe"'
