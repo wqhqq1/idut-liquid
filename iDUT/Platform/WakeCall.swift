@@ -1,9 +1,10 @@
+import ActivityKit
 import Foundation
 
 /// 到点把睡着的应用叫醒，收掉下课了的灵动岛。
 ///
-/// 应用没开着时，下课一分钟后的那个实时活动会启动它；应用留在内存里睡着时，系统不会因为实时活动把它叫醒，
-/// 所以再排一个推迟到那时才开始的后台下载。它一到开始的时候就取消，不会真的去下载。
+/// 实时活动只能定时开始，不能定时结束，系统也不会为此叫醒应用。所以每节课排一个推迟到下课后才开始的后台下载，
+/// 系统在它开始前会先问应用一声，应用趁这时收掉灵动岛，再把下载取消，不会真的去下载。
 final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = WakeCall()
 
@@ -20,11 +21,12 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     /// 应用每次启动都要重新接上，否则收不到通知。
     func connect() { _ = session }
 
-    /// 只留这几个时间，多的取消，缺的补上。
-    func set(_ dates: [Date]) async {
-        var wanted = Set(dates.filter { $0 > .now }.map { Int($0.timeIntervalSince1970) })
+    /// 只为这几节课叫醒，多的取消，缺的补上。
+    func set(_ alerts: [ClassAlert]) async {
+        var wanted = Set(alerts.filter { $0.closesAt > .now }.map { Int($0.wakesAt.timeIntervalSince1970) })
         for task in await session.allTasks where task.state != .completed {
             if let time = task.taskDescription.flatMap({ Int($0) }), wanted.remove(time) != nil { continue }
+            NSLog("idutprobe 取消了一个约")
             task.cancel()
         }
         guard let url = URL(string: "https://www.apple.com/robots.txt") else { return }
@@ -33,6 +35,7 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
             task.earliestBeginDate = Date(timeIntervalSince1970: TimeInterval(time))
             task.taskDescription = String(time)
             task.resume()
+            NSLog("idutprobe 约好 \(Date(timeIntervalSince1970: TimeInterval(time)))")
         }
     }
 
@@ -42,7 +45,7 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     ) {
         NSLog("idutprobe 被叫醒了")
         Task {
-            await ClassIslandKeeper.tidy()
+            await tidy()
             completionHandler(.cancel, nil)
         }
     }
@@ -50,11 +53,18 @@ final class WakeCall: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        NSLog("idutprobe 后台下载收尾")
         Task { @MainActor in
-            await ClassIslandKeeper.tidy()
+            await tidy()
             finish?()
             finish = nil
         }
+    }
+
+    /// 醒早了就等到下课满一分钟。系统只给半分钟左右，等不了更久。
+    @MainActor
+    private func tidy() async {
+        let next = Activity<ClassAttributes>.activities.filter { $0.activityState != .pending }.map(\.attributes.alert.closesAt).filter { $0 > .now }.min()
+        if let wait = next?.timeIntervalSinceNow, wait < 25 { try? await Task.sleep(for: .seconds(wait)) }
+        await ClassIslandKeeper.tidy()
     }
 }

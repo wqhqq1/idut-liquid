@@ -9,6 +9,10 @@ final class SportsDoor: NSObject {
     private let web: WKWebView
     /// 每走一步就告诉外面，好知道没读到时卡在哪里。
     private let mark: (String) -> Void
+    /// 登录时经过的网址和网页发过的请求，用来看出令牌从哪来，记下来给小组件自己登录用。
+    private var pages: [URL] = []
+    private var calls: [SportsCall] = []
+    private static let channel = "idutSports"
 
     init(mark: @escaping (String) -> Void) {
         self.mark = mark
@@ -17,10 +21,13 @@ final class SportsDoor: NSObject {
         web.navigationDelegate = self
     }
 
-    /// `entry` 是学校服务列表里通往体育平台的地址，带着当前令牌。
-    func read(entry: String?, userID: String, now: Date) async throws -> (count: SportsCount, pass: SportsPass) {
+    /// `entry` 是学校服务列表里通往体育平台的那一项，`verify` 是当前令牌。
+    func read(entry: SchoolService?, verify: String?, studentNumber: String, now: Date) async throws -> (count: SportsCount, pass: SportsPass) {
         UIApplication.shared.activeWindow?.addSubview(web)
+        let channel = web.configuration.userContentController
+        channel.add(self, name: Self.channel)
         defer {
+            channel.removeScriptMessageHandler(forName: Self.channel)
             web.stopLoading()
             web.navigationDelegate = nil
             web.removeFromSuperview()
@@ -28,12 +35,19 @@ final class SportsDoor: NSObject {
         do {
             try await passGateway()
             mark("过了 WebVPN")
-            load(entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage)
+            load(entry.map { SportsPlatform.tunneled($0.signedURL(verify: verify)) } ?? SportsPlatform.runPage)
             try await reachPlatform()
             mark(entry == nil ? "没找到学校的入口，直接进了平台" : "从学校的入口进了平台")
             let seen = try await waitForRequest()
             mark("平台给出了数据")
-            return try await count(seen, userID: userID, now: now)
+            var found = try await count(seen, userID: studentNumber, now: now)
+            found.pass.entry = entry
+            found.pass.isExamined = true
+            found.pass.recipe = .learn(
+                pages: pages, calls: calls, headers: found.pass.headers, userID: found.pass.userID, studentNumber: studentNumber, now: now
+            )
+            mark(found.pass.recipe.map { $0.call == nil ? "记下了令牌在网址里" : "记下了令牌从哪个接口来" } ?? "没看出令牌从哪来")
+            return found
         } catch {
             mark("停在 " + SportsAttempt.place(web.url))
             throw error
@@ -75,6 +89,7 @@ final class SportsDoor: NSObject {
         for attempt in 0..<30 {
             try await Task.sleep(for: .milliseconds(700))
             let seen = await web.text(from: "JSON.stringify(window.__idutSports || {})").flatMap { JSON(text: $0) }
+            if let url = web.url, url != pages.last { pages.append(url) }
             if let seen, seen["headers"].object?.isEmpty == false, seen["replies"][SportsPlatform.rule].exists || attempt > 20 { return seen }
             if web.url?.fragment?.contains("ogin") == true {
                 // 平台的登录页不会自己变，看准了就从头再来，不在这里干等。
@@ -151,11 +166,21 @@ final class SportsDoor: NSObject {
         try { var user = JSON.parse(body).userId; if (user) seen.user = String(user); } catch (e) {}
       }
       function keep(url, text) { var hit = api(url); if (hit) seen.replies[hit[2]] = String(text).slice(0, 60000); }
+      function report(info, body, text) {
+        try {
+          var token = Object.keys(info.headers).some(function(name) { return /token|authorization/i.test(name) && info.headers[name]; });
+          if (String(text).length > 30000) return;
+          window.webkit.messageHandlers.idutSports.postMessage({
+            address: new URL(info.url, location.href).href, method: info.method || 'GET',
+            body: body == null ? '' : String(body), reply: String(text), hasToken: token, page: location.href
+          });
+        } catch (e) {}
+      }
       var open = XMLHttpRequest.prototype.open, set = XMLHttpRequest.prototype.setRequestHeader, send = XMLHttpRequest.prototype.send;
       XMLHttpRequest.prototype.open = function(method, url) {
         var parts = Array.prototype.slice.call(arguments);
         parts[1] = fix(url);
-        this.__idut = {url: parts[1], headers: {}};
+        this.__idut = {url: parts[1], method: String(method), headers: {}};
         return open.apply(this, parts);
       };
       XMLHttpRequest.prototype.setRequestHeader = function(name, value) {
@@ -166,7 +191,13 @@ final class SportsDoor: NSObject {
         var info = this.__idut, xhr = this;
         if (info) {
           note(info.url, info.headers, body);
-          xhr.addEventListener('load', function() { try { keep(info.url, xhr.responseType === 'json' ? JSON.stringify(xhr.response) : xhr.responseText); } catch (e) {} });
+          xhr.addEventListener('load', function() {
+            try {
+              var text = xhr.responseType === 'json' ? JSON.stringify(xhr.response) : xhr.responseText;
+              keep(info.url, text);
+              report(info, body, text);
+            } catch (e) {}
+          });
         }
         return send.apply(this, arguments);
       };
@@ -178,7 +209,10 @@ final class SportsDoor: NSObject {
           try { new Headers((init && init.headers) || {}).forEach(function(value, name) { headers[name] = value; }); } catch (e) {}
           note(url, headers, init && init.body);
           return plain(url, init).then(function(response) {
-            response.clone().text().then(function(text) { keep(url, text); }).catch(function() {});
+            response.clone().text().then(function(text) {
+              keep(url, text);
+              report({url: url, method: init && init.method, headers: headers}, init && init.body, text);
+            }).catch(function() {});
             return response;
           });
         };
@@ -193,10 +227,22 @@ extension SportsDoor: WKNavigationDelegate {
         _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
-        guard let url = navigationAction.request.url, navigationAction.targetFrame?.isMainFrame ?? true, SportsPlatform.isDirect(url) else {
-            return decisionHandler(.allow)
-        }
+        guard let url = navigationAction.request.url, navigationAction.targetFrame?.isMainFrame ?? true else { return decisionHandler(.allow) }
+        pages.append(url)
+        guard SportsPlatform.isDirect(url) else { return decisionHandler(.allow) }
         decisionHandler(.cancel)
         load(SportsPlatform.tunneled(url.absoluteString))
+    }
+}
+
+extension SportsDoor: WKScriptMessageHandler {
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        let info = JSON(message.body)
+        if let page = info["page"].string.flatMap({ URL(string: $0) }), page != pages.last { pages.append(page) }
+        guard let address = info["address"].string, calls.count < 60 else { return }
+        calls.append(SportsCall(
+            address: address, method: info["method"].string ?? "GET",
+            body: info["body"].string ?? "", reply: info["reply"].string ?? "", hasToken: info["hasToken"].bool ?? false
+        ))
     }
 }

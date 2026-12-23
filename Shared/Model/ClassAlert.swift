@@ -12,6 +12,8 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
 
     /// 下课后再留一分钟才收掉。
     var closesAt: Date { end + 60 }
+    /// 系统叫醒应用常常要晚十几秒，所以早一点叫，醒早了就等一等。
+    var wakesAt: Date { closesAt - 20 }
 
     /// 换了教室或时间就算另一条，好把旧的换掉。
     var id: String { "\(name)|\(room ?? "")|\(Int(start.timeIntervalSince1970))|\(Int(end.timeIntervalSince1970))" }
@@ -27,24 +29,6 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     /// 提前几分钟上岛，可以选这几种。
     static let choices = [5, 10, 15, 20, 30, 45, 60]
     static let usual = 15
-
-    /// 系统里的一个名额：放一节课上岛，或者在它下课一分钟后叫醒应用来收掉。
-    enum Slot: Equatable, Sendable {
-        case show(ClassAlert)
-        case close(ClassAlert)
-    }
-
-    /// 名额有限，按时间先后分。下一节在这一分钟里就接着上岛的，应用那时本来就会被叫醒，不用再占一个。
-    static func slots(for alerts: [ClassAlert], limit: Int, closes: Bool) -> [Slot] {
-        var slots: [Slot] = []
-        for (index, alert) in alerts.enumerated() where slots.count < limit {
-            slots.append(.show(alert))
-            let next = alerts.dropFirst(index + 1).first
-            let isFollowed = next.map { $0.showsAt >= alert.end && $0.showsAt <= alert.closesAt } ?? false
-            if closes, slots.count < limit, !isFollowed { slots.append(.close(alert)) }
-        }
-        return slots
-    }
 
     /// 接下来的几节课，按时间排好。上一节还没下课就等它下课再上岛，免得两节挤在一起。
     static func upcoming(in table: Timetable, minutesBefore: Int, now: Date, days: Int = 7) -> [ClassAlert] {

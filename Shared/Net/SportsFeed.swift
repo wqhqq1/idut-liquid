@@ -1,6 +1,6 @@
 import Foundation
 
-/// 小组件自己读打卡次数。凭据是应用上次登录体育平台时留下的，过期了只有应用能重新登录。
+/// 小组件自己读打卡次数。凭据是应用上次登录体育平台时留下的，过期了就自己重新登录。
 actor SportsFeed {
     static let shared = SportsFeed()
 
@@ -20,11 +20,13 @@ actor SportsFeed {
         let reader = SportsReader(transport: URLSessionTransport(timeout: 10)), now = Date.now
         let count: SportsCount
         do {
-            count = try await reader.count(with: pass, required: old.required, now: now)
+            do { count = try await reader.count(with: pass, required: old.required, now: now) } catch SchoolError.needLogin(let message) {
+                count = try await renew(pass, old, message, now)
+            }
             if isAutomatic { ReloadLog().add(.sports, at: now, problem: nil) }
         } catch {
             var problem = "最近一次没读到：\(SchoolError.describe(error))"
-            if case SchoolError.needLogin = error { problem += "，打开应用会重新登录" }
+            if case SchoolError.needLogin = error { problem += "，过会儿再试，打开应用也会重新登录" }
             if isAutomatic { ReloadLog().add(.sports, at: now, problem: problem) }
             return old
         }
@@ -33,5 +35,20 @@ actor SportsFeed {
         snapshot.sports = count
         SharedStore().save(snapshot)
         return count
+    }
+
+    private static func renew(_ pass: SportsPass, _ old: SportsCount, _ message: String, _ now: Date) async throws -> SportsCount {
+        let store = KeychainStore(.widget)
+        guard pass.canRenew(at: now), let client = await SchoolClient.forWidget(store) else { throw SchoolError.needLogin(message) }
+        do {
+            let found = try await client.renewSports(pass, required: old.required)
+            store.saveSports(found.pass)
+            return found.count
+        } catch {
+            // 没网不算，下次照样试。
+            if case SchoolError.network = error { throw error }
+            store.saveSports(pass.paused(at: now))
+            throw error
+        }
     }
 }

@@ -103,21 +103,6 @@ struct ClassOverRow: View {
     }
 }
 
-/// 下课一分钟后弹出来的一行。
-struct ClassEndRow: View {
-    var alert: ClassAlert
-
-    var body: some View {
-        HStack {
-            Text(alert.name).fontWeight(.semibold).lineLimit(1)
-            Spacer(minLength: 12)
-            Text("下课了").foregroundStyle(Palette.lesson)
-        }
-        .font(.headline)
-        .foregroundStyle(.white)
-    }
-}
-
 /// 课程名、教室和时间，放在圆环的另一侧。
 struct ClassDetails: View {
     var alert: ClassAlert
