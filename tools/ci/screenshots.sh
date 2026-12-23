@@ -125,13 +125,8 @@ phone_shots() {
   shot "$phone" 82-paycode-loading 11:50 -demo YES -startSheet payCode -startLoading YES
   shot "$phone" 83-paycode-paid 11:50 -demo YES -startSheet payCode -startPaying YES
   WAIT=25 shot "$phone" 84-paycode-dark 20:10 -demo YES -startSheet payCode -appearance dark
-  if want 85-paycode-still; then
-    sim 20 spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
-    WAIT=25 shot "$phone" 85-paycode-still 11:50 -demo YES -startSheet payCode
-    sim 20 spawn "$phone" defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
-  fi
   # 付款码的白底是不是真的做成了 HDR。
-  sim 40 spawn "$phone" log show --last 4m --style compact --predicate 'eventMessage CONTAINS "iDUT-HDR" OR eventMessage CONTAINS "iDUT-PAY"' 2>/dev/null | grep 'iDUT-HDR\|iDUT-PAY' | cut -c12-160 > out/hdr.txt
+  sim 40 spawn "$phone" log show --last 4m --style compact --predicate 'eventMessage CONTAINS "iDUT-HDR"' 2>/dev/null | grep -o 'iDUT-HDR.*' | sort | uniq -c > out/hdr.txt
   shot "$phone" 36-home-actions 09:20 -demo YES -startPage homeActions
   shot "$phone" 44-sports 09:20 -demo YES -startPage sports
   shot "$phone" 45-sports-dark 20:10 -demo YES -startPage sports -appearance dark
