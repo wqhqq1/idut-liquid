@@ -101,6 +101,7 @@ phone_shots() {
   shot "$phone" 32-home-weekend-dark 20:10 -demo YES -appearance dark
   day=2026-12-22
   WAIT=9 shot "$phone" 61-login-renewed 09:20 -demo YES -startExpiredWeb YES
+  WAIT=9 shot "$phone" 71-web-recording 09:20 -demo YES -startExpiredWeb YES -recordsPages YES
   shot "$phone" 38-profile-bottom 09:20 -demo YES -startTab profile -startAtBottom YES
   shot "$phone" 05-timetable-dark 14:00 -demo YES -startTab timetable -appearance dark
   shot "$phone" 06-services 09:20 -demo YES -startTab services

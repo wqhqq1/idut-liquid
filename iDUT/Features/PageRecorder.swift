@@ -11,15 +11,26 @@ final class PageRecorder: NSObject {
     private var saved = 0
     private var seen: Set<String> = []
     private let envelope = CardEnvelope(cipher: CardCipher())
+    /// 只记跳转和请求的大概，用来看登录卡在哪一步，可以跨好几个网页一直记。
+    let isBrief: Bool
+    private var isStopped = false
 
-    init(secrets: [String]) {
-        trace = PageTrace(secrets: secrets)
+    /// `continues` 是接着上次的写，应用重新打开过也不会断。
+    init(secrets: [String], isBrief: Bool = false, continues: Bool = false) {
+        self.isBrief = isBrief
+        let used = continues ? (try? FileManager.default.attributesOfItem(atPath: Self.file.path)[.size] as? Int) ?? 0 : 0
+        trace = PageTrace(secrets: secrets, limit: isBrief ? 600_000 : 1_200_000, used: used)
         super.init()
-        try? FileManager.default.removeItem(at: Self.file)
-        note("环境", Self.environment)
+        if !continues { Self.discard() }
+        note(used > 0 ? "应用重新打开了" : "环境", Self.environment)
     }
 
+    func hide(_ secrets: [String]) { trace.hide(secrets) }
+
+    func stop() { isStopped = true }
+
     func attach(to configuration: WKWebViewConfiguration) {
+        configuration.userContentController.removeScriptMessageHandler(forName: "idutTrace")
         configuration.userContentController.addUserScript(
             WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         )
@@ -27,7 +38,12 @@ final class PageRecorder: NSObject {
     }
 
     func note(_ kind: String, _ text: String, isCode: Bool = false) {
+        guard !isStopped else { return }
         var text = text
+        if isBrief {
+            guard let short = Self.brief(kind, text) else { return }
+            text = short
+        }
         if kind.hasSuffix("程序") || kind == "页面内容" {
             // 同一个程序和同一张页面只记一次，记录才装得下关键的部分。
             let mark = kind == "外部程序" ? String(text.prefix { $0 != "\n" }) : text
@@ -37,6 +53,22 @@ final class PageRecorder: NSObject {
         }
         trace.add(kind, at: Date().timeIntervalSince(started), text, isCode: isCode)
         save()
+    }
+
+    private static func brief(_ kind: String, _ text: String) -> String? {
+        // WebVPN 地址里那一长串是加密过的主机名，换成看得懂的。
+        let text = text.replacingOccurrences(of: SportsPlatform.tunnel, with: SportsPlatform.gateway + "/体育平台")
+            .replacingOccurrences(of: SchoolLinks.campusMap, with: SportsPlatform.gateway + "/校园地图")
+        switch kind {
+        case "外部程序": return nil
+        case "页内程序": return text.contains("location") ? String(text.prefix(1500)) : nil
+        case "页面内容": return String(text.prefix(2500))
+        case "请求", "回应", "提交表单":
+            // 玉兰卡的内容和登录无关，加密过的也不留。
+            let plain = text.range(of: "{\"datajson\"").map { text[..<$0.lowerBound] + "（没有记内容）" } ?? text[...]
+            return String(plain.prefix(1000))
+        default: return text
+        }
     }
 
     /// 每多一条就写一次，应用中途退出也不会丢。

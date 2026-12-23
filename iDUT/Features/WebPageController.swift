@@ -41,7 +41,7 @@ final class WebPageController: NSObject {
     @ObservationIgnored private var searchesCardPage: Bool
     @ObservationIgnored private var address: String
     /// 只在用户主动录制时才有。
-    @ObservationIgnored let recorder: PageRecorder?
+    @ObservationIgnored private(set) var recorder: PageRecorder?
 
     init(route: WebRoute, recorder: PageRecorder? = nil) {
         self.recorder = recorder
@@ -96,6 +96,21 @@ final class WebPageController: NSObject {
     func reload() {
         problem = nil
         if web.url == nil { start(address) } else { web.reload() }
+    }
+
+    /// 中途打开记录。这一页从下一次跳转起记全，已经走过的只有地址。
+    func record(with recorder: PageRecorder) {
+        self.recorder = recorder
+        recorder.attach(to: web.configuration)
+        let past = web.backForwardList.backList.map(\.url.absoluteString) + [web.url?.absoluteString ?? "空白页"]
+        recorder.note("从这一页开始记", "\(route.title)\n" + past.joined(separator: "\n"))
+    }
+
+    /// 登录状态有没有，看 Cookie 的名字就知道，不记内容。
+    private func noteCookies() async {
+        guard let recorder, recorder.isBrief else { return }
+        let cookies = await web.configuration.websiteDataStore.httpCookieStore.allCookies().filter { $0.domain.hasSuffix("dlut.edu.cn") }
+        recorder.note("现有 Cookie 的名字", cookies.map { "\($0.domain) \($0.name)" }.sorted().joined(separator: "\n"))
     }
 
     func goBack() { web.goBack() }
@@ -303,6 +318,7 @@ extension WebPageController: WKNavigationDelegate {
     ) {
         if navigationResponse.isForMainFrame {
             let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode
+            recorder?.note("网页回应", "\(status ?? 0) \(navigationResponse.response.url?.absoluteString ?? "")")
             isRefused = (status == 401 || status == 403) && navigationResponse.response.url?.host?.hasSuffix(".dlut.edu.cn") == true
         }
         decisionHandler(navigationResponse.canShowMIMEType ? .allow : .cancel)
@@ -317,6 +333,7 @@ extension WebPageController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
         recorder?.note("页面打开", web.url?.absoluteString ?? "")
         web.evaluateJavaScript("window.Whistle && Whistle.__onReady && Whistle.__onReady();", completionHandler: nil)
+        Task { await noteCookies() }
         Task { await findCardPage() }
         Task { await checkLogin() }
     }

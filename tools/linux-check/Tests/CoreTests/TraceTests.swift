@@ -72,6 +72,18 @@ final class TraceTests: XCTestCase {
         XCTAssertFalse(trace.text.contains("不该出现")); XCTAssertTrue(trace.text.contains("记录已满"))
     }
 
+    /// 记登录卡在哪一步时，票据和令牌都看不见，走到了哪一页要看得见。登录换过以后，新的凭据也要抹掉。
+    func testKeepsPathOfLoginButHidesTickets() {
+        var trace = PageTrace(secrets: ["VERIFY1"], used: 100)
+        XCTAssertEqual(trace.size, 100)
+        trace.add("跳转", at: 0, "GET https://webvpn.dlut.edu.cn/login?cas_login=true&ticket=ST-88-abcDEF\nGET https://webvpn.dlut.edu.cn/体育平台/cas/mobileCheckJump?ip=service.m.dlut.edu.cn&verify=VERIFY1")
+        XCTAssertTrue(trace.text.contains("https://webvpn.dlut.edu.cn/login?cas_login=true&ticket=〔"))
+        XCTAssertTrue(trace.text.contains("/体育平台/cas/mobileCheckJump?ip=service.m.dlut.edu.cn&verify=〔"))
+        XCTAssertFalse(trace.text.contains("abcDEF") || trace.text.contains("VERIFY1"))
+        trace.hide(["新的凭据"]); trace.add("网页", at: 1, "页面里写着新的凭据")
+        XCTAssertFalse(trace.text.contains("写着新的凭据"))
+    }
+
     /// 网络自助的回应里会带学校邮箱，还会把邮箱名单独再写一遍。
     func testHidesMailAddress() {
         let clean = TraceRedactor(secrets: []).clean(#"{"Email":"zhang_san1@mail.dlut.edu.cn","c_search":"mail.dlut.edu.cn, zhang_san1, 邮件服务"}"#)

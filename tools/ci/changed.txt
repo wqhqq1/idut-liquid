@@ -3,3 +3,4 @@
 68-island-compact
 70-island-expanded
 69-island-in-class
+71-web-recording

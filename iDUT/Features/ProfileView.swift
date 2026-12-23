@@ -54,12 +54,14 @@ struct ProfileView: View {
                     Section {
                         Button("录一次网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
                         Button("录一次玉兰卡操作", systemImage: "record.circle") { Task { await model.recordCard() } }
-                        if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
+                        if model.isRecordingPages {
+                            Button("正在记录网页，点这里结束", systemImage: "stop.circle") { model.stopRecordingPages(); hasTrace = true; reviewsTrace = true }
+                        } else if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
                         NavigationLink { SportsReadHistory() } label: { Label("体育打卡读取记录", systemImage: "figure.run") }
                     } header: {
                         Text("诊断")
                     } footer: {
-                        Text("想把哪一页做成原生的，就录一次。网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。")
+                        Text("想把哪一页做成原生的，就录一次。网络自助进去后，把流量、余额和在线设备都点开看一遍；玉兰卡进到要做的那一页，把按钮点一遍，不用真付款。完了点“结束记录”。网页登录卡住时，在网页右上角的三个点里点“开始记录”，退出重进也接着记。")
                     }
                     Section {
                         NavigationLink("关于") { AboutView() }

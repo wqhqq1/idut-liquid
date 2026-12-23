@@ -37,6 +37,7 @@ enum Preference {
     static let startSheet = "startSheet"
     static let startPaying = "startPaying"
     /// 一打开充值就把键盘叫出来。
+    static let recordsPages = "recordsPages"
     static let startTyping = "startTyping"
     /// 停在正在读取的样子。
     static let startLoading = "startLoading"

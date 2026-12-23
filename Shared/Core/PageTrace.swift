@@ -5,13 +5,18 @@ import Foundation
 struct PageTrace: Sendable {
     private(set) var lines: [String] = []
     private(set) var size = 0
-    private let redactor: TraceRedactor
+    private var redactor: TraceRedactor
     private let limit: Int
 
-    init(secrets: [String], limit: Int = 1_200_000) {
+    /// `used` 是接着上次的记录时，已经记了多少。
+    init(secrets: [String], limit: Int = 1_200_000, used: Int = 0) {
         redactor = TraceRedactor(secrets: secrets)
         self.limit = limit
+        size = used
     }
+
+    /// 登录换过以后，新的凭据也要抹掉。
+    mutating func hide(_ secrets: [String]) { redactor = TraceRedactor(secrets: secrets) }
 
     /// `isCode` 表示内容是网页自带的程序。程序里的短数字是逻辑的一部分，要留着。
     mutating func add(_ kind: String, at seconds: Double, _ text: String, isCode: Bool = false) {

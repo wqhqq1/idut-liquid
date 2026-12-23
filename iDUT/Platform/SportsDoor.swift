@@ -11,6 +11,7 @@ final class SportsDoor: NSObject {
     private let mark: (String) -> Void
     /// 登录时经过的网址和网页发过的请求，用来看出令牌从哪来，记下来给小组件自己登录用。
     private var pages: [URL] = []
+    var trail: String { pages.map(\.absoluteString).joined(separator: "\n") }
     private var calls: [SportsCall] = []
     private static let channel = "idutSports"
 

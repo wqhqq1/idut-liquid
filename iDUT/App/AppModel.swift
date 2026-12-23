@@ -117,6 +117,9 @@ final class AppModel {
     /// 正在进行的这次只用上次的凭据，不会重新登录。
     @ObservationIgnored private var readsSportsQuickly = false
     @ObservationIgnored private var hasTriedLearningSports = false
+    /// 用户在网页的菜单里打开了记录。
+    private(set) var isRecordingPages = false
+    @ObservationIgnored private var pageRecording: PageRecorder?
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var missesCache = false
@@ -135,6 +138,7 @@ final class AppModel {
         pinned = defaults.stringArray(forKey: Preference.pinned) ?? []
         for place in ActionPlace.allCases { actionIDs[place] = defaults.stringArray(forKey: place.key) }
         homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
+        isRecordingPages = defaults.bool(forKey: Preference.recordsPages)
         showsClassIsland = defaults.object(forKey: Preference.showsClassIsland) as? Bool ?? true
         classIslandMinutes = defaults.object(forKey: Preference.classIslandMinutes) as? Int ?? ClassAlert.usual
         remindsExams = defaults.object(forKey: Preference.remindsExams) as? Bool ?? true
@@ -220,6 +224,7 @@ final class AppModel {
             await client.signOut()
             cache.clear()
             WebSession.reset()
+            stopRecordingPages()
             PageRecorder.discard()
             shared.clear()
             ReloadLog().clear()
@@ -717,7 +722,12 @@ final class AppModel {
     }
 
     private func enterSports() async throws -> SportsCount {
-        let door = SportsDoor { [weak self] in self?.sportsAttempt?.mark($0) }
+        let recording = await currentRecording()
+        let door = SportsDoor { [weak self] step in
+            self?.sportsAttempt?.mark(step)
+            recording?.note("体育打卡登录", step)
+        }
+        defer { recording?.note("体育打卡走过的网址", door.trail) }
         let found = try await door.read(
             entry: SportsPlatform.entry(in: services.value ?? []), verify: await client.session?.verify, studentNumber: studentNumber, now: AppClock.now
         )
@@ -1112,11 +1122,58 @@ final class AppModel {
         web = WebRoute(title: "录制中", url: SchoolLinks.networkHelp, recorder: await recorder())
     }
 
-    /// 姓名、学号和登录凭据都要先抹掉再存。
     private func recorder() async -> PageRecorder {
+        stopRecordingPages()
+        return PageRecorder(secrets: await traceSecrets())
+    }
+
+    /// 姓名、学号和登录凭据都要先抹掉再存。
+    private func traceSecrets() async -> [String] {
         let session = await client.session
         let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
-        return PageRecorder(secrets: secrets.compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? []))
+        return secrets.compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
+    }
+
+    /// 从网页的菜单里打开，一直记到用户自己结束。中间退出网页、重新打开应用都接着记在同一份里。
+    func startRecordingPages() async -> PageRecorder {
+        let recorder = PageRecorder(secrets: await traceSecrets(), isBrief: true)
+        pageRecording = recorder
+        isRecordingPages = true
+        defaults.set(true, forKey: Preference.recordsPages)
+        return recorder
+    }
+
+    func stopRecordingPages() {
+        pageRecording?.stop()
+        pageRecording = nil
+        isRecordingPages = false
+        defaults.removeObject(forKey: Preference.recordsPages)
+    }
+
+    /// 打开网页时要用的记录，没在记录时为空。付款的页面不记。
+    func recording(for route: WebRoute, at address: String) async -> PageRecorder? {
+        if let recorder = route.recorder { return recorder }
+        guard route.page == nil, let recorder = await currentRecording() else { return nil }
+        recorder.note("打开网页", "\(route.title)\n\(address)\n\(await loginAge())")
+        return recorder
+    }
+
+    private func currentRecording() async -> PageRecorder? {
+        guard isRecordingPages else { return nil }
+        let secrets = await traceSecrets()
+        if let pageRecording {
+            pageRecording.hide(secrets)
+            return pageRecording
+        }
+        let recorder = PageRecorder(secrets: secrets, isBrief: true, continues: true)
+        pageRecording = recorder
+        return recorder
+    }
+
+    private func loginAge() async -> String {
+        guard let session = await client.session else { return "没有登录" }
+        func age(_ date: Date?) -> String { date.map { "\(Int(Date.now.timeIntervalSince($0) / 60)) 分钟前" } ?? "不知道" }
+        return "登录：\(age(session.signedInAt))，票据：\(age(session.ticketsSavedAt))，令牌：\(age(session.skeySavedAt))"
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

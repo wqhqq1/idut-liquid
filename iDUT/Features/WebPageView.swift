@@ -18,7 +18,7 @@ struct WebPageView: View {
             guard page == nil else { return }
             let address = await model.address(for: route)
             guard !Task.isCancelled else { return }
-            let page = WebPageController(route: route, recorder: route.recorder)
+            let page = WebPageController(route: route, recorder: await model.recording(for: route, at: address))
             page.renewLogin = { [model, route] web, byPassword in await model.renewLogin(of: web, for: route, byPassword: byPassword) }
             self.page = page
             page.start(address)
@@ -70,9 +70,9 @@ private struct WebPageBody: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("关闭", systemImage: "xmark") { dismiss() }
                     }
-                    if route.recorder != nil {
+                    if route.recorder != nil || model.isRecordingPages {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("结束记录") { reviewsTrace = true }.buttonStyle(.glassProminent).tint(Palette.action)
+                            Button("结束记录") { endRecording() }.buttonStyle(.glassProminent).tint(Palette.action)
                         }
                     }
                     ToolbarItemGroup(placement: .topBarTrailing) {
@@ -86,6 +86,11 @@ private struct WebPageBody: View {
                             }
                             if let url = page?.url {
                                 Button("在浏览器打开", systemImage: "safari") { UIApplication.shared.open(url) }
+                            }
+                            // 付款的页面不记。
+                            if route.recorder == nil, route.page == nil, !model.isRecordingPages {
+                                Divider()
+                                Button("开始记录", systemImage: "record.circle") { Task { await startRecording() } }
                             }
                         }
                     }
@@ -101,6 +106,16 @@ private struct WebPageBody: View {
         .onChange(of: page?.notice) { _, notice in
             if let notice { model.notice = notice; page?.notice = nil }
         }
+    }
+
+    private func startRecording() async {
+        page?.record(with: await model.startRecordingPages())
+        model.notice = "开始记录了。退出来重新点进网页也接着记，记好了点“结束记录”"
+    }
+
+    private func endRecording() {
+        model.stopRecordingPages()
+        reviewsTrace = true
     }
 }
 
