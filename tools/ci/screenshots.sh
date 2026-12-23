@@ -47,6 +47,9 @@ phone_shots() {
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
   shot "$phone" 56-network-dark 20:10 -demo YES -startPage network -appearance dark
+  sim 20 ui "$phone" content_size accessibility-large
+  shot "$phone" 57-home-bottom-large-text 09:20 -demo YES -startAtBottom YES
+  sim 20 ui "$phone" content_size large
   tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
@@ -110,6 +113,8 @@ pad_shots() {
   local pad; pad=$(pick 'iPad Pro 11-inch'); prepare "$pad"
   shot "$pad" 21-ipad-home 09:20 -demo YES
   shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
+  shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
+  tools/ci/publish.sh previews-pad > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$pad" 22-ipad-timetable 14:00 -demo YES -startTab timetable
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30
@@ -117,7 +122,6 @@ pad_shots() {
   WAIT=14 shot "$pad" 27-ipad-paycode 11:50 -demo YES -startSheet payCode
   WAIT=9 shot "$pad" 28-ipad-recharge 09:20 -demo YES -startSheet recharge
   WAIT=9 shot "$pad" 30-ipad-net 09:20 -demo YES -startSheet network
-  shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
   # 不带任何参数，和用户第一次打开一样，应该马上弹出通知权限。
   sim 60 launch --terminate-running-process "$pad" "$bundle" > /dev/null; sleep 8
   sim 40 io "$pad" screenshot --type=png out/29-ipad-first-launch.png > /dev/null 2>&1; note 29-ipad-first-launch

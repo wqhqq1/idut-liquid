@@ -12,15 +12,11 @@ struct HomeCardEditor: View {
             } header: {
                 Text("首页显示的（\(model.homeCards.count)）")
             } footer: {
-                Text("按住右边的把手拖动可以换顺序。玉兰卡和考试挨着时会并排放。")
+                Text("按住右边的把手拖动可以换顺序。玉兰卡和考试挨着时会并排放。最上面那排快捷按钮，还有常用服务里放哪些图标，都在“我的”里改。")
             }
             let hidden = HomeCard.allCases.filter { !model.homeCards.contains($0) }
             if !hidden.isEmpty {
                 Section("没有显示的") { ForEach(hidden) { row($0, isShown: false) } }
-            }
-            Section("首页的其他内容") {
-                NavigationLink(ActionPlace.home.title) { QuickActionEditor(place: .home) }
-                NavigationLink("首页常用服务") { PinEditor() }
             }
         }
         .environment(\.editMode, .constant(.active))
