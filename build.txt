@@ -1,0 +1,8 @@
+Lab.app/Lab:
+Load command 39
+      cmd LC_BUILD_VERSION
+  cmdsize 24
+ platform IOSSIMULATOR
+    minos 26.0
+      sdk 26.5
+   ntools 0
