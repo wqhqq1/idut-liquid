@@ -150,7 +150,7 @@ enum Provisioning {
         return parse(executable[start...])
     }
 
-    /// 解锁后显示的锁屏余额能不能用，也就是它那个扩展的签名带没带“数据保护”权限。应用和那个扩展都会问。
+    /// 带“数据保护”的锁屏余额，锁着时系统会不会藏。看它那个扩展的签名，只用来写说明，不影响显示。
     static let protectsBalance: Bool = {
         let file = Bundle.main.bundleURL.pathExtension == "appex" ? Bundle.main.executableURL : protectedWidgets?.appendingPathComponent("iDUTProtectedWidgets")
         guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }

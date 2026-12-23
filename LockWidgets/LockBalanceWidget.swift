@@ -3,7 +3,7 @@ import WidgetKit
 
 /// 锁屏上点一下才显示一会儿的余额，什么签名都能用。
 ///
-/// 解锁后一直显示的那个在 ProtectedWidgets 里。
+/// 藏不藏交给系统的那个在 ProtectedWidgets 里。
 @main
 struct IDUTLockWidgets: WidgetBundle {
     var body: some Widget { LockBalanceWidget() }

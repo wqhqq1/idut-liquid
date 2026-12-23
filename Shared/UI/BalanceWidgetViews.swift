@@ -271,8 +271,8 @@ struct LockBalanceEntryView: View {
 
     var body: some View {
         Group {
-            if let cover = entry.cover {
-                CoveredBalance(family: family, cover: cover)
+            if entry.isCovered {
+                CoveredBalance(family: family)
             } else {
                 BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, limits: entry.limits, now: entry.date, family: family)
             }
@@ -282,28 +282,21 @@ struct LockBalanceEntryView: View {
     }
 }
 
-/// 锁屏余额藏起数字时的样子。系统会把占位里的字涂成色块，所以要声明保留原样。
+/// 锁屏余额盖住数字时的样子，点一下显示。系统会把占位里的字涂成色块，所以要声明保留原样。
 struct CoveredBalance: View {
     var family: WidgetFamily
-    var cover: BalanceCover
 
-    private var action: ShowLockBalanceIntent? { cover == .untilTapped ? ShowLockBalanceIntent() : nil }
-    private var label: String { "玉兰卡余额，" + cover.hint }
+    private let label = "玉兰卡余额，点一下显示"
 
     var body: some View { content.unredacted() }
 
     @ViewBuilder private var content: some View {
         switch family {
         // 时间上方的一行不能放按钮，点了只会打开应用。
-        case .accessoryInline: Label(cover.line, systemImage: "creditcard")
-        case .accessoryRectangular:
-            if let action {
-                Button(intent: action) { rectangle }.buttonStyle(.plain).accessibilityLabel(label)
-            } else {
-                rectangle.accessibilityElement(children: .ignore).accessibilityLabel(label)
-            }
+        case .accessoryInline: Label("余额已隐藏", systemImage: "creditcard")
+        case .accessoryRectangular: Button(intent: ShowLockBalanceIntent()) { rectangle }.buttonStyle(.plain).accessibilityLabel(label)
         default:
-            LockCircle(action: action, label: label) {
+            LockCircle(action: ShowLockBalanceIntent(), label: label) {
                 VStack(spacing: 0) {
                     Image(systemName: "creditcard.fill").font(.caption2).lockEdge()
                     Text("¥••").font(.system(.body, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable()
@@ -317,7 +310,7 @@ struct CoveredBalance: View {
         VStack(alignment: .leading, spacing: 1) {
             Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
             Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable()
-            Text(cover.hint).font(.caption2).foregroundStyle(.secondary).lockEdge()
+            Text("点一下显示").font(.caption2).foregroundStyle(.secondary).lockEdge()
         }
         .lockRow()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

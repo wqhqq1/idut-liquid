@@ -52,7 +52,7 @@ struct ProfileView: View {
                         if model.sports.updatedAt != nil { updated("体育打卡", model.sports.updatedAt) }
                         if model.mode == .signedIn || UserDefaults.standard.bool(forKey: Preference.startAtBottom) { WidgetReadStatus() }
                         LabeledContent("锁屏余额", value: alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
-                        LabeledContent("锁屏余额（解锁后显示）", value: Provisioning.protectsBalance ? "可以用" : "签名不支持")
+                        LabeledContent("锁屏余额（数据保护）", value: Provisioning.protectsBalance ? "锁着时隐藏" : "锁着也显示")
                     }
                     Section {
                         Button("录一次网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }

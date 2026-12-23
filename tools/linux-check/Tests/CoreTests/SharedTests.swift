@@ -177,17 +177,14 @@ final class SharedTests: XCTestCase {
         XCTAssertTrue(snapshot.showsLockBalance(at: now.addingTimeInterval(3600)))
     }
 
-    func testEachBalanceHidesItsOwnWay() {
+    func testOnlyTheTapBalanceIsCovered() {
         var snapshot = WidgetSnapshot(balance: CardBalance(amount: "1.00"))
-        func cover(_ place: BalancePlace, _ isProtected: Bool) -> BalanceCover? { BalanceCover.pick(for: place, snapshot, isProtected: isProtected, at: now) }
-        XCTAssertNil(cover(.home, false))
-        XCTAssertEqual(cover(.lock, true), .untilTapped, "签名支不支持，点一下的那个都一样")
-        XCTAssertNil(cover(.protected, true), "锁着时由系统藏，解锁后一直显示")
-        XCTAssertEqual(cover(.protected, false), .unsupported)
+        XCTAssertTrue(BalancePlace.lock.covers(snapshot, at: now))
+        XCTAssertFalse(BalancePlace.home.covers(snapshot, at: now))
+        XCTAssertFalse(BalancePlace.protected.covers(snapshot, at: now), "带数据保护的那个全交给系统，自己不盖")
         snapshot.lockBalanceShownUntil = now + 30
-        XCTAssertNil(cover(.lock, false))
-        snapshot.alwaysShowsLockBalance = true
-        XCTAssertEqual(cover(.protected, false), .unsupported, "没有权限时，点过或者选了一直显示也不露数字")
+        XCTAssertFalse(BalancePlace.lock.covers(snapshot, at: now)); XCTAssertTrue(BalancePlace.lock.covers(snapshot, at: now + 30))
+        XCTAssertFalse(BalancePlace.lock.covers(WidgetSnapshot(), at: now), "还没读到余额时照实说")
     }
 
     func testWaterCode() {

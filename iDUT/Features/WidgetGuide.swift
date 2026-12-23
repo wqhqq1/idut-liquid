@@ -41,7 +41,7 @@ struct WidgetGuide: View {
                             HStack(spacing: 6) {
                                 schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                                 balance(.accessoryCircular, now).frame(width: 64, height: 64)
-                                CoveredBalance(family: .accessoryCircular, cover: .untilTapped).frame(width: 64, height: 64)
+                                CoveredBalance(family: .accessoryCircular).frame(width: 64, height: 64)
                                 WaterCodeLockButton(isShown: model.isWaterShown).frame(width: 64, height: 64)
                                 sports(.accessoryCircular, now).frame(width: 64, height: 64)
                             }
@@ -50,11 +50,6 @@ struct WidgetGuide: View {
                                 balance(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 sports(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                             }
-                            // 藏起数字时的两种样子：点一下显示，和解锁后显示（签名不支持时直接写出来）。
-                            HStack(spacing: 14) {
-                                CoveredBalance(family: .accessoryRectangular, cover: .untilTapped).frame(maxWidth: 160).frame(height: 72)
-                                CoveredBalance(family: .accessoryRectangular, cover: Provisioning.protectsBalance ? .untilUnlocked : .unsupported).frame(maxWidth: 160).frame(height: 72)
-                            }
                             HStack(spacing: 14) {
                                 network(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 network(.accessoryCircular, now).frame(width: 64, height: 64).frame(maxWidth: 160)
@@ -62,6 +57,11 @@ struct WidgetGuide: View {
                             HStack(spacing: 14) {
                                 electricity(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 electricity(.accessoryCircular, now).frame(width: 64, height: 64).frame(maxWidth: 160)
+                            }
+                            // 藏起数字时的两种样子：点一下显示，和系统遮住的。
+                            HStack(spacing: 14) {
+                                CoveredBalance(family: .accessoryRectangular).frame(maxWidth: 160).frame(height: 72)
+                                balance(.accessoryRectangular, now).redacted(reason: .placeholder).frame(maxWidth: 160).frame(height: 72)
                             }
                         }
                         .padding(.vertical, 18)
@@ -98,16 +98,16 @@ struct WidgetGuide: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// 锁屏余额有两种，第二种能不能用要看这次签名带没带“数据保护”权限。
+    /// 锁屏余额有两种，第二种锁着时藏不藏，要看这次签名带没带“数据保护”权限。
     private var lockHint: String {
         let state = if Provisioning.protectsBalance {
-            "这次的签名带了，两种随便选。"
+            "这次的签名带了，会藏。"
         } else if Provisioning.allowsDataProtection {
-            "这次的描述文件允许，但签名工具没有写进去，所以还用不了。"
+            "这次的描述文件允许，但签名工具没有写进去，所以锁着也看得到。"
         } else {
-            "这次的描述文件不带，所以用不了。"
+            "这次的描述文件不带，所以锁着也看得到。"
         }
-        return "余额有两种。“玉兰卡余额”点一下显示 30 秒，什么签名都能用。“玉兰卡余额（解锁后显示）”锁着时藏起数字，过了面容就一直显示，要签名带“数据保护”（Data Protection）权限。\(state)"
+        return "余额有两种。“玉兰卡余额”盖着数字，点一下显示 30 秒。“玉兰卡余额（数据保护）”不用点，数字一直在，签名带“数据保护”（Data Protection）权限时，锁着由系统藏起来。\(state)"
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {

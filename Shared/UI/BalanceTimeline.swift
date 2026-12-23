@@ -11,7 +11,8 @@ struct BalanceEntry: TimelineEntry {
     var limits: LowLimits?
     var waterNotice: String?
     var showsWater = false
-    var cover: BalanceCover?
+    /// 数字盖着，点一下才显示。
+    var isCovered = false
     var buttons = WidgetButton.usual
     var showsRecharge = true
 
@@ -43,12 +44,8 @@ struct BalanceTimeline: TimelineProvider {
     var place = BalancePlace.home
 
     func placeholder(in context: Context) -> BalanceEntry {
-        switch place {
-        case .home: sample
-        case .lock: BalanceEntry(date: .now, cover: .untilTapped)
-        // 手机锁着时系统画的就是这一张。
-        case .protected: BalanceEntry(date: .now, cover: .untilUnlocked)
-        }
+        // 手机锁着时，带“数据保护”权限的那个画的就是这一张，字由系统遮住，不自己画。
+        place == .lock ? BalanceEntry(date: .now, isCovered: true) : sample
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BalanceEntry) -> Void) {
@@ -91,12 +88,7 @@ struct BalanceTimeline: TimelineProvider {
         BalanceEntry(
             date: date, balance: snapshot?.balance, readAt: snapshot?.balanceReadAt, spending: snapshot?.spending, network: snapshot?.network,
             electricity: snapshot?.electricity, limits: snapshot?.limits,
-            waterNotice: snapshot?.waterNotice?.text(at: date), showsWater: snapshot?.showsWater(at: date) ?? false, cover: cover(snapshot, at: date)
+            waterNotice: snapshot?.waterNotice?.text(at: date), showsWater: snapshot?.showsWater(at: date) ?? false, isCovered: snapshot.map { place.covers($0, at: date) } ?? false
         )
-    }
-
-    private func cover(_ snapshot: WidgetSnapshot?, at date: Date) -> BalanceCover? {
-        guard let snapshot, snapshot.balance != nil else { return nil }
-        return BalanceCover.pick(for: place, snapshot, isProtected: Provisioning.protectsBalance, at: date)
     }
 }
