@@ -745,7 +745,7 @@ final class AppModel {
         // 已经在岛上时是点灵动岛进来的，看一眼就行；不在岛上才放上去。
         case .waterCode: run(WaterCodeActivity.isShowing ? .card : .waterCode)
         // 付完款回来。充值页还开着就由它自己查结果，应用被系统关过的话去看余额。
-        case nil: if PaymentApp.isReturn(url), sheet == nil, web == nil { run(.card) }
+        case nil: if PaymentApp.isReturn(url), sheet == nil, recharging == nil, web == nil { run(.card) }
         }
     }
 
