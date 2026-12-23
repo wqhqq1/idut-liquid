@@ -10,13 +10,17 @@ struct BalanceText: View {
     @ScaledMetric(relativeTo: .title) private var scale: CGFloat = 1
 
     var body: some View {
+        // 不缺时不设颜色，跟着外面走：卡面上是白的，白底上是黑的。包成 AnyShapeStyle(.foreground) 会丢掉外面的白色。
+        if let low { line.foregroundStyle(low) } else { line }
+    }
+
+    private var line: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             if unit == .yuan { small("¥") }
             Text(amount).font(.system(size: size * scale, weight: .bold, design: .rounded)).monospacedDigit()
             if unit == .degree { small("度") }
             if low != nil { LowMark(size: size * 0.5 * scale).padding(.leading, 3) }
         }
-        .foregroundStyle(low.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .contentTransition(.numericText())
