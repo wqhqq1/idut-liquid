@@ -106,7 +106,7 @@ struct WidgetReadHistory: View {
             "accessoryInline": "锁屏时间上方", "accessoryCircular": "锁屏圆形", "accessoryRectangular": "锁屏长方形",
         ]
         let size = widget.split(separator: ".").last.map(String.init) ?? widget
-        return sizes[size] ?? size
+        return (sizes[size] ?? size) + (widget.hasPrefix(BalancePlace.protected.rawValue + ".") ? "（解锁后显示）" : "")
     }
 }
 

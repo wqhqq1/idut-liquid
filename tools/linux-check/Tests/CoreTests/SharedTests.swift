@@ -177,6 +177,19 @@ final class SharedTests: XCTestCase {
         XCTAssertTrue(snapshot.showsLockBalance(at: now.addingTimeInterval(3600)))
     }
 
+    func testEachBalanceHidesItsOwnWay() {
+        var snapshot = WidgetSnapshot(balance: CardBalance(amount: "1.00"))
+        func cover(_ place: BalancePlace, _ isProtected: Bool) -> BalanceCover? { BalanceCover.pick(for: place, snapshot, isProtected: isProtected, at: now) }
+        XCTAssertNil(cover(.home, false))
+        XCTAssertEqual(cover(.lock, true), .untilTapped, "签名支不支持，点一下的那个都一样")
+        XCTAssertNil(cover(.protected, true), "锁着时由系统藏，解锁后一直显示")
+        XCTAssertEqual(cover(.protected, false), .unsupported)
+        snapshot.lockBalanceShownUntil = now + 30
+        XCTAssertNil(cover(.lock, false))
+        snapshot.alwaysShowsLockBalance = true
+        XCTAssertEqual(cover(.protected, false), .unsupported, "没有权限时，点过或者选了一直显示也不露数字")
+    }
+
     func testWaterCode() {
         let code = WaterCode(digits: "482913", issuedAt: now)
         XCTAssertEqual(code.spaced, "482 913")

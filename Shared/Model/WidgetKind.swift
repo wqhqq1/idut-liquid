@@ -5,6 +5,7 @@ enum WidgetKind {
     static let network = "local.idut.network"
     static let electricity = "local.idut.electricity"
     static let lockBalance = "local.idut.balance.lock"
+    static let protectedBalance = "local.idut.balance.protected"
     static let water = "local.idut.water.lock"
     static let waterControl = "local.idut.water"
 }

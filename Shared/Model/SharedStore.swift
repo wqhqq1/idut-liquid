@@ -150,17 +150,17 @@ enum Provisioning {
         return parse(executable[start...])
     }
 
-    /// 锁屏余额能不能在锁着时自己隐藏。应用和锁屏小组件都会问，看的都是锁屏小组件的签名。
-    static let hidesLockBalance: Bool = {
-        let file = Bundle.main.bundleURL.pathExtension == "appex" ? Bundle.main.executableURL : lockWidgets?.appendingPathComponent("iDUTLockWidgets")
+    /// 解锁后显示的锁屏余额能不能用，也就是它那个扩展的签名带没带“数据保护”权限。应用和那个扩展都会问。
+    static let protectsBalance: Bool = {
+        let file = Bundle.main.bundleURL.pathExtension == "appex" ? Bundle.main.executableURL : protectedWidgets?.appendingPathComponent("iDUTProtectedWidgets")
         guard let file, let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
         return signed(in: data)?[dataProtection] as? String == "NSFileProtectionComplete"
     }()
 
     /// 描述文件允不允许这项权限。允许却没签上，是签名工具漏掉了。
-    static var allowsDataProtection: Bool { (lockWidgets.flatMap(allowed) ?? entitlements)?[dataProtection] != nil }
+    static var allowsDataProtection: Bool { (protectedWidgets.flatMap(allowed) ?? entitlements)?[dataProtection] != nil }
 
-    private static var lockWidgets: URL? { Bundle.main.builtInPlugInsURL?.appendingPathComponent("iDUTLockWidgets.appex") }
+    private static var protectedWidgets: URL? { Bundle.main.builtInPlugInsURL?.appendingPathComponent("iDUTProtectedWidgets.appex") }
 
     private static let dataProtection = "com.apple.developer.default-data-protection"
 

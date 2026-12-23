@@ -41,7 +41,7 @@ struct WidgetGuide: View {
                             HStack(spacing: 6) {
                                 schedule(.accessoryCircular, now).frame(width: 64, height: 64)
                                 balance(.accessoryCircular, now).frame(width: 64, height: 64)
-                                CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
+                                CoveredBalance(family: .accessoryCircular, cover: .untilTapped).frame(width: 64, height: 64)
                                 WaterCodeLockButton(isShown: model.isWaterShown).frame(width: 64, height: 64)
                                 sports(.accessoryCircular, now).frame(width: 64, height: 64)
                             }
@@ -49,6 +49,11 @@ struct WidgetGuide: View {
                             HStack(spacing: 14) {
                                 balance(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
                                 sports(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                            }
+                            // 藏起数字时的两种样子：点一下显示，和解锁后显示（签名不支持时直接写出来）。
+                            HStack(spacing: 14) {
+                                CoveredBalance(family: .accessoryRectangular, cover: .untilTapped).frame(maxWidth: 160).frame(height: 72)
+                                CoveredBalance(family: .accessoryRectangular, cover: Provisioning.protectsBalance ? .untilUnlocked : .unsupported).frame(maxWidth: 160).frame(height: 72)
                             }
                             HStack(spacing: 14) {
                                 network(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
@@ -65,11 +70,9 @@ struct WidgetGuide: View {
                         .foregroundStyle(.white)
                         .background(LinearGradient(colors: DayPhase.night.sky, startPoint: .top, endPoint: .bottom), in: .rect(cornerRadius: 24, style: .continuous))
                         .environment(\.colorScheme, .dark)
-                        if !Provisioning.hidesLockBalance {
-                            Toggle("锁屏余额一直显示", isOn: $alwaysShowsLockBalance)
-                                .card()
-                                .onChange(of: alwaysShowsLockBalance) { model.publish() }
-                        }
+                        Toggle("“玉兰卡余额”不用点，一直显示", isOn: $alwaysShowsLockBalance)
+                            .card()
+                            .onChange(of: alwaysShowsLockBalance) { model.publish() }
                     }
                     section("用水码", "拿到码后自动出现在灵动岛和锁屏上，Apple Watch 会用下面第二种大字布局。" + (model.waterCode == nil ? "图里的数字是示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
@@ -95,11 +98,16 @@ struct WidgetGuide: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// 锁屏余额怎么藏起数字，要看这次签名带没带“数据保护”权限。
+    /// 锁屏余额有两种，第二种能不能用要看这次签名带没带“数据保护”权限。
     private var lockHint: String {
-        if Provisioning.hidesLockBalance { return "余额在手机锁着时不显示数字，过了面容才出现。" }
-        let reason = Provisioning.allowsDataProtection ? "签名工具没有写进“数据保护”权限" : "这次用的描述文件不带“数据保护”权限"
-        return "\(reason)，系统不会在锁屏时帮忙隐藏余额，所以改成点一下显示 30 秒。"
+        let state = if Provisioning.protectsBalance {
+            "这次的签名带了，两种随便选。"
+        } else if Provisioning.allowsDataProtection {
+            "这次的描述文件允许，但签名工具没有写进去，所以还用不了。"
+        } else {
+            "这次的描述文件不带，所以用不了。"
+        }
+        return "余额有两种。“玉兰卡余额”点一下显示 30 秒，什么签名都能用。“玉兰卡余额（解锁后显示）”锁着时藏起数字，过了面容就一直显示，要签名带“数据保护”（Data Protection）权限。\(state)"
     }
 
     private func schedule(_ family: WidgetFamily, _ now: Date) -> some View {

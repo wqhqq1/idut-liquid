@@ -264,14 +264,22 @@ private struct RectangularBalance: View {
     }
 }
 
-/// 锁屏余额为什么没显示数字。
-enum BalanceCover {
-    /// 手机还锁着，系统只让画占位。
-    case untilUnlocked
-    /// 签名不带“数据保护”权限，系统不会帮忙隐藏，所以点一下才显示。
-    case untilTapped
+/// 锁屏上的两种余额共用。
+struct LockBalanceEntryView: View {
+    var entry: BalanceEntry
+    @Environment(\.widgetFamily) private var family
 
-    var hint: String { self == .untilUnlocked ? "解锁后显示" : "点一下显示" }
+    var body: some View {
+        Group {
+            if let cover = entry.cover {
+                CoveredBalance(family: family, cover: cover)
+            } else {
+                BalanceWidgetContent(balance: entry.balance, readAt: entry.readAt, spending: entry.spending, limits: entry.limits, now: entry.date, family: family)
+            }
+        }
+        .containerBackground(for: .widget) { Color.clear }
+        .widgetURL(AppLink.card.url)
+    }
 }
 
 /// 锁屏余额藏起数字时的样子。系统会把占位里的字涂成色块，所以要声明保留原样。
@@ -287,7 +295,7 @@ struct CoveredBalance: View {
     @ViewBuilder private var content: some View {
         switch family {
         // 时间上方的一行不能放按钮，点了只会打开应用。
-        case .accessoryInline: Label(cover == .untilUnlocked ? "余额解锁后显示" : "余额已隐藏", systemImage: "creditcard")
+        case .accessoryInline: Label(cover.line, systemImage: "creditcard")
         case .accessoryRectangular:
             if let action {
                 Button(intent: action) { rectangle }.buttonStyle(.plain).accessibilityLabel(label)

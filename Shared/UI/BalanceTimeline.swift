@@ -40,11 +40,15 @@ struct BalanceOptionsTimeline: AppIntentTimelineProvider {
 
 /// 桌面和锁屏的余额小组件共用。
 struct BalanceTimeline: TimelineProvider {
-    /// 锁屏的小组件要藏起数字：签名带“数据保护”权限时，手机锁着系统会用占位代替内容；不带时点一下才显示。
-    var hidesNumbers = false
+    var place = BalancePlace.home
 
     func placeholder(in context: Context) -> BalanceEntry {
-        hidesNumbers ? BalanceEntry(date: .now, cover: .untilUnlocked) : sample
+        switch place {
+        case .home: sample
+        case .lock: BalanceEntry(date: .now, cover: .untilTapped)
+        // 手机锁着时系统画的就是这一张。
+        case .protected: BalanceEntry(date: .now, cover: .untilUnlocked)
+        }
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BalanceEntry) -> Void) {
@@ -64,8 +68,8 @@ struct BalanceTimeline: TimelineProvider {
     /// 到期后请系统再来要一次。零点也换一次，昨天的支出不能留到今天。
     func timeline(for family: WidgetFamily) async -> Timeline<BalanceEntry> {
         // 刚点了“显示”就先把已有的数字亮出来，收起以后再去读新的。
-        let widget = "\(hidesNumbers ? "lock" : "home").\(family)"
-        if hidesNumbers, let saved = SharedStore().load(), let end = saved.lockBalanceShownUntil, end > .now {
+        let widget = "\(place.rawValue).\(family)"
+        if place == .lock, let saved = SharedStore().load(), let end = saved.lockBalanceShownUntil, end > .now {
             // 收起时的那次更新是点出来的，不算自动。
             _ = ReloadLog().begin(.balance, widget: widget, next: .distantFuture)
             return Timeline(entries: [entry(saved), entry(saved, at: end)], policy: .atEnd)
@@ -92,7 +96,7 @@ struct BalanceTimeline: TimelineProvider {
     }
 
     private func cover(_ snapshot: WidgetSnapshot?, at date: Date) -> BalanceCover? {
-        guard hidesNumbers, let snapshot, snapshot.balance != nil, !Provisioning.hidesLockBalance else { return nil }
-        return snapshot.showsLockBalance(at: date) ? nil : .untilTapped
+        guard let snapshot, snapshot.balance != nil else { return nil }
+        return BalanceCover.pick(for: place, snapshot, isProtected: Provisioning.protectsBalance, at: date)
     }
 }
