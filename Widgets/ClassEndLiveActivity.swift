@@ -12,8 +12,11 @@ struct ClassEndLiveActivity: Widget {
                 .widgetURL(AppLink.timetable.url)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.bottom) {
-                    if !context.isStale { ClassEndRow(alert: context.attributes.alert).padding(.horizontal, 6) }
+                DynamicIslandExpandedRegion(.leading) {
+                    if !context.isStale { Text(context.attributes.alert.name).font(.headline).lineLimit(1).padding(.leading, 6) }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if !context.isStale { Text("下课了").font(.headline).foregroundStyle(Palette.lesson).padding(.trailing, 6) }
                 }
             } compactLeading: {
                 EmptyView()
