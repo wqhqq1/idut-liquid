@@ -17,6 +17,7 @@ struct ClassIslandView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
             Section {
                 Toggle("上课前自动上灵动岛", isOn: Binding(get: { model.showsClassIsland }, set: { model.setShowsClassIsland($0) }))
