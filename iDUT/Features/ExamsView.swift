@@ -32,6 +32,7 @@ struct ExamsView: View {
         .background(Palette.page)
         .refreshable { await model.pullToRefresh { await $0.refreshExams() } }
         .navigationTitle("考试安排")
+        .softTopEdge()
         .navigationSubtitle(model.exams.value?.semesterName ?? "")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

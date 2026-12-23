@@ -35,6 +35,7 @@ struct SportsView: View {
         .task { if model.sports.value?.isDue(at: AppClock.now) != false { await model.refreshSports() } }
         .refreshable { await model.pullToRefresh { await $0.refreshSports() } }
         .navigationTitle("体育打卡")
+        .softTopEdge()
         .toolbar {
             if let entry = SportsPlatform.entry(in: model.services.value ?? []) {
                 ToolbarItem(placement: .topBarTrailing) { Button("打开网页版", systemImage: "safari") { model.open(entry) } }

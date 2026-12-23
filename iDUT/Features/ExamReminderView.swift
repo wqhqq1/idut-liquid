@@ -54,6 +54,7 @@ struct ExamReminderView: View {
             }
         }
         .navigationTitle("考试提醒")
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $addsOwn) { OwnReminder { add($0) } }
         // 从系统设置回来时再看一眼权限。
@@ -128,6 +129,7 @@ private struct OwnReminder: View {
             }
             .padding(.horizontal, 16)
             .navigationTitle("自己定时间")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("取消", systemImage: "xmark") { dismiss() } }

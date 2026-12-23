@@ -59,6 +59,7 @@ struct TimetableView: View {
         }
         .animation(.smooth(duration: 0.25), value: shown == current)
         .navigationTitle("第 \(shown) 周")
+        .softTopEdge()
         .navigationSubtitle(range(table, shown))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarTitleMenu {

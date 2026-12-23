@@ -108,6 +108,7 @@ struct SignInView: View {
                 }
             }
             .navigationTitle("登录")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

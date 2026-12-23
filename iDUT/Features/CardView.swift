@@ -73,6 +73,7 @@ struct CardView: View {
             }
         }
         .navigationTitle("玉兰卡")
+        .softTopEdge()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("打开网页版", systemImage: "safari") { model.openPage("玉兰卡", SchoolLinks.cardHome) }

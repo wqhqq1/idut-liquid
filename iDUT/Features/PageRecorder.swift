@@ -207,6 +207,7 @@ struct TraceReview: View {
                     .background(.bar)
             }
             .navigationTitle("网页记录")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("关闭", systemImage: "xmark") { dismiss() } }

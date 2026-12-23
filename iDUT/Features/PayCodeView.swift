@@ -29,6 +29,7 @@ struct PayCodeView: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Palette.page)
             .navigationTitle("付款码")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("关闭", systemImage: "xmark") { dismiss() } }

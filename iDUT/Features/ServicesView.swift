@@ -30,6 +30,7 @@ struct ServicesView: View {
             .refreshable { await model.pullToRefresh { await $0.refreshServices() } }
             .safeAreaBar(edge: .top, spacing: 0) { filterBar }
             .navigationTitle("服务")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -111,6 +112,7 @@ struct PinEditor: View {
         }
         .environment(\.editMode, .constant(.active))
         .navigationTitle("首页常用")
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
     }
 

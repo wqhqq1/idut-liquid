@@ -24,6 +24,7 @@ struct QuickActionEditor: View {
         }
         .environment(\.editMode, .constant(.active))
         .navigationTitle(place.title)
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
     }
 

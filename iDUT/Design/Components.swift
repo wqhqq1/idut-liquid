@@ -13,6 +13,9 @@ struct CardSurface: ViewModifier {
 }
 
 extension View {
+    /// 顶部用渐变淡出。iOS 27 起系统默认换成了整块模糊，要写明才会用渐变。
+    func softTopEdge() -> some View { scrollEdgeEffectStyle(.soft, for: .top) }
+
     func card(padding: CGFloat = 16) -> some View { modifier(CardSurface(padding: padding)) }
 }
 

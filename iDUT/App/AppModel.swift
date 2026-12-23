@@ -786,15 +786,29 @@ final class AppModel {
         web = WebRoute(title: title, url: url, agent: agent)
     }
 
+    // MARK: 录制网页
+
     /// 体育平台读不到次数时，把打开它的过程录下来，看看卡在哪一步。
     func recordSports() async {
         guard mode == .signedIn else { return }
+        let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: await client.session?.verify)
+        web = WebRoute(title: "录制中", url: entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage, recorder: await recorder())
+    }
+
+    /// 录一次玉兰卡里的某个页面，照着它做原生界面。
+    func recordCardPage(_ page: SchoolLinks.CardPage) async {
+        guard mode == .signedIn else {
+            notice = "登录后才能录"
+            return
+        }
+        web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, cardPage: page, recorder: await recorder())
+    }
+
+    /// 姓名、学号和登录凭据都要先抹掉再存。
+    private func recorder() async -> PageRecorder {
         let session = await client.session
         let secrets = [name, studentNumber, session?.name, session?.studentNumber, session?.skey, session?.verify, session?.renewToken, session?.userID]
-            .compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? [])
-        let entry = SportsPlatform.entry(in: services.value ?? [])?.signedURL(verify: session?.verify)
-        let address = entry.map(SportsPlatform.tunneled) ?? SportsPlatform.runPage
-        web = WebRoute(title: "录制中", url: address, recorder: PageRecorder(secrets: secrets))
+        return PageRecorder(secrets: secrets.compactMap { $0 } + (session?.ticketItems.compactMap { $0["value"].string } ?? []))
     }
 
     /// 网页加载前调用：续期登录状态，再交给网页。

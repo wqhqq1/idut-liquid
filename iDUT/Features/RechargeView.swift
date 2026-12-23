@@ -56,6 +56,7 @@ struct RechargeView: View {
                 }
             }
             .navigationTitle("充值")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("关闭", systemImage: "xmark") { dismiss() } }

@@ -12,6 +12,7 @@ struct HomeView: View {
                 page(topInset: proxy.safeAreaInsets.top)
             }
             .navigationTitle("首页")
+            .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
             .toolbar {

@@ -25,6 +25,7 @@ struct SearchView: View {
                 }
             }
             .navigationTitle("搜索")
+            .softTopEdge()
         }
         .searchable(text: $query, prompt: Text("服务、课程、老师、教室"))
         .sheet(item: $selected) { CourseDetail(meeting: $0) }

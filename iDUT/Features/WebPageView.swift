@@ -48,6 +48,7 @@ private struct WebPageBody: View {
                     }
                 }
                 .navigationTitle(route.title)
+                .softTopEdge()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -92,6 +93,10 @@ private struct WebPageBody: View {
 private struct WebContent: UIViewRepresentable {
     var page: WebPageController
 
-    func makeUIView(context: Context) -> WKWebView { page.web }
+    func makeUIView(context: Context) -> WKWebView {
+        page.web.scrollView.topEdgeEffect.style = .soft
+        return page.web
+    }
+
     func updateUIView(_ view: WKWebView, context: Context) {}
 }

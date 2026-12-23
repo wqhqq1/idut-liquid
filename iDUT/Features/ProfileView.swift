@@ -7,6 +7,8 @@ struct ProfileView: View {
     @AppStorage(Preference.timetableAsList) private var asList = false
     @AppStorage(Preference.alwaysShowsLockBalance) private var alwaysShowsLockBalance = false
     @State private var confirmsSignOut = false
+    @State private var hasTrace = false
+    @State private var reviewsTrace = false
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,14 @@ struct ProfileView: View {
                         LabeledContent("锁屏余额", value: Provisioning.hidesLockBalance ? "解锁后才显示" : alwaysShowsLockBalance ? "一直显示" : "点一下才显示").id("锁屏余额")
                     }
                     Section {
+                        Button("录一次网费充值", systemImage: "record.circle") { Task { await model.recordCardPage(.netPay) } }
+                        if hasTrace { Button("查看上次的记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }
+                    } header: {
+                        Text("诊断")
+                    } footer: {
+                        Text("会自动进入“网费充值”。选好金额，把微信和支付宝各点一次，跳过去就返回，不用付款，再点“结束记录”。")
+                    }
+                    Section {
                         NavigationLink("关于") { AboutView() }
                         Button(model.mode == .demo ? "退出演示" : "退出登录", role: .destructive) { confirmsSignOut = true }
                             .confirmationDialog(
@@ -57,7 +67,11 @@ struct ProfileView: View {
                     }
                 }
                 .task { if UserDefaults.standard.bool(forKey: Preference.startAtBottom) { proxy.scrollTo("锁屏余额", anchor: .center) } }
+                .sheet(isPresented: $reviewsTrace, onDismiss: { hasTrace = PageRecorder.lastText != nil }) { TraceReview() }
+                .onAppear { hasTrace = PageRecorder.lastText != nil }
+                .onChange(of: model.web) { _, _ in hasTrace = PageRecorder.lastText != nil }
                 .navigationTitle("我的")
+                .softTopEdge()
             }
         }
     }
@@ -139,6 +153,7 @@ private struct WidgetReadHistory: View {
             }
         }
         .navigationTitle("\(title)自动更新")
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -159,6 +174,7 @@ struct AboutView: View {
             }
         }
         .navigationTitle("关于")
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
     }
 }

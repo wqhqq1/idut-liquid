@@ -31,6 +31,8 @@ jobs:
         run: tools/ci/build.sh
       - name: 截图
         run: tools/ci/screenshots.sh ${{ matrix.device }}
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: 保存结果
         if: always()
         run: tools/ci/publish.sh previews-${{ matrix.device }}

@@ -78,6 +78,7 @@ struct WidgetGuide: View {
             .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
         }
         .navigationTitle("小组件和灵动岛")
+        .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
     }
 
