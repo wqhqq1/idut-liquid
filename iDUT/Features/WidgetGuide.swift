@@ -164,11 +164,13 @@ private struct WidgetButtonSamples: View {
                 }
                 tile(338) { electricity("64.80", .systemMedium) }
                 tile(338) { electricity("8.20", .systemMedium) }
-                HStack(spacing: 14) {
-                    tile(158) { electricity("128.60", .systemSmall, offers: false, isNew: true) }
-                    tile(158, art: true) { low(.systemSmall) }
-                }
+            } else if kind == "low" {
                 tile(338, art: true) { low(.systemMedium) }
+                HStack(spacing: 14) {
+                    tile(158, art: true) { low(.systemSmall) }
+                    tile(158) { electricity("128.60", .systemSmall, offers: false, isNew: true) }
+                }
+                tile(338) { electricity("128.60", .systemMedium, isNew: true) }
             } else {
                 tile(338, art: true) { balance([.payCode, .waterCode, .recharge, .networkFee]) }
                 tile(338, art: true) { balance([.payCode, .waterCode, .recharge], showsWater: true) }

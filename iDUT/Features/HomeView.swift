@@ -35,6 +35,7 @@ struct HomeView: View {
                 case .network: NetworkView()
                 case .electricity: ElectricityView()
                 case .lowBalance: LowBalanceView()
+                case .about: AboutView()
                 case .widgets: WidgetGuide()
                 case .shortcuts: QuickActionEditor(place: .icon)
                 case .homeActions: QuickActionEditor(place: .home)

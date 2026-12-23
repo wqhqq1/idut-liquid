@@ -67,6 +67,8 @@ phone_shots() {
   shot "$phone" 74-electricity-dark 20:10 -demo YES -startPage electricity -appearance dark
   shot "$phone" 75-electricity-recharge 09:20 -demo YES -startSheet electricity
   shot "$phone" 76-electricity-recharge-full 09:20 -demo YES -startSheet electricity -startExpanded YES
+  shot "$phone" 79-low-widgets 09:20 -demo YES -startPage widgets -startWidgetButtons low
+  shot "$phone" 80-about 09:20 -demo YES -startPage about
   shot "$phone" 78-low-balance 09:20 -demo YES -startPage lowBalance
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 62-net-loading 09:20 -demo YES -startSheet network -startLoading YES

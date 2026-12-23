@@ -10,7 +10,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, network, electricity, lowBalance, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders
+    case exams, card, network, electricity, lowBalance, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders, about
 }
 
 /// 从哪里都能弹出来的页面。
