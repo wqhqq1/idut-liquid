@@ -16,9 +16,9 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     /// 换了教室或时间就算另一条，好把旧的换掉。
     var id: String { "\(name)|\(room ?? "")|\(Int(start.timeIntervalSince1970))|\(Int(end.timeIntervalSince1970))" }
 
-    /// 用来试效果的假课。
+    /// 用来试效果的假课。系统最早在上岛两分钟后才认下课，所以不能更短。
     static func trial(at now: Date) -> ClassAlert {
-        ClassAlert(name: trialName, room: "示例楼 A203", start: now + 40, end: now + 100, showsAt: now + 8)
+        ClassAlert(name: trialName, room: "示例楼 A203", start: now + 40, end: now + 130, showsAt: now + 8)
     }
 
     private static let trialName = "试一下上岛"

@@ -13,46 +13,36 @@ struct ClassLiveActivity: Widget {
             let staysAfterEnd = context.state.staysAfterEnd == true
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    if !isOver {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(alert.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                            Text(alert.place).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.5)
-                        }
-                        .padding(.leading, 6)
-                    }
+                    if !isOver { ClassRing(alert: alert, hasBegun: hasBegun).frame(width: 80, height: 80).padding(.leading, 4) }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !isOver {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(alert.caption(hasBegun: hasBegun)).font(.caption).foregroundStyle(.secondary)
-                            ClassCountdown(alert: alert, hasBegun: hasBegun).font(.title2.weight(.semibold)).frame(maxWidth: 100, alignment: .trailing)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            ClassDetails(alert: alert, alignment: .trailing)
+                            CloseClassButton()
                         }
-                        .padding(.trailing, 6)
+                        .padding(.trailing, 4)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if isOver {
-                        ClassOverRow(alert: alert).padding(.horizontal, 6)
-                    } else {
-                        HStack(spacing: 14) {
-                            ClassProgress(alert: alert)
-                            CloseClassButton()
-                        }
-                        .padding(.horizontal, 6)
-                    }
+                    if isOver { ClassOverRow(alert: alert).padding(.horizontal, 6) }
                 }
             } compactLeading: {
-                if !isOver || staysAfterEnd {
-                    Text(alert.place).font(.caption.weight(.semibold)).foregroundStyle(isOver ? .white : Palette.lesson).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 76)
+                if !isOver {
+                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false).frame(width: 22, height: 22)
+                } else if staysAfterEnd {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
                 }
             } compactTrailing: {
-                if !isOver {
-                    ClassCountdown(alert: alert, hasBegun: hasBegun).font(.caption.weight(.semibold)).frame(maxWidth: 48)
-                } else if staysAfterEnd {
-                    Text("下课了").font(.caption.weight(.semibold)).foregroundStyle(Palette.lesson)
+                if !isOver || staysAfterEnd {
+                    Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
                 }
             } minimal: {
-                if !isOver || staysAfterEnd { Image(systemName: "book.fill").foregroundStyle(Palette.lesson) }
+                if !isOver {
+                    ClassRing(alert: alert, hasBegun: hasBegun, showsTime: false)
+                } else if staysAfterEnd {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
+                }
             }
             .keylineTint(isOver ? nil : Palette.lesson)
             .widgetURL(AppLink.timetable.url)

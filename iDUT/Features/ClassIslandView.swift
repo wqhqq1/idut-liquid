@@ -12,7 +12,7 @@ struct ClassIslandView: View {
         let upcoming = model.upcomingClasses(now: AppClock.now)
         List {
             Section {
-                ClassBanner(alert: sample(upcoming.first), hasBegun: false, isOver: false)
+                ClassBanner(alert: sample(upcoming.first), hasBegun: false, isOver: false, isSample: true)
                     .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -48,7 +48,7 @@ struct ClassIslandView: View {
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
                 } footer: {
-                    Text("假装 40 秒后上课，再过一分钟下课，下课一分钟后收掉。")
+                    Text("假装 40 秒后上课，一分半后下课，再过一分钟收掉。橙色一圈走完就是上课，蓝色走满就是下课。")
                 }
             }
         }

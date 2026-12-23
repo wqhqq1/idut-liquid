@@ -111,6 +111,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// 下课一分钟后，系统从这里把应用叫醒。
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        WakeCall.shared.finish = completionHandler
+        WakeCall.shared.connect()
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {

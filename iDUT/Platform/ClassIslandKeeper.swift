@@ -12,7 +12,7 @@ enum ClassIslandKeeper {
         let end = Activity<ClassAttributes>.activities.map { now.timeIntervalSince($0.attributes.alert.end) }.max() ?? 0
         NSLog("idutprobe 收拾前 \(states()) 离下课 \(Int(end)) 秒")
         defer { NSLog("idutprobe 收拾后 \(states())") }
-        let promised = Set(Activity<ClassEndAttributes>.activities.filter { $0.activityState == .pending }.map(\.attributes.alert.id))
+        let promised = Set(Activity<ClassEndAttributes>.activities.filter { $0.activityState == .pending && $0.attributes.alert.closesAt > now + 2 }.map(\.attributes.alert.id))
         for activity in Activity<ClassAttributes>.activities {
             let alert = activity.attributes.alert
             guard [.active, .stale].contains(activity.activityState) else { continue }
@@ -25,7 +25,7 @@ enum ClassIslandKeeper {
                 await activity.update(ActivityContent(state: state, staleDate: alert.end))
             }
         }
-        for activity in Activity<ClassEndAttributes>.activities where [.active, .stale].contains(activity.activityState) {
+        for activity in Activity<ClassEndAttributes>.activities where [.active, .stale].contains(activity.activityState) || activity.attributes.alert.closesAt <= now + 2 {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }

@@ -63,6 +63,7 @@ enum ClassIsland {
             } catch { break placing }
         }
         UserDefaults.standard.set(planned, forKey: Preference.classIslandPlanned)
+        await keepWakeCalls()
         // 有没有人来收变了的，下课后留不留字也跟着变。
         for activity in Live.activities where isKept(activity.activityState) {
             let alert = activity.attributes.alert
@@ -85,15 +86,23 @@ enum ClassIsland {
         }
     }
 
-    /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛，二十秒后下课。
+    /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛，四十五秒后上课。
     static func test(startsNow: Bool = false, closes: Bool = true) async throws {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         for activity in Ending.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         for _ in 0..<2 where Live.activities.count + Ending.activities.count + WaterCodeActivity.count > limit - 2 { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
-        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 25) }
+        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 45, .now + 130) }
         try request(alert, now: .now, closes: closes)
-        if closes { try requestEnd(of: alert) }
+        let way = UserDefaults.standard.string(forKey: "way") ?? "e"
+        if way == "g" { try requestEnd(of: alert) }
+        await WakeCall.shared.set([alert.closesAt])
+        NSLog("idutprobe 排好了 \(way)，下课 \(alert.end)")
+    }
+
+    /// 应用睡着时要靠它叫醒，时间和排着的收尾一样。
+    private static func keepWakeCalls() async {
+        await WakeCall.shared.set(Ending.activities.filter { $0.activityState == .pending }.map(\.attributes.alert.closesAt))
     }
 
     private static func isKept(_ state: ActivityState) -> Bool { [.active, .pending, .stale].contains(state) }
