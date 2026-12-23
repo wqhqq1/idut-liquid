@@ -9,6 +9,8 @@ struct IDUTApp: App {
 
     init() {
         let model = AppModel()
+        IslandProbe.say("应用启动，看得到：\(IslandProbe.states())")
+        if UserDefaults.standard.bool(forKey: "probeIsland") { Task { try? await Task.sleep(for: .seconds(2)); await IslandProbe.run() } }
         _model = State(initialValue: model)
         // 小组件和灵动岛的按钮会让系统在后台启动应用，这时没有界面，只跑下面这几件事。
         AppHooks.refreshBalance = { await model.refreshBalanceFromWidget() }

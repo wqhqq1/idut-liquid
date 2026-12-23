@@ -1,0 +1,25 @@
+name: 灵动岛试验
+on:
+  push:
+    branches: [probe-island]
+permissions:
+  contents: write
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, name: ios26 }
+          - { runner: xcode-27, name: ios27 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ci/screenshots.sh boot-phone || true
+      - run: tools/ci/build.sh
+      - run: tools/ci/probe.sh
+      - if: always()
+        run: tools/ci/publish.sh probe-${{ matrix.name }}
+        env:
+          GH_TOKEN: ${{ github.token }}
