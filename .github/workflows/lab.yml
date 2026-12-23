@@ -1,0 +1,22 @@
+name: 动画实验
+on:
+  push:
+    branches: [lab]
+permissions: { contents: write }
+concurrency: { group: lab, cancel-in-progress: true }
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix: { sdk: [26, 27] }
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash run.sh
+        env: { SDK: "${{ matrix.sdk }}", VARIANTS: "A B C D E F G H I J F0 C0" }
+      - if: always()
+        run: |
+          cd out && git init -q -b lab-out-${{ matrix.sdk }} && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" lab-out-${{ matrix.sdk }}
