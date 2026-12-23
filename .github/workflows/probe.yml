@@ -9,16 +9,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: macos-26, name: ios26 }
-    runs-on: ${{ matrix.runner }}
+        way: [a, b, c, d]
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - run: tools/ci/screenshots.sh boot-phone || true
       - run: tools/ci/build.sh
-      - run: tools/ci/probe.sh
+      - run: tools/ci/probe.sh ${{ matrix.way }}
       - if: always()
-        run: tools/ci/publish.sh probe-${{ matrix.name }}
+        run: tools/ci/publish.sh probe-${{ matrix.way }}
         env:
           GH_TOKEN: ${{ github.token }}

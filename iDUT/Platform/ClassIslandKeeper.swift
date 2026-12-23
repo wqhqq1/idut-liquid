@@ -4,14 +4,7 @@ import Foundation
 /// 上课了改成倒数下课，下课了收掉。应用每次被系统叫醒时都顺手看一眼。
 /// 只有应用的进程看得到实时活动，小组件里拿到的总是空的。
 enum ClassIslandKeeper {
-    static func states() -> String {
-        (Activity<ClassAttributes>.activities.map { "课:\($0.activityState)" } + Activity<ClassEndAttributes>.activities.map { "收:\($0.activityState)" }).joined(separator: ",")
-    }
-
     static func tidy(at now: Date = .now) async {
-        let end = Activity<ClassAttributes>.activities.map { now.timeIntervalSince($0.attributes.alert.end) }.max() ?? 0
-        NSLog("idutprobe 收拾前 \(states()) 离下课 \(Int(end * 10)) 十分之一秒")
-        defer { NSLog("idutprobe 收拾后 \(states())") }
         let promised = Set(Activity<ClassEndAttributes>.activities.filter { $0.activityState == .pending }.map(\.attributes.alert.id))
         for activity in Activity<ClassAttributes>.activities {
             let alert = activity.attributes.alert
@@ -59,7 +52,7 @@ enum ClassIslandKeeper {
     private static func follow<Attributes: ActivityAttributes>(_ activity: Activity<Attributes>) {
         guard watched?.insert(activity.id).inserted == true else { return }
         Task {
-            for await state in activity.activityStateUpdates where state == .active || state == .stale { await tidy() }
+            for await state in activity.activityStateUpdates { NSLog("idutprobe \(Attributes.self) 变成 \(state)"); if state == .active || state == .stale { await tidy() } }
             watched?.remove(activity.id)
         }
     }

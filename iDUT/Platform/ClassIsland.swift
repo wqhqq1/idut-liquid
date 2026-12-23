@@ -91,10 +91,16 @@ enum ClassIsland {
         for activity in Ending.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
         for _ in 0..<2 where Live.activities.count + Ending.activities.count + WaterCodeActivity.count > limit - 2 { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
-        (alert.showsAt, alert.start, alert.end) = (.now + 8, .now + 20, .now + 40)
-        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 25) }
+        (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 40)
+        let way = UserDefaults.standard.string(forKey: "way") ?? "a"
         try request(alert, now: .now, closes: closes)
-        if closes { try requestEnd(of: alert) }
+        if way != "d" { try requestEnd(of: alert) }
+        if way == "c" || way == "d" {
+            var next = ClassAlert.trial(at: .now)
+            (next.room, next.showsAt, next.start, next.end) = ("下一节", .now + 3600, .now + 4500, .now + 9000)
+            try request(next, now: .now, closes: true)
+        }
+        NSLog("idutprobe 排好了 \(way)，下课 \(alert.end)")
     }
 
     private static func isKept(_ state: ActivityState) -> Bool { [.active, .pending, .stale].contains(state) }
@@ -115,7 +121,7 @@ enum ClassIsland {
     private static func requestEnd(of alert: ClassAlert) throws {
         let notice = AlertConfiguration(title: "下课了", body: "\(alert.name)", sound: .named("silence.wav"))
         _ = try Ending.request(
-            attributes: ClassEndAttributes(alert: alert), content: ActivityContent(state: .init(), staleDate: alert.closesAt + 30), pushType: nil,
+            attributes: ClassEndAttributes(alert: alert), content: ActivityContent(state: .init(), staleDate: UserDefaults.standard.string(forKey: "way") == "a" ? alert.closesAt + 30 : nil), pushType: nil,
             style: .standard, alertConfiguration: notice, start: alert.closesAt
         )
     }
