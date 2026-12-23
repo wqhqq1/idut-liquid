@@ -62,9 +62,6 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
 
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
-  # 刚开机时第一次画灵动岛要等十几秒。
-  island "$phone" now 22 68-island-compact 110 69-island-in-class
-  island "$phone" later 9 70-island-expanded
   shot "$phone" 77-buttons-electricity 09:20 -demo YES -startPage widgets -startWidgetButtons electricity
   shot "$phone" 73-electricity 09:20 -demo YES -startPage electricity
   shot "$phone" 74-electricity-dark 20:10 -demo YES -startPage electricity -appearance dark
@@ -149,6 +146,10 @@ phone_shots() {
   sim 20 ui "$phone" content_size accessibility-large
   shot "$phone" 11-home-large-text 09:20 -demo YES
   shot "$phone" 12-timetable-large-text 09:20 -demo YES -startTab timetable
+  # 放在最后：试上岛会约好过几分钟叫醒应用，叫醒的那次不带演示参数，会盖住别的截图。
+  sim 20 ui "$phone" content_size large > /dev/null 2>&1
+  island "$phone" now 22 68-island-compact 110 69-island-in-class
+  island "$phone" later 9 70-island-expanded
 }
 
 pad_shots() {
