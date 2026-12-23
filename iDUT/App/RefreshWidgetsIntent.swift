@@ -11,23 +11,3 @@ struct RefreshWidgetsIntent: AppIntent {
         .result(value: try await AppHooks.refreshWidgets?() ?? "")
     }
 }
-
-struct IDUTShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: RefreshWidgetsIntent(), phrases: ["用\(.applicationName)刷新小组件", "\(.applicationName)刷新小组件"],
-            shortTitle: "刷新小组件", systemImageName: "arrow.clockwise"
-        )
-    }
-}
-
-enum ShortcutProblem: Error, CustomLocalizedStringResourceConvertible {
-    case signedOut, unread(String)
-
-    var localizedStringResource: LocalizedStringResource {
-        switch self {
-        case .signedOut: "先打开 i大工 登录，才能刷新小组件"
-        case .unread(let reason): "没读到余额：\(reason)"
-        }
-    }
-}

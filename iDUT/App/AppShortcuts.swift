@@ -8,6 +8,11 @@ struct IDUTShortcuts: AppShortcutsProvider {
             phrases: ["\(.applicationName)用水码", "用\(.applicationName)申请用水码"],
             shortTitle: "用水码", systemImageName: "shower.fill"
         )
+        AppShortcut(
+            intent: RefreshWidgetsIntent(),
+            phrases: ["用\(.applicationName)刷新小组件", "\(.applicationName)刷新小组件"],
+            shortTitle: "刷新小组件", systemImageName: "arrow.clockwise"
+        )
     }
 }
 

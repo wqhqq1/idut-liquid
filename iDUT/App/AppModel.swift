@@ -148,7 +148,7 @@ final class AppModel {
 
     /// 快捷指令用。刚付完款学校可能慢几秒才更新，余额没变就隔一会儿再读，系统只给三十秒左右。
     func refreshWidgetsFromShortcut() async throws -> String {
-        guard mode == .signedIn else { throw ShortcutProblem.signedOut }
+        guard mode == .signedIn else { throw SchoolError.needLogin("先打开 i大工 登录，才能刷新小组件") }
         await restoreSession()
         let before = balance.value?.amount
         async let sports: Void = refreshSportsFromWidget()
@@ -160,7 +160,7 @@ final class AppModel {
         await sports
         // 内容没变时上面不会叫小组件更新，这里再叫一次，更新时间才会跟着走。
         reloadWidgets()
-        if let error = balance.error { throw ShortcutProblem.unread(error.message) }
+        if let error = balance.error { throw error }
         return balance.value?.amount ?? ""
     }
 
