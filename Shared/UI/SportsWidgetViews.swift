@@ -47,7 +47,7 @@ struct SportsWidgetContent: View {
     var body: some View {
         if let count {
             switch family {
-            case .accessoryInline: Label("体育打卡 \(count.done)/\(count.required)", systemImage: "figure.run")
+            case .accessoryInline: line(count)
             case .accessoryCircular: circle(count)
             case .accessoryRectangular: rectangle(count)
             case .systemMedium: medium(count)
@@ -125,24 +125,35 @@ struct SportsWidgetContent: View {
         .accessibilityLabel("刷新打卡次数")
     }
 
+    /// 时间上方的一行不能改字号，放不下时换短一点的说法。
+    private func line(_ count: SportsCount) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Label("体育打卡 \(count.done)/\(count.required)", systemImage: "figure.run")
+            Label("打卡 \(count.done)/\(count.required)", systemImage: "figure.run")
+            Label("\(count.done)/\(count.required)", systemImage: "figure.run")
+        }
+    }
+
     private func circle(_ count: SportsCount) -> some View {
         Gauge(value: count.progress) {
             Image(systemName: "figure.run")
         } currentValueLabel: {
-            Text("\(count.done)").font(.system(.title3, design: .rounded).weight(.semibold))
+            Text("\(count.done)").font(.system(.title3, design: .rounded).weight(.semibold)).lockFigure()
         }
         .gaugeStyle(.accessoryCircular)
+        .lockRound()
         .accessibilityElement()
         .accessibilityLabel("体育打卡 \(count.done) 次，要求 \(count.required) 次")
     }
 
     private func rectangle(_ count: SportsCount) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label("体育打卡", systemImage: "figure.run").font(.caption.weight(.medium))
-            Text("\(count.done)/\(count.required) 次").font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit().widgetAccentable()
-            Gauge(value: count.progress) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
+            Label("体育打卡", systemImage: "figure.run").font(.caption.weight(.medium)).lockEdge()
+            Text("\(count.done)/\(count.required) 次").font(.system(.title2, design: .rounded).weight(.semibold)).monospacedDigit().lockFigure().widgetAccentable()
+            LockBar(progress: count.progress).padding(.bottom, 2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .lockRow()
     }
 
     private func updated(_ count: SportsCount) -> String {

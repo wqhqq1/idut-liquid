@@ -223,12 +223,13 @@ private struct CircularSchedule: View {
             AccessoryWidgetBackground()
             if let session = moment.today.first {
                 VStack(spacing: 0) {
-                    Image(systemName: "book.closed.fill").font(.caption)
+                    Image(systemName: "book.closed.fill").font(.caption).lockEdge()
                     Text(SchoolCalendar.time(session.start <= moment.date ? session.end : session.start))
                         .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
-                        .minimumScaleFactor(0.7)
-                    Text(session.start <= moment.date ? "下课" : "上课").font(.system(size: 9))
+                        .lockFigure()
+                    Text(session.start <= moment.date ? "下课" : "上课").font(.system(size: 9)).lockEdge()
                 }
+                .padding(.horizontal, 6)
                 .widgetAccentable()
             } else {
                 VStack(spacing: 1) {
@@ -237,6 +238,7 @@ private struct CircularSchedule: View {
                 }
             }
         }
+        .lockRound()
     }
 }
 
@@ -246,17 +248,17 @@ private struct RectangularSchedule: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let session = moment.today.first ?? moment.next {
-                Text(moment.label(for: session)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Text(session.meeting.name).font(.headline).lineLimit(1).widgetAccentable()
+                Text(moment.label(for: session)).font(.caption.weight(.medium)).foregroundStyle(.secondary).lockEdge()
+                Text(session.meeting.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
                 Text([ScheduleMoment.range(session), session.meeting.room].compactMap { $0 }.joined(separator: " "))
                     .font(.caption.monospacedDigit())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lockEdge()
             } else {
                 Text("课表").font(.caption).foregroundStyle(.secondary)
                 Text("接下来一周没有课").font(.headline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .lockRow()
     }
 }

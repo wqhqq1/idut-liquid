@@ -23,6 +23,7 @@ enum Preference {
     static let startTradeDetail = "startTradeDetail"
     static let startSheet = "startSheet"
     static let startPaying = "startPaying"
+    static let startAtBottom = "startAtBottom"
 }
 
 enum Appearance: String, CaseIterable, Identifiable {

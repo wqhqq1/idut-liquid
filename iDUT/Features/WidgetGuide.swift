@@ -32,12 +32,19 @@ struct WidgetGuide: View {
                         tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
                     section("锁屏", "长按锁屏，点“自定”，再点时间下面的位置。用水码点一下就上岛，锁着时要先过面容。锁屏底部的两个按钮也能换成用水码。\n\n" + lockHint) {
-                        HStack(spacing: 8) {
-                            schedule(.accessoryCircular, now).frame(width: 64, height: 64)
-                            balance(.accessoryCircular, now).frame(width: 64, height: 64)
-                            CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
-                            WaterCodeLockButton().frame(width: 64, height: 64)
-                            sports(.accessoryCircular, now).frame(width: 64, height: 64)
+                        VStack(spacing: 14) {
+                            HStack(spacing: 6) {
+                                schedule(.accessoryCircular, now).frame(width: 64, height: 64)
+                                balance(.accessoryCircular, now).frame(width: 64, height: 64)
+                                CoveredBalance(family: .accessoryCircular, cover: .untilUnlocked).frame(width: 64, height: 64)
+                                WaterCodeLockButton().frame(width: 64, height: 64)
+                                sports(.accessoryCircular, now).frame(width: 64, height: 64)
+                            }
+                            // 和锁屏上的格子一样大，字放不放得下在这里就能看出来。
+                            HStack(spacing: 14) {
+                                balance(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                                sports(.accessoryRectangular, now).frame(maxWidth: 160).frame(height: 72)
+                            }
                         }
                         .padding(.vertical, 18)
                         .padding(.horizontal, 12)
@@ -68,6 +75,7 @@ struct WidgetGuide: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Palette.page)
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
         }
         .navigationTitle("小组件和灵动岛")
         .navigationBarTitleDisplayMode(.inline)

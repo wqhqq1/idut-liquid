@@ -17,7 +17,7 @@ struct BalanceWidgetContent: View {
         if let balance {
             switch family {
             case .systemMedium: MediumBalance(balance: balance, spent: spent, updated: updated, waterNotice: waterNotice)
-            case .accessoryInline: Label("余额 ¥\(balance.amount)" + (spentAmount.map { " · 今日 \($0)" } ?? ""), systemImage: "creditcard").privacySensitive()
+            case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount).privacySensitive()
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
             default: SmallBalance(balance: balance, spent: spent, updated: updated)
@@ -103,6 +103,29 @@ private struct MediumBalance: View {
     }
 }
 
+/// 时间上方的一行不能改字号，放不下时换短一点的说法，不让结尾被截掉。
+private struct InlineBalance: View {
+    var amount: String
+    var spent: String?
+
+    var body: some View {
+        if let spent {
+            ViewThatFits(in: .horizontal) {
+                line("余额 ¥\(amount) · 今日 \(spent)")
+                line("¥\(amount) · 今日 \(spent)")
+                line("¥\(amount)")
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                line("余额 ¥\(amount)")
+                line("¥\(amount)")
+            }
+        }
+    }
+
+    private func line(_ text: String) -> some View { Label(text, systemImage: "creditcard") }
+}
+
 private struct CircularBalance: View {
     var balance: CardBalance
 
@@ -110,16 +133,16 @@ private struct CircularBalance: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image(systemName: "creditcard.fill").font(.caption2)
+                Image(systemName: "creditcard.fill").font(.caption2).lockEdge()
                 Text("¥\(balance.amount.split(separator: ".").first.map(String.init) ?? balance.amount)")
                     .font(.system(.body, design: .rounded).weight(.semibold))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
+                    .lockFigure()
                     .widgetAccentable()
                     .privacySensitive()
             }
-            .padding(4)
+            .padding(7)
         }
+        .lockRound()
         .accessibilityElement()
         .accessibilityLabel("玉兰卡余额 \(balance.amount) 元")
     }
@@ -131,11 +154,12 @@ private struct RectangularBalance: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
-            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable().privacySensitive()
-            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive()
+            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
+            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable().privacySensitive()
+            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive().lockEdge()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .lockRow()
     }
 }
 
@@ -172,19 +196,21 @@ struct CoveredBalance: View {
         default:
             LockCircle(action: action, label: label) {
                 VStack(spacing: 0) {
-                    Image(systemName: "creditcard.fill").font(.caption2)
-                    Text("¥••").font(.system(.body, design: .rounded).weight(.semibold)).widgetAccentable()
+                    Image(systemName: "creditcard.fill").font(.caption2).lockEdge()
+                    Text("¥••").font(.system(.body, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable()
                 }
+                .lockRound()
             }
         }
     }
 
     private var rectangle: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium))
-            Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).widgetAccentable()
-            Text(cover.hint).font(.caption2).foregroundStyle(.secondary)
+            Label("玉兰卡", systemImage: "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
+            Text("¥ ••••").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable()
+            Text(cover.hint).font(.caption2).foregroundStyle(.secondary).lockEdge()
         }
+        .lockRow()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(.rect)
     }

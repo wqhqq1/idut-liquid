@@ -74,6 +74,9 @@ phone_shots() {
   sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
   sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
+  shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
+  sim 20 ui "$phone" content_size extra-extra-extra-large
+  shot "$phone" 34-lock-large 09:20 -demo YES -startPage widgets -startAtBottom YES
   sim 20 ui "$phone" content_size accessibility-large
   shot "$phone" 11-home-large-text 09:20 -demo YES
   shot "$phone" 12-timetable-large-text 09:20 -demo YES -startTab timetable
