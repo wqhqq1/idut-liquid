@@ -1,5 +1,6 @@
 #!/bin/bash
 # 在模拟器里打开每个页面并截图。全部用演示数据，不登录，也不联网读学校数据。
+# 平时只截 changed.txt 里写的那几页，手动运行编译流程时（ONLY 为空）才全部截。
 # 用法：screenshots.sh phone|pad，编译前可以先用 boot-phone|boot-pad 让模拟器开机。
 if [[ "$1" != boot-* ]]; then
   app=$(find build/Build/Products -maxdepth 2 -name '*.app' | head -1)
@@ -13,10 +14,14 @@ note() { echo "$(date +%T) $*" | tee -a out/steps.txt; }
 # 模拟器偶尔会卡住，每条命令都限时。
 sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun simctl "$@"; }
 
+# 这一页这次要不要截。
+want() { [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]]; }
+
 pick() { xcrun simctl list devices available | grep -E "$1" | head -1 | grep -oE '[0-9A-F-]{36}'; }
 
 shot() { # 设备 文件名 时间 其余为启动参数
   local device=$1 name=$2 time=$3; shift 3
+  want "$name" || return 0
   sim 20 status_bar "$device" override --time "$time" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 > /dev/null 2>&1
   sim 60 launch --terminate-running-process "$device" "$bundle" \
     -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demoNow "${day}T$time" "$@" > /dev/null || echo "启动失败: $name" | tee -a out/problems.txt
@@ -41,6 +46,7 @@ prepare() { # 设备
 # 灵动岛只有应用不在前台时才显示，所以切到系统设置再截。
 island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   local device=$1 kind=$2; shift 2
+  want "$2" || return 0
   sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
   sleep 7
   # later 要看应用关掉以后到点还会不会上岛。
@@ -51,7 +57,6 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
 
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
-  # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
   island "$phone" now 4 68-island-compact 28 69-island-over
   island "$phone" later 14 70-island-expanded
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
@@ -64,7 +69,6 @@ phone_shots() {
   shot "$phone" 66-course-editor 09:20 -demo YES -startTab timetable -startCourseEditor YES
   shot "$phone" 67-class-island 09:20 -demo YES -startPage classIsland
   shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
   shot "$phone" 59-buttons-balance 09:20 -demo YES -startPage widgets -startWidgetButtons balance
   shot "$phone" 53-network 09:20 -demo YES -startPage network
@@ -113,8 +117,10 @@ phone_shots() {
   shot "$phone" 14-card-closed 23:55 -demo YES -startPage card
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。
-  sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
-  sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
+  if want 18-island; then
+    sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
+    sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
+  fi
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
   # 放几条自动更新的记录，看“我的”里怎么写。
   local group; group=$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')
@@ -136,7 +142,6 @@ pad_shots() {
   shot "$pad" 21-ipad-home 09:20 -demo YES
   shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
-  tools/ci/publish.sh previews-pad > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$pad" 22-ipad-timetable 14:00 -demo YES -startTab timetable
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark
   shot "$pad" 24-ipad-welcome 06:30
@@ -145,8 +150,10 @@ pad_shots() {
   WAIT=9 shot "$pad" 28-ipad-recharge 09:20 -demo YES -startSheet recharge
   WAIT=9 shot "$pad" 30-ipad-net 09:20 -demo YES -startSheet network
   # 不带任何参数，和用户第一次打开一样，应该马上弹出通知权限。
-  sim 60 launch --terminate-running-process "$pad" "$bundle" > /dev/null; sleep 8
-  sim 40 io "$pad" screenshot --type=png out/29-ipad-first-launch.png > /dev/null 2>&1; note 29-ipad-first-launch
+  if want 29-ipad-first-launch; then
+    sim 60 launch --terminate-running-process "$pad" "$bundle" > /dev/null; sleep 8
+    sim 40 io "$pad" screenshot --type=png out/29-ipad-first-launch.png > /dev/null 2>&1; note 29-ipad-first-launch
+  fi
 }
 
 case "$1" in

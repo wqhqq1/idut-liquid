@@ -36,18 +36,9 @@ extension ClassAlert {
     func caption(hasBegun: Bool) -> String { hasBegun ? "离下课还有" : "\(SchoolCalendar.time(start)) 上课" }
 }
 
-enum Trying {
-    nonisolated(unsafe) static var way = "0"
-    static func draw(_ place: String, _ alert: ClassAlert, _ isStale: Bool) { way = alert.teachers ?? "0"; NSLog("idutprobe 画\(place) 第\(way)种 过期=\(isStale)") }
-}
-
 /// 不想看了就收掉。这节课不会再弹出来，下一节照常。
 struct CloseClassButton: View {
     var body: some View {
-        if Trying.way == "0" { button }
-    }
-
-    var button: some View {
         Button(intent: EndClassIslandIntent()) {
             Image(systemName: "xmark")
                 .font(.footnote.weight(.bold))
@@ -72,6 +63,21 @@ struct ClassOverRow: View {
             CloseClassButton()
         }
         .font(.subheadline)
+        .foregroundStyle(.white)
+    }
+}
+
+/// 下课那一刻弹出来的一行。
+struct ClassEndRow: View {
+    var alert: ClassAlert
+
+    var body: some View {
+        HStack {
+            Text(alert.name).fontWeight(.semibold).lineLimit(1)
+            Spacer(minLength: 12)
+            Text("下课了").foregroundStyle(Palette.lesson)
+        }
+        .font(.headline)
         .foregroundStyle(.white)
     }
 }
@@ -113,10 +119,6 @@ struct ClassProgress: View {
     var alert: ClassAlert
 
     var body: some View {
-        if Trying.way < "2" { bar }
-    }
-
-    var bar: some View {
         VStack(spacing: 4) {
             ProgressView(timerInterval: alert.start...alert.end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(Palette.lesson)
             HStack {

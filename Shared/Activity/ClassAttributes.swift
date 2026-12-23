@@ -10,3 +10,10 @@ struct ClassAttributes: ActivityAttributes {
 
     var alert: ClassAlert
 }
+
+/// 下课那一刻才出现的实时活动。系统放它上岛时会叫醒应用，应用趁机把刚下课的那节收掉，再收掉它自己。
+struct ClassEndAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {}
+
+    var alert: ClassAlert
+}

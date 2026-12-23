@@ -69,6 +69,24 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(ClassAlert.upcoming(in: all, minutesBefore: 15, now: at(23, 11, 40)).first?.showsAt, at(23, 13, 15))
     }
 
+    func testSlotsForClosing() {
+        let all = table([meeting("甲", 3, 1, 2), meeting("乙", 3, 3, 4), meeting("丙", 3, 5, 5), meeting("丁", 3, 6, 6), meeting("戊", 5, 1, 1)])
+        func names(_ minutes: Int, _ limit: Int, closes: Bool = true) -> [String] {
+            ClassAlert.slots(for: ClassAlert.upcoming(in: all, minutesBefore: minutes, now: at(23, 7)), limit: limit, closes: closes).map {
+                switch $0 {
+                case .show(let alert): alert.name
+                case .close(let alert): alert.name + "收"
+                }
+            }
+        }
+        XCTAssertEqual(names(15, 5), ["甲", "甲收", "乙", "乙收", "丙"], "名额用完就停，后面的改发通知")
+        XCTAssertEqual(names(15, 4), ["甲", "甲收", "乙", "乙收"])
+        // 提前 30 分钟时，甲一下课乙就上岛，丙丁也是紧挨着的，不用单独收。
+        XCTAssertEqual(names(30, 5), ["甲", "乙", "乙收", "丙", "丁"])
+        XCTAssertEqual(names(15, 5, closes: false), ["甲", "乙", "丙", "丁", "戊"])
+        XCTAssertEqual(names(15, 0), [])
+    }
+
     func testOverlappingClassesDoNotShowAfterTheyStart() {
         let all = table([meeting("甲", 3, 1, 4), meeting("乙", 3, 3, 4)])
         let alerts = ClassAlert.upcoming(in: all, minutesBefore: 15, now: at(23, 7), days: 1)

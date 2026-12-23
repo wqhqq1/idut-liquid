@@ -1,24 +1,26 @@
 #!/bin/bash
-# 逐种样子试，看是哪一处让灵动岛显示不出来。
-app=$(find build/Build/Products -maxdepth 2 -name '*.app' | head -1); mkdir -p out
+# 下课那一刻能不能叫醒应用把课收掉。
+app=$(find build/Build/Products -maxdepth 2 -name '*.app' | head -1); mkdir -p out; ls "$app" | grep -i silence >> out/env.txt
 sim() { local limit=$1; shift; perl -e 'alarm shift; exec @ARGV' "$limit" xcrun simctl "$@"; }
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 phone=$(xcrun simctl list devices booted | grep -oE '[0-9A-F-]{36}' | head -1)
 sim 600 bootstatus "$phone" -b > /dev/null
 sim 400 install "$phone" "$app" || sim 400 install "$phone" "$app" || exit 1
-sim 180 launch "$phone" "$bundle" -demo YES > /dev/null; sleep 12
-try() { # 名字 参数…
-  local name=$1; shift
-  sim 60 launch --terminate-running-process "$phone" "$bundle" -demo YES "$@" > /dev/null; echo "$name $(date +%T)" >> out/env.txt; sleep 6
-  sim 30 io "$phone" screenshot --type=png "out/$name-app.png" > /dev/null 2>&1
-  sim 60 launch "$phone" com.apple.Preferences > /dev/null
-  for i in 1 2 3; do sleep 5; sim 30 io "$phone" screenshot --type=png "out/$name-$i.png" > /dev/null 2>&1; done
+snap() { sim 30 io "$phone" screenshot --type=png "out/$1.png" > /dev/null 2>&1; }
+# 先热一次身，第一次画灵动岛很慢。
+sim 180 launch "$phone" "$bundle" -demo YES -startClassTrial now > /dev/null; sleep 8; sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 35
+try() { # 名字 样式 keep|kill
+  sim 60 launch --terminate-running-process "$phone" "$bundle" -demo YES -startClassTrial later -way "$2" > /dev/null; sleep 4
+  echo "$1 $(date +%T)" >> out/env.txt
+  [ "$3" = kill ] && sim 20 terminate "$phone" "$bundle"
+  sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 16; snap "$1-0"
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 1; snap "$1-$i"; done
 }
-for way in 3 2 1 0; do try "way$way" -startClassTrial now -way $way; done
-try later0 -startClassTrial later -way 0
-try later3 -startClassTrial later -way 3
-try water -startWaterCode YES
+try keep standard keep
+try kill standard kill
+try keept transient keep
+try killt transient kill
+sim 60 launch --terminate-running-process "$phone" "$bundle" -demo YES -startClassTrial fill -startWaterCode YES > /dev/null; sleep 7
+sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6; snap water
 sim 60 spawn "$phone" log show --last 12m --style compact --predicate 'eventMessage CONTAINS "idutprobe"' > out/probe.txt 2>&1
-sim 90 spawn "$phone" log show --last 12m --style compact --predicate '(process == "liveactivitiesd" AND category == "activityManager") OR (process == "iDUTWidgets" AND messageType >= 16) OR (process == "chronod" AND messageType >= 16)' 2>/dev/null | cut -c1-500 | tail -400 > out/daemon.txt
-for f in ~/Library/Logs/DiagnosticReports/*iDUT*; do [ -f "$f" ] && head -c 9000 "$f" > "out/crash-$(basename "$f").txt"; done
 cat out/env.txt out/probe.txt

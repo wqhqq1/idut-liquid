@@ -10,6 +10,7 @@ struct IDUTWidgets: WidgetBundle {
         NetworkWidget()
         WaterCodeWidget()
         ClassLiveActivity()
+        ClassEndLiveActivity()
         WaterCodeLiveActivity()
         WaterCodeControl()
     }

@@ -27,9 +27,15 @@ struct ClassIslandView: View {
                     }
                 }
             } footer: {
-                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。\n下课时内容会清空，也可以随时按叉关掉，下一节照常。")
+                Text("到点由系统放上去，应用不用开着，锁屏和 Apple Watch 上也有。上一节还没下课时，等下课再换下一节。不想看了随时按叉关掉，下一节照常。")
             }
             if model.showsClassIsland {
+                Section {
+                    Toggle("下课自动收掉", isOn: Binding(get: { model.closesClassIsland }, set: { model.setClosesClassIsland($0) }))
+                } footer: {
+                    Text(model.closesClassIsland ? "下课时系统会叫醒应用来收掉，灵动岛会先弹一下。这也要占名额，一次能排的课会少一两节。"
+                         : "下课时只清空内容，剩下的黑条等下一节上岛或打开应用时再收掉。")
+                }
                 if !isAllowed { denied }
                 Section {
                     ForEach(upcoming.prefix(6)) { alert in row(alert) }
@@ -37,7 +43,7 @@ struct ClassIslandView: View {
                 } header: {
                     Text("接下来")
                 } footer: {
-                    if !upcoming.isEmpty { Text("系统不让一次排太多，先排最近 \(ClassIsland.limit) 节，每次打开应用或运行快捷指令“刷新小组件”时接着往后排。来不及排的课，到点改发一条普通通知，点开就会上岛。") }
+                    if !upcoming.isEmpty { Text("系统不让一次排太多，先排最近几节，每次打开应用或运行快捷指令“刷新小组件”时接着往后排。来不及排的课，到点改发一条普通通知，点开就会上岛。") }
                 }
                 Section {
                     Button(isTesting ? "8 秒后上岛，可以先锁屏或回到桌面" : "试一次") { Task { await test() } }.disabled(isTesting || !isAllowed)
@@ -91,7 +97,7 @@ struct ClassIslandView: View {
 
     private func test() async {
         isTesting = true
-        do { try await ClassIsland.test() } catch { model.notice = "这次没排上，过一会儿再试" }
+        do { try await ClassIsland.test(closes: model.closesClassIsland) } catch { model.notice = "这次没排上，过一会儿再试" }
         try? await Task.sleep(for: .seconds(10))
         isTesting = false
     }

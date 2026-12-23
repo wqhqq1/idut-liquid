@@ -6,12 +6,10 @@ import WidgetKit
 struct ClassLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassAttributes.self) { context in
-            let _ = Trying.draw("锁屏", context.attributes.alert, context.isStale)
             ClassActivityView(alert: context.attributes.alert, hasBegun: context.state.hasBegun, isOver: context.isStale)
                 .widgetURL(AppLink.timetable.url)
         } dynamicIsland: { context in
             let alert = context.attributes.alert, hasBegun = context.state.hasBegun, isOver = context.isStale
-            let _ = Trying.draw("灵动岛", alert, isOver)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     if !isOver {
@@ -43,11 +41,11 @@ struct ClassLiveActivity: Widget {
                     }
                 }
             } compactLeading: {
-                if alert.teachers == "3" { Text("教室") } else if !isOver {
+                if !isOver {
                     Text(alert.place).font(.caption.weight(.semibold)).foregroundStyle(Palette.lesson).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 76)
                 }
             } compactTrailing: {
-                if alert.teachers == "3" { Text("上课") } else if !isOver { ClassCountdown(alert: alert, hasBegun: hasBegun).font(.caption.weight(.semibold)).frame(maxWidth: 48) }
+                if !isOver { ClassCountdown(alert: alert, hasBegun: hasBegun).font(.caption.weight(.semibold)).frame(maxWidth: 48) }
             } minimal: {
                 if !isOver { Image(systemName: "book.fill").foregroundStyle(Palette.lesson) }
             }

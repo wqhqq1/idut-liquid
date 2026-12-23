@@ -5,9 +5,10 @@ import Foundation
 @MainActor
 enum ClassIsland {
     private typealias Live = Activity<ClassAttributes>
+    private typealias Ending = Activity<ClassEndAttributes>
 
-    /// 系统限制每个应用同时排几个，已经在显示的也算。留一个给用水码。
-    static let limit = 4
+    /// 系统限制每个应用同时排几个，已经在显示的也算。用水码要用时会让出最晚的一个。
+    static let limit = 5
 
     static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
@@ -17,63 +18,99 @@ enum ClassIsland {
     }
 
     /// 照着接下来的课重排一遍：多余的取消，缺的补上，已经排对的不动。返回没排上的。
-    static func sync(_ plan: [ClassAlert], now: Date = .now) async -> [ClassAlert] {
+    static func sync(_ plan: [ClassAlert], closes: Bool, now: Date = .now) async -> [ClassAlert] {
         await ClassIslandKeeper.tidy(at: now)
-        // 已经开始的课不用再排，还挂在岛上的下面会留着。
-        let ahead = plan.filter { $0.start > now }.prefix(limit)
-        let wanted = Dictionary(ahead.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var placed: Set<String> = []
-        for activity in Live.activities where [.active, .pending, .stale].contains(activity.activityState) {
+        var planned = (UserDefaults.standard.dictionary(forKey: Preference.classIslandPlanned) as? [String: Date] ?? [:]).filter { now.timeIntervalSince($0.value) < 2 * 86_400 }
+        let shown = Set(Live.activities.filter { $0.activityState != .pending && isKept($0.activityState) }.map(\.attributes.alert.id))
+        let slots = ClassAlert.slots(for: plan.filter { alert in
+            if shown.contains(alert.id) { return true }
+            // 上过岛又不见了，是用户自己关掉的，不再弹出来。
+            if alert.showsAt <= now, let earlier = planned[alert.id], earlier <= now { return false }
+            return alert.start > now
+        }, limit: limit - WaterCodeActivity.count, closes: closes)
+
+        var placed: Set<String> = [], closing: Set<String> = []
+        for activity in Live.activities where isKept(activity.activityState) {
             let alert = activity.attributes.alert
             // 已经上岛的只看课还在不在，没上岛的连时间也要对。
-            let isRight = activity.activityState == .pending ? wanted[alert.id] == alert : plan.contains { $0.id == alert.id }
-            if isRight || alert.isTrial, !placed.contains(alert.id) {
-                placed.insert(alert.id)
-            } else {
-                await activity.end(nil, dismissalPolicy: .immediate)
-            }
+            let isRight = activity.activityState == .pending ? slots.contains(.show(alert)) : plan.contains { $0.id == alert.id }
+            if isRight || alert.isTrial, placed.insert(alert.id).inserted { continue }
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        for activity in Ending.activities where isKept(activity.activityState) {
+            let alert = activity.attributes.alert
+            // 换了提前的时间不影响下课，只看是不是同一节。
+            let isRight = slots.contains { if case .close(let one) = $0 { one.id == alert.id } else { false } }
+            if isRight || alert.isTrial, closing.insert(alert.id).inserted { continue }
+            await activity.end(nil, dismissalPolicy: .immediate)
         }
         guard isEnabled else { return [] }
 
-        var planned = (UserDefaults.standard.dictionary(forKey: Preference.classIslandPlanned) as? [String: Date] ?? [:]).filter { now.timeIntervalSince($0.value) < 2 * 86_400 }
-        for alert in ahead where placed.count < limit && !placed.contains(alert.id) {
-            // 上过岛又不见了，是用户自己关掉的，不再弹出来。
-            if alert.showsAt <= now, let shown = planned[alert.id], shown <= now { continue }
-            do { try request(alert, now: now) } catch { break }
-            planned[alert.id] = alert.showsAt
-            placed.insert(alert.id)
+        placing: for slot in slots {
+            do {
+                switch slot {
+                case .show(let alert) where !placed.contains(alert.id):
+                    try request(alert, now: now)
+                    planned[alert.id] = alert.showsAt
+                    placed.insert(alert.id)
+                case .close(let alert) where !closing.contains(alert.id): try requestEnd(of: alert)
+                default: break
+                }
+            } catch { break placing }
         }
         UserDefaults.standard.set(planned, forKey: Preference.classIslandPlanned)
         return plan.filter { $0.showsAt > now && !placed.contains($0.id) }
     }
 
-    /// 排不下别的实时活动时，让出最晚的那一节。下次打开应用会补回来。
+    /// 排不下别的实时活动时，让出最晚的那一个。下次打开应用会补回来。
     static func makeRoom() async {
-        guard let last = Live.activities.filter({ $0.activityState == .pending }).max(by: { $0.attributes.alert.showsAt < $1.attributes.alert.showsAt }) else { return }
-        await last.end(nil, dismissalPolicy: .immediate)
+        let last = Live.activities.filter { $0.activityState == .pending }.max { $0.attributes.alert.showsAt < $1.attributes.alert.showsAt }
+        let lastEnd = Ending.activities.filter { $0.activityState == .pending }.max { $0.attributes.alert.end < $1.attributes.alert.end }
+        if let lastEnd, last.map({ $0.attributes.alert.showsAt < lastEnd.attributes.alert.end }) ?? true {
+            await lastEnd.end(nil, dismissalPolicy: .immediate)
+        } else {
+            await last?.end(nil, dismissalPolicy: .immediate)
+        }
     }
 
     /// 试一次：几秒后上岛，过一会儿就下课。`startsNow` 是自动截图用的，马上上岛，二十秒后下课。
-    static func test(startsNow: Bool = false) async throws {
+    static func test(startsNow: Bool = false, closes: Bool = true) async throws {
         for activity in Live.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
-        if Live.activities.count >= limit { await makeRoom() }
+        for activity in Ending.activities where activity.attributes.alert.isTrial { await activity.end(nil, dismissalPolicy: .immediate) }
+        for _ in 0..<2 where Live.activities.count + Ending.activities.count + WaterCodeActivity.count > limit - 2 { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
-        alert.teachers = UserDefaults.standard.string(forKey: "way")
-        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 32, .now + 60) }
+        (alert.showsAt, alert.start, alert.end) = (.now + 8, .now + 20, .now + 40)
+        if startsNow { (alert.showsAt, alert.start, alert.end) = (.now, .now + 10, .now + 25) }
         try request(alert, now: .now)
+        if closes { try requestEnd(of: alert) }
     }
+
+    static func fill() async throws {
+        for activity in Live.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+        for activity in Ending.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+        for hour in 1...5 { try request(ClassAlert(name: "占位\(hour)", start: .now + Double(hour) * 3600, end: .now + Double(hour) * 3600 + 600, showsAt: .now + Double(hour) * 3600 - 300), now: .now) }
+    }
+
+    private static func isKept(_ state: ActivityState) -> Bool { [.active, .pending, .stale].contains(state) }
 
     private static func request(_ alert: ClassAlert, now: Date) throws {
         let attributes = ClassAttributes(alert: alert), content = ActivityContent(state: ClassAttributes.ContentState(), staleDate: alert.end)
         guard alert.showsAt > now else {
-            let made = try Live.request(attributes: attributes, content: content, pushType: nil)
-            NSLog("idutprobe 状态 \(made.activityState) 过期时间 \(String(describing: content.staleDate))")
-            Task { for await state in made.activityStateUpdates { NSLog("idutprobe 状态变成 \(state)") } }
+            _ = try Live.request(attributes: attributes, content: content, pushType: nil)
             return
         }
         let notice = AlertConfiguration(
             title: "\(alert.name)", body: "\(SchoolCalendar.time(alert.start)) 上课，\(alert.room ?? "地点未公布")", sound: .default
         )
         _ = try Live.request(attributes: attributes, content: content, pushType: nil, style: .standard, alertConfiguration: notice, start: alert.showsAt)
+    }
+
+    /// 定时上岛必须带提醒，给它一段没有声音的，免得下课时响。
+    private static func requestEnd(of alert: ClassAlert) throws {
+        let notice = AlertConfiguration(title: "下课了", body: "\(alert.name)", sound: .named("silence.wav"))
+        _ = try Ending.request(
+            attributes: ClassEndAttributes(alert: alert), content: ActivityContent(state: .init(), staleDate: alert.end + 30), pushType: nil,
+            style: UserDefaults.standard.string(forKey: "way") == "transient" ? .transient : .standard, alertConfiguration: notice, start: alert.end
+        )
     }
 }
