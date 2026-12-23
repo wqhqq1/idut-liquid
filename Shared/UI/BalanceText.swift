@@ -38,3 +38,17 @@ struct LowMark: View {
 
     var body: some View { Image(systemName: "exclamationmark.circle.fill").font(.system(size: size, weight: .semibold)).accessibilityLabel("不多了") }
 }
+
+extension View {
+    /// 金额标成隐私内容，用户在系统设置里不许锁屏小组件露出内容时会被遮住。
+    func privateFigure() -> some View { modifier(PrivateFigure()) }
+}
+
+/// 系统画占位时会把字都涂成色块，但标成隐私的反而会原样露出来，所以那时候不标。
+private struct PrivateFigure: ViewModifier {
+    @Environment(\.redactionReasons) private var reasons
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if reasons.contains(.placeholder) { content } else { content.privacySensitive() }
+    }
+}

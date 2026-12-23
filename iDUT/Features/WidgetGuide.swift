@@ -61,7 +61,7 @@ struct WidgetGuide: View {
                             // 藏起数字时的两种样子：点一下显示，和系统遮住的。
                             HStack(spacing: 14) {
                                 CoveredBalance(family: .accessoryRectangular).frame(maxWidth: 160).frame(height: 72)
-                                balance(.accessoryRectangular, now).redacted(reason: .placeholder).frame(maxWidth: 160).frame(height: 72)
+                                BalanceWidgetContent(balance: BalanceEntry.blank.balance, now: now, family: .accessoryRectangular).redacted(reason: .placeholder).frame(maxWidth: 160).frame(height: 72)
                             }
                         }
                         .padding(.vertical, 18)

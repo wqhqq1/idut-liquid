@@ -16,6 +16,10 @@ struct BalanceEntry: TimelineEntry {
     var buttons = WidgetButton.usual
     var showsRecharge = true
 
+    /// 带“数据保护”权限的那个，手机锁着时画的就是这一张，字由系统涂成色块。
+    /// 里面不放示例金额，万一没遮住，也不会让人当成真的余额。
+    static var blank: BalanceEntry { BalanceEntry(date: .now, balance: CardBalance(amount: "--.--")) }
+
     func with(_ options: BalanceOptions) -> BalanceEntry {
         var entry = self
         (entry.buttons, entry.showsRecharge) = (options.buttons, options.showsRecharge)
@@ -44,8 +48,11 @@ struct BalanceTimeline: TimelineProvider {
     var place = BalancePlace.home
 
     func placeholder(in context: Context) -> BalanceEntry {
-        // 手机锁着时，带“数据保护”权限的那个画的就是这一张，字由系统遮住，不自己画。
-        place == .lock ? BalanceEntry(date: .now, isCovered: true) : sample
+        switch place {
+        case .home: sample
+        case .lock: BalanceEntry(date: .now, isCovered: true)
+        case .protected: .blank
+        }
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BalanceEntry) -> Void) {

@@ -26,7 +26,7 @@ struct BalanceWidgetContent: View {
         if let balance {
             switch family {
             case .systemMedium: MediumBalance(balance: balance, spent: spent, bills: bills, isLow: isLow(.card), updated: updated, waterNotice: waterNotice, showsWater: showsWater, buttons: buttons)
-            case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount, isLow: isLow(.card)).privacySensitive()
+            case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount, isLow: isLow(.card)).privateFigure()
             case .accessoryCircular: CircularBalance(balance: balance, isLow: isLow(.card))
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent, isLow: isLow(.card))
             default: SmallBalance(balance: balance, spent: spent, bills: bills, isLow: isLow(.card), updated: updated, showsRecharge: showsRecharge)
@@ -97,8 +97,8 @@ private struct SmallBalance: View {
                 RefreshButton()
             }
             Spacer(minLength: 0)
-            BalanceText(amount: balance.amount, size: 32, low: isLow ? Palette.warningOnArt : nil).widgetAccentable().privacySensitive()
-            Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
+            BalanceText(amount: balance.amount, size: 32, low: isLow ? Palette.warningOnArt : nil).widgetAccentable().privateFigure()
+            Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privateFigure()
             HStack(alignment: .bottom, spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(bills, id: \.self) { bill in
@@ -107,7 +107,7 @@ private struct SmallBalance: View {
                             if bill.isLow { LowMark(size: 9) }
                         }
                         .foregroundStyle(bill.isLow ? Palette.warningOnArt : .white)
-                        .privacySensitive()
+                        .privateFigure()
                     }
                 }
                 if showsRecharge {
@@ -238,7 +238,7 @@ private struct CircularBalance: View {
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .lockFigure()
                     .widgetAccentable()
-                    .privacySensitive()
+                    .privateFigure()
             }
             .padding(7)
         }
@@ -256,8 +256,8 @@ private struct RectangularBalance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Label("玉兰卡", systemImage: isLow ? "exclamationmark.circle.fill" : "creditcard.fill").font(.caption.weight(.medium)).lockEdge()
-            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable().privacySensitive()
-            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privacySensitive().lockEdge()
+            Text("¥\(balance.amount)").font(.system(.title2, design: .rounded).weight(.semibold)).lockFigure().widgetAccentable().privateFigure()
+            Text(detail).font(.caption2).monospacedDigit().foregroundStyle(.secondary).privateFigure().lockEdge()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lockRow()
