@@ -64,6 +64,8 @@ enum NetworkFeeText {
 struct NetworkWidgetContent: View {
     var usage: NetworkUsage?
     var fee: String?
+    /// 放不放充值按钮。锁屏上没有。
+    var offersRecharge = true
     var now: Date
     var family: WidgetFamily
 
@@ -93,14 +95,24 @@ struct NetworkWidgetContent: View {
             Spacer(minLength: 2)
             PaceBar(usage: usage, now: now)
             Spacer(minLength: 4)
-            if let fee {
-                Text(NetworkFeeText.line(fee, now: now))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(NetworkUsage.isLow(fee, at: now) ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                    .privacySensitive()
+            if offersRecharge {
+                // 右边要放按钮，网费和够几天分两行写。
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if let fee {
+                            feeText("网费 ¥\(fee)", fee)
+                            faint([NetworkUsage.days(for: fee, from: now).map { "够 \($0) 天" }, time(usage)].compactMap { $0 }.joined(separator: " · "))
+                        } else {
+                            faint(updated(usage))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    recharge
+                }
+            } else {
+                if let fee { feeText(NetworkFeeText.line(fee, now: now), fee) }
+                faint(updated(usage))
             }
-            Text(updated(usage)).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -128,12 +140,24 @@ struct NetworkWidgetContent: View {
                 VStack(spacing: 5) {
                     if !usage.isOver { part("每天还能用", "calendar", "\(NetworkUsage.text(usage.dailyGB(at: now))) GB") }
                     if let projected = usage.projectedGB { part("月底预计", "chart.line.uptrend.xyaxis", "\(NetworkUsage.text(projected)) GB") }
-                    if let fee {
+                    if let fee, !offersRecharge {
                         part("网费", "yensign.circle.fill", "¥\(fee)").privacySensitive()
                         if let day = NetworkUsage.lastDay(for: fee, from: now) { part("够用到", "hourglass", SchoolCalendar.monthDay(day), isLow: NetworkUsage.isLow(fee, at: now)) }
                     }
                 }
                 Spacer(minLength: 0)
+                if offersRecharge {
+                    HStack(spacing: 6) {
+                        if let fee {
+                            VStack(alignment: .leading, spacing: 1) {
+                                feeText("网费 ¥\(fee)", fee)
+                                if let day = NetworkUsage.lastDay(for: fee, from: now) { faint("够用到 " + SchoolCalendar.monthDay(day)) }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        recharge
+                    }
+                }
             }
             .frame(maxWidth: .infinity)
         }
@@ -149,6 +173,24 @@ struct NetworkWidgetContent: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .combine)
+    }
+
+    private func feeText(_ text: String, _ fee: String) -> some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(NetworkUsage.isLow(fee, at: now) ? AnyShapeStyle(Palette.warning) : AnyShapeStyle(.primary))
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .privacySensitive()
+    }
+
+    private func faint(_ text: String) -> some View {
+        Text(text).font(.caption2).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    /// 底色用半透明的：桌面调成着色或透明时，系统只留透明度，实色底会把字盖住。
+    private var recharge: some View {
+        let isLow = fee.map { NetworkUsage.isLow($0, at: now) } ?? false, tint = isLow ? Palette.warning : PaceBar.calm
+        return RechargeLink(link: .networkFee, tint: tint, fill: tint.opacity(0.16))
     }
 
     private var refresh: some View {
@@ -192,6 +234,10 @@ struct NetworkWidgetContent: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lockRow()
+    }
+
+    private func time(_ usage: NetworkUsage) -> String {
+        SchoolCalendar.days(from: usage.readAt, to: now) == 0 ? SchoolCalendar.time(usage.readAt) : SchoolCalendar.monthDay(usage.readAt)
     }
 
     private func updated(_ usage: NetworkUsage) -> String {

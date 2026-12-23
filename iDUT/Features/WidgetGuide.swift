@@ -11,13 +11,16 @@ struct WidgetGuide: View {
             let now = AppClock.adjust(context.date)
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
+                    #if DEBUG
+                    if let kind = UserDefaults.standard.string(forKey: Preference.startWidgetButtons) { WidgetButtonSamples(kind: kind, now: now) }
+                    #endif
                     if !SharedStore().isAvailable {
                         Label("这次安装的签名不支持共享数据，小组件读不到课表和余额。灵动岛不受影响。", systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。") {
+                    section("桌面", "长按桌面空白处，点左上角“编辑”，搜索“i大工”。余额、流量和体育打卡 20 分钟后算过期，会请系统来更新，夜里 0 点到 6 点不更新，具体多久由系统安排。\n\n长按已经放好的玉兰卡或校园网小组件，点“编辑小组件”，可以选充值这些按钮。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -129,3 +132,49 @@ struct WidgetGuide: View {
             .clipShape(.rect(cornerRadius: 26, style: .continuous))
     }
 }
+
+#if DEBUG
+/// 截图检查用：按钮选得多和少、网费快用完时，小组件排得下排不下。尺寸取小一号手机上的。
+private struct WidgetButtonSamples: View {
+    var kind: String
+    var now: Date
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if kind == "network" {
+                HStack(spacing: 14) {
+                    tile(158) { network("3.20", offers: NetworkUsage.offersRecharge("3.20", always: false, whenLow: true, at: now), .systemSmall) }
+                    tile(158) { network("36.50", offers: NetworkUsage.offersRecharge("36.50", always: false, whenLow: true, at: now), .systemSmall) }
+                }
+                tile(338) { network("3.20", offers: true, .systemMedium) }
+                tile(338) { network("36.50", offers: false, .systemMedium) }
+            } else {
+                tile(338, art: true) { balance([.payCode, .waterCode, .recharge, .networkFee]) }
+                tile(338, art: true) { balance([.payCode, .waterCode, .recharge]) }
+                HStack(spacing: 14) {
+                    tile(158, art: true) { balance([], .systemSmall) }
+                    tile(158, art: true) { balance([], .systemSmall, showsRecharge: false) }
+                }
+                tile(338, art: true) { balance([.recharge]) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func network(_ fee: String, offers: Bool, _ family: WidgetFamily) -> some View {
+        NetworkWidgetContent(usage: SampleData.usage(now: now), fee: fee, offersRecharge: offers, now: now, family: family)
+    }
+
+    private func balance(_ buttons: [WidgetButton], _ family: WidgetFamily = .systemMedium, showsRecharge: Bool = true) -> some View {
+        BalanceWidgetContent(balance: SampleData.balance, readAt: now, spending: SampleData.spending(now: now), network: SampleData.network(now: now), buttons: buttons, showsRecharge: showsRecharge, now: now, family: family)
+    }
+
+    private func tile<Content: View>(_ width: CGFloat, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(16)
+            .frame(width: width, height: 158)
+            .background { if art { MagnoliaArt() } else { Palette.card } }
+            .clipShape(.rect(cornerRadius: 26, style: .continuous))
+    }
+}
+#endif

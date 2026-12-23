@@ -11,17 +11,21 @@ struct BalanceWidgetContent: View {
     var spending: DaySpending?
     var network: NetworkFee?
     var waterNotice: String?
+    /// 中号上的按钮。
+    var buttons = WidgetButton.usual
+    /// 小号上有没有充值按钮。
+    var showsRecharge = true
     var now: Date
     var family: WidgetFamily
 
     var body: some View {
         if let balance {
             switch family {
-            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice)
+            case .systemMedium: MediumBalance(balance: balance, spent: spent, fee: fee, updated: updated, waterNotice: waterNotice, buttons: buttons)
             case .accessoryInline: InlineBalance(amount: balance.amount, spent: spentAmount).privacySensitive()
             case .accessoryCircular: CircularBalance(balance: balance)
             case .accessoryRectangular: RectangularBalance(balance: balance, detail: spentAmount == nil ? updated : spent)
-            default: SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated)
+            default: SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated, showsRecharge: showsRecharge)
             }
         } else {
             WidgetNotice(family: family, symbol: "creditcard", title: "还没读到余额")
@@ -59,6 +63,7 @@ private struct SmallBalance: View {
     var spent: String
     var fee: String?
     var updated: String
+    var showsRecharge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -71,12 +76,18 @@ private struct SmallBalance: View {
             BalanceText(amount: balance.amount, size: 32).widgetAccentable().privacySensitive()
             Text(spent).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
             // 放得下就各占一行，小一点的手机上把网费和时间并到一行。
-            ViewThatFits(in: .vertical) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let fee { small(fee).privacySensitive() }
-                    small(updated)
+            HStack(alignment: .bottom, spacing: 6) {
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let fee { small(fee).privacySensitive() }
+                        small(updated)
+                    }
+                    small([fee, updated].compactMap { $0 }.joined(separator: " · "))
                 }
-                small([fee, updated].compactMap { $0 }.joined(separator: " · "))
+                if showsRecharge {
+                    Spacer(minLength: 0)
+                    RechargeLink(link: .recharge, tint: .white, fill: .black.opacity(0.26))
+                }
             }
         }
         .foregroundStyle(.white)
@@ -92,28 +103,71 @@ private struct MediumBalance: View {
     var fee: String?
     var updated: String
     var waterNotice: String?
+    var buttons: [WidgetButton]
 
     var body: some View {
         HStack(spacing: 16) {
             SmallBalance(balance: balance, spent: spent, fee: fee, updated: updated)
-            VStack(spacing: 8) {
-                Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode") }
-                WaterCodeButton { tile(waterNotice ?? "用水码", "shower.fill") }
-            }
-            .frame(width: 118)
+            if !buttons.isEmpty { pad.frame(width: buttons.count == 4 ? 156 : 118) }
         }
         .foregroundStyle(.white)
     }
 
-    private func tile(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black.opacity(0.26), in: .rect(cornerRadius: 14, style: .continuous))
-            .contentShape(.rect)
+    /// 三个以内竖着排，四个排成两行两列，图标放在字上面。
+    @ViewBuilder private var pad: some View {
+        if buttons.count == 4 {
+            VStack(spacing: 8) {
+                ForEach([0, 2], id: \.self) { start in
+                    HStack(spacing: 8) { ForEach(buttons[start..<start + 2], id: \.self) { button($0, isSquare: true) } }
+                }
+            }
+        } else {
+            VStack(spacing: buttons.count == 3 ? 6 : 8) { ForEach(buttons, id: \.self) { button($0, isSquare: false) } }
+        }
+    }
+
+    @ViewBuilder private func button(_ button: WidgetButton, isSquare: Bool) -> some View {
+        switch button {
+        case .nothing: EmptyView()
+        case .payCode: Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode", isSquare) }
+        case .waterCode: WaterCodeButton { tile(waterNotice ?? "用水码", "shower.fill", isSquare) }
+        case .recharge: Link(destination: AppLink.recharge.url) { tile("充值", "plus.circle.fill", isSquare) }
+        case .networkFee: Link(destination: AppLink.networkFee.url) { tile("充网费", "wifi", isSquare) }
+        }
+    }
+
+    private func tile(_ title: String, _ symbol: String, _ isSquare: Bool) -> some View {
+        let layout = isSquare ? AnyLayout(VStackLayout(spacing: 5)) : AnyLayout(HStackLayout(spacing: 7))
+        return layout {
+            Image(systemName: symbol).frame(height: isSquare ? 20 : nil)
+            Text(title).font(isSquare ? .footnote.weight(.semibold) : .subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .font(.subheadline.weight(.semibold))
+        .padding(.horizontal, isSquare ? 4 : 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black.opacity(0.26), in: .rect(cornerRadius: 14, style: .continuous))
+        .contentShape(.rect)
+    }
+}
+
+/// 小组件上的“充值”小按钮，点了直接打开应用里的充值弹窗。
+struct RechargeLink: View {
+    var link: AppLink
+    var tint: Color
+    var fill: Color
+
+    var body: some View {
+        Link(destination: link.url) {
+            Text("充值")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tint)
+                .padding(.horizontal, 11)
+                .frame(height: 28)
+                .background(fill, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .fixedSize()
+        .accessibilityLabel(link == .networkFee ? "网费充值" : "玉兰卡充值")
     }
 }
 

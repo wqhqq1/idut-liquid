@@ -29,6 +29,8 @@ enum Preference {
     /// 弹窗一打开就是展开的样子。
     static let startExpanded = "startExpanded"
     static let startAtBottom = "startAtBottom"
+    /// network 或 balance，在小组件页面最上面多放几种按钮的排法。
+    static let startWidgetButtons = "startWidgetButtons"
     /// 打开几秒后自己点开充值，用来检查变形动画。
     static let startMorph = "startMorph"
 }

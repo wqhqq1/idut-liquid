@@ -91,6 +91,11 @@ struct NetworkUsage: Codable, Equatable, Sendable {
     /// 只够一周以内，要提醒。
     static func isLow(_ balance: String, at now: Date) -> Bool { days(for: balance, from: now).map { $0 < 7 } ?? false }
 
+    /// 小组件上要不要放充值按钮：选了总是显示，或者选了快用完时显示而且真的快用完了。
+    static func offersRecharge(_ balance: String?, always: Bool, whenLow: Bool, at now: Date) -> Bool {
+        always || whenLow && balance.map { isLow($0, at: now) } ?? false
+    }
+
     // MARK: 写出来
 
     /// 100 以上不带小数，免得太长。

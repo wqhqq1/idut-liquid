@@ -41,16 +41,18 @@ prepare() { # 设备
 phone_shots() {
   local phone; phone=$(pick 'iPhone 17 \('); prepare "$phone"
   # 这一版改过的页面先截，截完马上保存一份，不用等全部截完。
+  shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
+  shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
+  shot "$phone" 59-buttons-balance 09:20 -demo YES -startPage widgets -startWidgetButtons balance
+  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 53-network 09:20 -demo YES -startPage network
   shot "$phone" 54-home-bottom 09:20 -demo YES -startAtBottom YES
   shot "$phone" 55-home-cards 09:20 -demo YES -startPage homeCards
-  shot "$phone" 15-widgets 09:20 -demo YES -startPage widgets
   shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES
   shot "$phone" 56-network-dark 20:10 -demo YES -startPage network -appearance dark
   sim 20 ui "$phone" content_size accessibility-large
   shot "$phone" 57-home-bottom-large-text 09:20 -demo YES -startAtBottom YES
   sim 20 ui "$phone" content_size large
-  tools/ci/publish.sh previews-phone > /dev/null 2>&1; note "先保存了改过的页面"
   shot "$phone" 50-net 09:20 -demo YES -startSheet network
   shot "$phone" 51-net-full 09:20 -demo YES -startSheet network -startExpanded YES
   shot "$phone" 52-net-dark 20:10 -demo YES -startSheet network -startExpanded YES -appearance dark

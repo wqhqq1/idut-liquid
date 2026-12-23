@@ -45,6 +45,14 @@ final class NetworkTests: XCTestCase {
         XCTAssertTrue(NetworkUsage.isLow("4", at: now)); XCTAssertFalse(NetworkUsage.isLow("5", at: now))
     }
 
+    /// 小组件上的充值按钮：总是显示，或者不够七天时才出现。
+    func testOffersRechargeWhenTheFeeRunsLow() {
+        XCTAssertTrue(NetworkUsage.offersRecharge("36.50", always: true, whenLow: false, at: now)); XCTAssertTrue(NetworkUsage.offersRecharge(nil, always: true, whenLow: true, at: now))
+        XCTAssertFalse(NetworkUsage.offersRecharge("36.50", always: false, whenLow: true, at: now)); XCTAssertTrue(NetworkUsage.offersRecharge("4.00", always: false, whenLow: true, at: now))
+        XCTAssertTrue(NetworkUsage.offersRecharge("0.00", always: false, whenLow: true, at: now)); XCTAssertFalse(NetworkUsage.offersRecharge("0.00", always: false, whenLow: false, at: now))
+        XCTAssertFalse(NetworkUsage.offersRecharge(nil, always: false, whenLow: true, at: now), "没读到余额时不乱提醒")
+    }
+
     func testWidgetsRestAtNight() {
         func next(_ hour: Int, _ minute: Int) -> String {
             let date = WidgetSnapshot.nextRefresh(after: Fixture.date(2026, 12, 23, hour, minute))
