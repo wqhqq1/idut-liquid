@@ -34,13 +34,15 @@ struct ClassIslandName: View {
     var name: String
 
     var body: some View {
-        Text(IslandName.lines(name, words: words))
-            .font(.caption.weight(.semibold).leading(.tight))
-            .multilineTextAlignment(.leading)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: 42)
-            .accessibilityLabel(name)
+        let lines = IslandName.lines(name, words: words).components(separatedBy: "\n")
+        // 系统给的高度只够一行，写成一段会被截掉，所以分成两段，按内容自己的大小排。
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+        }
+        .font(.system(size: IslandName.fontSize(lines), weight: .semibold))
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
     }
 
     /// 每个词从第几个字开始。

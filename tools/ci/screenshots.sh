@@ -177,8 +177,9 @@ phone_shots() {
   shot "$phone" 12-timetable-large-text 09:20 -demo YES -startTab timetable
   # 放在最后：试上岛会约好过几分钟叫醒应用，叫醒的那次不带演示参数，会盖住别的截图。
   sim 20 ui "$phone" content_size large > /dev/null 2>&1
-  island "$phone" now 10 68-island-compact 110 69-island-in-class
+  island "$phone" now 10 68-island-compact
   CLASS=大学物理实验 island "$phone" now 10 68-island-long
+  island "$phone" now 130 69-island-in-class
   island "$phone" later 9 70-island-expanded
 }
 

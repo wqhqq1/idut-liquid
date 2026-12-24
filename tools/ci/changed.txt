@@ -1,4 +1,3 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
 68-island-compact
 68-island-long
-70-island-expanded
