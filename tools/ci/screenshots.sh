@@ -136,9 +136,13 @@ phone_shots() {
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。
   if want 18-island; then
-    # 刚开机的模拟器画第一个实时活动很慢，要多等一会儿。
-    sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 28
-    sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
+    # 刚开机的模拟器画第一个实时活动要好几分钟，等到它撑开为止。
+    sim 60 launch "$phone" com.apple.Preferences > /dev/null
+    local n; for n in $(seq 1 24); do
+      sleep 8; sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1
+      python3 tools/ci/island_up.py out/18-island.png >> out/steps.txt && break
+    done
+    note 18-island
     # 小组件照着共用存储画按钮，看里面记了码在岛上没有。再开一次应用，几秒后收掉，看记的有没有跟着变。
     local shared; shared=$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')/local.idut.widget.json
     local said='import json,sys; print(sys.argv[2], "岛上" if json.load(open(sys.argv[1])).get("waterShownUntil") else "不在岛上")'
