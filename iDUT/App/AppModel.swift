@@ -909,7 +909,10 @@ final class AppModel {
     func rechargeDesk(_ kind: RechargeKind) async throws -> RechargeDesk {
         guard mode == .signedIn else {
             var desk = RechargeDesk.sample(kind)
-            if defaults.bool(forKey: Preference.startWayIcons) { desk.icons = SchoolImages.samples(for: desk.ways) }
+            if defaults.bool(forKey: Preference.startWayIcons) {
+                desk.ways = [.campusCard, .ccb, .wechat, .alipay]
+                desk.icons = SchoolImages.samples(for: desk.ways)
+            }
             return desk
         }
         await restoreSession()

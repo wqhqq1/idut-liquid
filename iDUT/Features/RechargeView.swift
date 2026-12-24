@@ -304,7 +304,7 @@ struct RechargeView: View {
     /// 和校园服务的图标一个样子：浅底色上放学校给的图，没有图时用符号。
     private func wayIcon(_ option: PayWay) -> some View {
         let size: CGFloat = 40
-        return SchoolImage(address: desk?.icons[option] ?? RechargeMemory.icon(option)) {
+        return SchoolImage(address: desk?.icons[option] ?? RechargeMemory.icon(option), tint: option.tint) {
             Image(systemName: option.symbol)
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(option.tint.solid)

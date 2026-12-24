@@ -24,10 +24,13 @@ enum Palette {
     struct Tint: Hashable {
         var hue: Double
 
+        /// 底色的浓淡和明暗。
+        static let lightFill = (saturation: 0.17, brightness: 0.98), darkFill = (saturation: 0.55, brightness: 0.34)
+
         /// 底色和字色在浅色、深色下的对比度都在 5.5 以上。
         var fill: Color {
-            dynamic(light: UIColor(hue: hue, saturation: 0.17, brightness: 0.98, alpha: 1),
-                    dark: UIColor(hue: hue, saturation: 0.55, brightness: 0.34, alpha: 1))
+            dynamic(light: UIColor(hue: hue, saturation: Self.lightFill.saturation, brightness: Self.lightFill.brightness, alpha: 1),
+                    dark: UIColor(hue: hue, saturation: Self.darkFill.saturation, brightness: Self.darkFill.brightness, alpha: 1))
         }
         var text: Color {
             dynamic(light: UIColor(hue: hue, saturation: 0.85, brightness: 0.42, alpha: 1),
