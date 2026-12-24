@@ -56,6 +56,22 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(meeting.id, "物理|1|1|2|||1-1-1")
     }
 
+    /// 灵动岛上课名排成两行，尽量断在词和词之间，太长的省略。
+    func testIslandNameTakesTwoLines() {
+        XCTAssertEqual(IslandName.lines("体育"), "体育"); XCTAssertEqual(IslandName.lines("下课了"), "下课了")
+        XCTAssertEqual(IslandName.lines("大学英语", words: [0, 2]), "大学\n英语")
+        XCTAssertEqual(IslandName.lines("灵动岛测试", words: [0, 2, 3]), "灵动岛\n测试")
+        XCTAssertEqual(IslandName.lines("高等数学B", words: [0, 2, 4]), "高等\n数学B")
+        XCTAssertEqual(IslandName.lines("大学物理实验", words: [0, 2, 4]), "大学物理\n实验")
+        XCTAssertEqual(IslandName.lines("数据结构与算法", words: [0, 2, 4, 5]), "数据结构\n与算法")
+        XCTAssertEqual(IslandName.lines("线性代数与解析几何", words: [0, 2, 4, 5, 7]), "线性代数\n与解析…")
+        // 没有分词时对半断，字母和数字不拆开，括号不落在行首行尾。
+        XCTAssertEqual(IslandName.lines("大学英语"), "大学\n英语")
+        XCTAssertEqual(IslandName.lines("Python 编程"), "Python\n编程")
+        XCTAssertEqual(IslandName.lines("体育(羽毛球)"), "体育\n(羽毛球)")
+        XCTAssertEqual(IslandName.lines("Mechanics"), "Mechanics"); XCTAssertEqual(IslandName.lines(""), "")
+    }
+
     func testClassAlerts() {
         // 周三：1-2 节 8:00–9:35，3-4 节 10:05–11:40，5 节 13:30–14:15，6 节 14:20–15:05。周四没课，周五 1 节。
         let all = table([meeting("甲", 3, 1, 2), meeting("乙", 3, 3, 4), meeting("丙", 3, 5, 5), meeting("丁", 3, 6, 6), meeting("戊", 5, 1, 1)])

@@ -27,7 +27,7 @@ struct ClassLiveActivity: Widget {
                     if isOver { ClassOverRow(alert: alert).padding(.horizontal, 6) }
                 }
             } compactLeading: {
-                Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
+                ClassIslandName(name: isOver ? "下课了" : alert.name)
             } compactTrailing: {
                 if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)

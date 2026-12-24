@@ -1,4 +1,5 @@
 import AppIntents
+import NaturalLanguage
 import SwiftUI
 import WidgetKit
 
@@ -25,6 +26,29 @@ struct ClassCountdown: View {
         .monospacedDigit()
         .multilineTextAlignment(.center)
         .lineLimit(1)
+    }
+}
+
+/// 灵动岛收起时的课名，排成两行，圆环那侧才不会被撑宽。
+struct ClassIslandName: View {
+    var name: String
+
+    var body: some View {
+        Text(IslandName.lines(name, words: words))
+            .font(.caption.weight(.semibold).leading(.tight))
+            .multilineTextAlignment(.leading)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: 42)
+            .accessibilityLabel(name)
+    }
+
+    /// 每个词从第几个字开始。
+    private var words: Set<Int> {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.setLanguage(.simplifiedChinese)
+        tokenizer.string = name
+        return Set(tokenizer.tokens(for: name.startIndex..<name.endIndex).map { name.distance(from: name.startIndex, to: $0.lowerBound) })
     }
 }
 

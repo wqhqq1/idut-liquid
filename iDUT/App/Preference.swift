@@ -28,6 +28,8 @@ enum Preference {
     static let startCourseEditor = "startCourseEditor"
     /// now 马上上岛，later 几秒后上岛。
     static let startClassTrial = "startClassTrial"
+    /// 接在测试课名后面的字，用来看长课名怎么排。
+    static let startClassName = "startClassName"
     static let demo = "demo"
     static let demoNow = "demoNow"
     static let startTab = "startTab"

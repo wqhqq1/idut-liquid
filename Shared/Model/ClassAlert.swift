@@ -30,7 +30,7 @@ struct ClassAlert: Codable, Hashable, Identifiable, Sendable {
     }
 
     private static let trialName = "灵动岛测试"
-    var isTrial: Bool { name == Self.trialName }
+    var isTrial: Bool { name.hasPrefix(Self.trialName) }
 
     /// 提前几分钟上岛，可以选这几种。
     static let choices = [5, 10, 15, 20, 30, 45, 60]

@@ -47,7 +47,7 @@ prepare() { # 设备
 island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   local device=$1 kind=$2; shift 2
   want "$2" || return 0
-  sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
+  sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" ${CLASS:+-startClassName "$CLASS"} > /dev/null
   sleep $([ "$kind" = later ] && echo 4 || echo 7)
   # later 要看应用关掉以后到点还会不会上岛。
   # 弹开只有几秒，所以留在主屏幕，不再去开系统设置。
@@ -57,7 +57,15 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
     local n; for n in $(seq 1 18); do sim 40 io "$device" screenshot --type=png "out/burst-$n.png" > /dev/null 2>&1; sleep 1; done
     python3 tools/ci/darkest.py "out/$2.png" out/burst-*.png; note "$2"; return
   fi
-  while [ $# -gt 1 ]; do sleep "$1"; sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1; note "$2"; shift 2; done
+  # 刚开机的模拟器画第一个实时活动要好几分钟，没撑开就再等等。
+  local n; while [ $# -gt 1 ]; do
+    sleep "$1"
+    for n in $(seq 1 12); do
+      sim 40 io "$device" screenshot --type=png "out/$2.png" > /dev/null 2>&1
+      python3 tools/ci/island_up.py "out/$2.png" 50000 >> out/steps.txt && break; sleep 8
+    done
+    note "$2"; shift 2
+  done
 }
 
 phone_shots() {
@@ -169,7 +177,8 @@ phone_shots() {
   shot "$phone" 12-timetable-large-text 09:20 -demo YES -startTab timetable
   # 放在最后：试上岛会约好过几分钟叫醒应用，叫醒的那次不带演示参数，会盖住别的截图。
   sim 20 ui "$phone" content_size large > /dev/null 2>&1
-  island "$phone" now 22 68-island-compact 110 69-island-in-class
+  island "$phone" now 10 68-island-compact 110 69-island-in-class
+  CLASS=大学物理实验 island "$phone" now 10 68-island-long
   island "$phone" later 9 70-island-expanded
 }
 

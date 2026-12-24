@@ -1,0 +1,37 @@
+import Foundation
+
+/// 灵动岛收起时课名排成两行。
+///
+/// 系统不让两边差太多：短的一侧至少有长的一侧四分之三宽。课名排成一行，圆环那侧就会被撑宽，空出一截。
+enum IslandName {
+    /// 一行最多几个汉字，再长就省略。
+    static let perLine = 4
+
+    /// `words` 是分词的位置，从第几个字开始是新词。尽量不在词中间断开。
+    static func lines(_ name: String, words: Set<Int> = []) -> String {
+        let letters = Array(name), widths = letters.map { $0.isASCII ? 1 : 2 }
+        func width(_ range: Range<Int>) -> Int { widths[range].reduce(0, +) }
+        func text(_ range: Range<Int>) -> String { String(letters[range]).trimmingCharacters(in: .whitespaces) }
+        let count = letters.count, limit = perLine * 2
+        guard width(0..<count) > 6 else { return name }
+        guard width(0..<count) <= limit * 2 else {
+            let first = (1...count).last { width(0..<$0) <= limit } ?? 1
+            let second = (first...count).last { width(first..<$0) <= limit - 2 } ?? first
+            return text(0..<first) + "\n" + text(first..<second) + "…"
+        }
+        func isBreakable(_ cut: Int) -> Bool {
+            let (before, after) = (letters[cut - 1], letters[cut])
+            if before.isASCII, after.isASCII, before.isLetter || before.isNumber, after.isLetter || after.isNumber { return false }
+            return !"（(《“".contains(before) && !"）)》”、，：·".contains(after)
+        }
+        /// 两行里长的那行越短越好，断在词中间要多算一个半字，超过一行能放的尽量不要。
+        func cost(_ cut: Int) -> Int {
+            let longest = max(width(0..<cut), width(cut..<count))
+            let isBetweenWords = words.contains(cut) || "（(《“ ".contains(letters[cut])
+            return longest + (isBetweenWords ? 0 : 3) + (longest > limit ? 10 : 0)
+        }
+        // 一样好时选靠后的，第一行长一点。
+        guard let cut = (1..<count).filter(isBreakable).min(by: { (cost($0), -$0) < (cost($1), -$1) }) else { return name }
+        return text(0..<cut) + "\n" + text(cut..<count)
+    }
+}

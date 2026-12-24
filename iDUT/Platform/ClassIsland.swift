@@ -62,6 +62,7 @@ enum ClassIsland {
         if Live.activities.count + WaterCodeActivity.count >= limit { await makeRoom() }
         var alert = ClassAlert.trial(at: .now)
         if startsNow { alert.showsAt = .now }
+        if let more = UserDefaults.standard.string(forKey: Preference.startClassName) { alert.name += more }
         try request(alert, now: .now)
         await keepWakeCalls()
     }
