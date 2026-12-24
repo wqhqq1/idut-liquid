@@ -50,8 +50,8 @@ island() { # 设备 now|later 等几秒 文件名 [再等几秒 文件名]
   sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demo YES -startClassTrial "$kind" > /dev/null
   sleep $([ "$kind" = later ] && echo 4 || echo 7)
   # later 要看应用关掉以后到点还会不会上岛。
-  [ "$kind" = later ] && sim 20 terminate "$device" "$bundle"
-  sim 60 launch "$device" com.apple.Preferences > /dev/null
+  # 弹开只有几秒，所以留在主屏幕，不再去开系统设置。
+  if [ "$kind" = later ]; then sim 20 terminate "$device" "$bundle"; else sim 60 launch "$device" com.apple.Preferences > /dev/null; fi
   # 到点弹开的样子只有几秒，连拍几张，留下黑色最多的那张。
   if [ "$kind" = later ]; then
     local n; for n in $(seq 1 18); do sim 40 io "$device" screenshot --type=png "out/burst-$n.png" > /dev/null 2>&1; sleep 1; done
@@ -136,11 +136,13 @@ phone_shots() {
   shot "$phone" 17-card-dark 20:10 -demo YES -startPage card -appearance dark -startWaterCode YES
   # 切到别的应用，看灵动岛收起时的样子。
   if want 18-island; then
-    sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
+    # 刚开机的模拟器画第一个实时活动很慢，要多等一会儿。
+    sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 28
     sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
     # 小组件照着共用存储画按钮，看里面记了码在岛上没有。
     python3 -c 'import json,sys,time; until=json.load(open(sys.argv[1]+"/local.idut.widget.json")).get("waterShownUntil"); print("用水码记到", until and round((until+978307200-time.time())/3600, 1), "小时后")' \
       "$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')" >> out/steps.txt 2>&1
+    sim 40 spawn "$phone" log show --last 3m --style compact --predicate 'process == "liveactivitiesd" AND eventMessage CONTAINS "idut"' 2>/dev/null | cut -c1-260 | tail -25 >> out/steps.txt
   fi
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
   # 放几条自动更新的记录，看“我的”里怎么写。
