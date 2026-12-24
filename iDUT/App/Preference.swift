@@ -36,6 +36,10 @@ enum Preference {
     /// 打开一个假的登录页，用来检查登录过期后会不会自己换新再打开。
     static let startExpiredWeb = "startExpiredWeb"
     static let startWaterCode = "startWaterCode"
+    /// 打开几秒后收掉用水码，用来检查小组件的按钮会不会变回来。
+    static let startWaterEnd = "startWaterEnd"
+    /// 应用收掉过的用水码。
+    static let closedWaterCodes = "closedWaterCodes"
     /// panel 展开筛选，range 直接筛出上周。
     static let startTradeFilter = "startTradeFilter"
     static let startTradeDetail = "startTradeDetail"

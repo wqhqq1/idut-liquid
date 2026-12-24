@@ -9,7 +9,7 @@ struct WaterCodeButton<Content: View>: View {
 
     var body: some View {
         // 标签上不能加 invalidatableContent()：加了以后系统不会执行操作，点按会变成打开应用。
-        Button(intent: ToggleWaterCodeIntent()) { content }
+        Button(intent: ToggleWaterCodeIntent(closes: isShown)) { content }
             .buttonStyle(.plain)
             .accessibilityLabel(isShown ? "关闭灵动岛上的用水码" : "在灵动岛显示用水码")
     }
@@ -51,7 +51,7 @@ struct WaterCodeLockButton: View {
     var isShown = false
 
     var body: some View {
-        LockCircle(action: ToggleWaterCodeIntent(), label: isShown ? "关闭灵动岛上的用水码" : "在灵动岛显示用水码") {
+        LockCircle(action: ToggleWaterCodeIntent(closes: isShown), label: isShown ? "关闭灵动岛上的用水码" : "在灵动岛显示用水码") {
             VStack(spacing: 2) {
                 Image(systemName: isShown ? "xmark" : "shower.fill").font(.title3).widgetAccentable()
                 Text(notice ?? (isShown ? "关闭" : "用水码"))

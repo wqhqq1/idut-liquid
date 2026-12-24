@@ -139,10 +139,15 @@ phone_shots() {
     # 刚开机的模拟器画第一个实时活动很慢，要多等一会儿。
     sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 28
     sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
-    # 小组件照着共用存储画按钮，看里面记了码在岛上没有。
-    python3 -c 'import json,sys,time; until=json.load(open(sys.argv[1]+"/local.idut.widget.json")).get("waterShownUntil"); print("用水码记到", until and round((until+978307200-time.time())/3600, 1), "小时后")' \
-      "$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')" >> out/steps.txt 2>&1
-    sim 40 spawn "$phone" log show --last 3m --style compact --predicate 'process == "liveactivitiesd" AND eventMessage CONTAINS "idut"' 2>/dev/null | cut -c1-260 | tail -25 >> out/steps.txt
+    # 小组件照着共用存储画按钮，看里面记了码在岛上没有。再开一次应用，几秒后收掉，看记的有没有跟着变。
+    local shared; shared=$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')/local.idut.widget.json
+    local said='import json,sys; print(sys.argv[2], "岛上" if json.load(open(sys.argv[1])).get("waterShownUntil") else "不在岛上")'
+    python3 -c "$said" "$shared" "放上去以后记着：" >> out/steps.txt 2>&1
+    sim 60 launch --terminate-running-process "$phone" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demoNow "${day}T20:10" -demo YES -startWaterCode YES -startWaterEnd 8 > /dev/null
+    sleep 25; python3 -c "$said" "$shared" "收掉以后记着：" >> out/steps.txt 2>&1
+    sim 40 spawn "$phone" log show --last 2m --style compact --predicate 'subsystem == "local.idut.liquid"' 2>/dev/null | cut -c1-200 | tail -5 >> out/steps.txt
+    sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 4
+    sim 40 io "$phone" screenshot --type=png out/18-island-closed.png > /dev/null 2>&1
   fi
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
   # 放几条自动更新的记录，看“我的”里怎么写。

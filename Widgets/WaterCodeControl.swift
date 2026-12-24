@@ -6,7 +6,7 @@ import WidgetKit
 struct WaterCodeControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: WidgetKind.waterControl, provider: Provider()) { isShown in
-            ControlWidgetButton(action: ToggleWaterCodeIntent()) {
+            ControlWidgetButton(action: ToggleWaterCodeIntent(closes: isShown)) {
                 Label(isShown ? "关闭用水码" : "用水码", systemImage: isShown ? "xmark" : "shower.fill")
             }
         }

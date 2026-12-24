@@ -1,13 +1,17 @@
 import ActivityKit
 import Foundation
+import os
 
 /// 用水码在灵动岛、锁屏和 Apple Watch 上的显示。同一时间只留一个。
 @MainActor
 enum WaterCodeActivity {
     static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
-    /// 应用自己收掉的。系统要过一会儿才改状态，这期间不能还当它在岛上。
-    private static var closed: Set<String> = []
+    /// 应用自己收掉的。系统要过一会儿才改状态，有时一直不改，不能还当它在岛上。
+    private static var closed: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Preference.closedWaterCodes) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: Preference.closedWaterCodes) }
+    }
 
     /// 占着几个名额。
     static var count: Int {
@@ -67,8 +71,10 @@ enum WaterCodeActivity {
     }
 
     private static func close(_ activity: Activity<WaterCodeAttributes>) async {
-        closed.insert(activity.id)
+        // 系统已经忘掉的不用再记。
+        closed = closed.intersection(Activity<WaterCodeAttributes>.activities.map(\.id)).union([activity.id])
         await activity.end(nil, dismissalPolicy: .immediate)
+        Logger(subsystem: "local.idut.liquid", category: "water").notice("收掉以后系统说 \("\(activity.activityState)", privacy: .public)")
     }
 
     /// 码过期后把还挂着的收掉。

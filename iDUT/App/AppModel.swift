@@ -175,6 +175,10 @@ final class AppModel {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
         if let trial = defaults.string(forKey: Preference.startClassTrial) { try? await ClassIsland.test(startsNow: trial == "now") }
         if defaults.bool(forKey: Preference.startWaterCode) { _ = try? await showWaterCode() }
+        if let wait = defaults.string(forKey: Preference.startWaterEnd).flatMap(Double.init) {
+            try? await Task.sleep(for: .seconds(wait))
+            await endWaterCode()
+        }
         await restoreSession()
         updateIconMenu()
         guard mode == .signedIn, !hasStarted else { return }
@@ -1047,23 +1051,24 @@ final class AppModel {
         }
     }
 
-    /// 小组件上写着什么可能是旧的，以岛上真正有没有为准。
-    func toggleWaterCodeFromWidget() async throws {
-        if WaterCodeActivity.isShowing { await endWaterCode() } else { try await showWaterCodeFromWidget() }
+    /// 按钮上写着什么就做什么。
+    func toggleWaterCodeFromWidget(closes: Bool) async throws {
+        if closes { await endWaterCode() } else { try await showWaterCodeFromWidget() }
     }
 
     func endWaterCode() async {
         await WaterCodeActivity.end()
-        checkWaterShown()
+        checkWaterShown(isAsked: true)
     }
 
     /// 灵动岛上的码放上去、收掉、失效、被系统结束，只要知道了，应用和所有小组件都马上跟着变。
-    func checkWaterShown() {
+    /// 用户点了关闭时，就算记着的没变也刷新，小组件上的可能还是旧的。
+    func checkWaterShown(isAsked: Bool = false) {
         isWaterShown = WaterCodeActivity.isShowing
         let until = WaterCodeActivity.shownUntil
-        guard var saved = shared.load(), saved.waterShownUntil != until else { return chaseWidgets() }
+        guard var saved = shared.load(), isAsked || saved.waterShownUntil != until else { return chaseWidgets() }
         // 到点失效的，小组件自己早就换好了。
-        let isPast = until == nil && !saved.showsWater(at: .now)
+        let isPast = !isAsked && until == nil && !saved.showsWater(at: .now)
         saved.waterShownUntil = until
         shared.save(saved)
         Task { await ClassIsland.keepWakeCalls() }
@@ -1126,9 +1131,9 @@ final class AppModel {
         if let found, found.isValid(at: AppClock.now) { keep(found) }
     }
 
-    /// 应用里的按钮用：在岛上就收掉，不在就放上去。
+    /// 应用里的按钮用，也是写着什么就做什么。
     func toggleWaterCode() async {
-        if WaterCodeActivity.isShowing { await endWaterCode() } else { await requestWaterCode() }
+        if isWaterShown { await endWaterCode() } else { await requestWaterCode() }
     }
 
     /// 应用里的按钮用：结果和错误都用一句提示说明。

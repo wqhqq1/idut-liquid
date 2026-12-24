@@ -17,7 +17,7 @@ struct IDUTApp: App {
         AppHooks.refreshElectricity = { await model.refreshElectricityFromWidget() }
         AppHooks.refreshWidgets = { try await model.refreshWidgetsFromShortcut() }
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
-        AppHooks.toggleWaterCode = { try await model.toggleWaterCodeFromWidget() }
+        AppHooks.toggleWaterCode = { closes in try await model.toggleWaterCodeFromWidget(closes: closes) }
         AppHooks.endWaterCode = { await model.endWaterCode() }
         WaterCodeActivity.watch { model.checkWaterShown() }
         AppHooks.endClassIsland = { await ClassIslandKeeper.closeShown() }
