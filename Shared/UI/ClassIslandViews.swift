@@ -114,13 +114,15 @@ struct CloseClassButton: View {
 /// 下课以后剩下的一行。
 struct ClassOverRow: View {
     var alert: ClassAlert
+    /// 锁屏上有关闭按钮，灵动岛里没有。
+    var closes = true
 
     var body: some View {
         HStack {
             Text(alert.name).fontWeight(.semibold).lineLimit(1)
             Text("下课了").foregroundStyle(.white.opacity(0.7))
             Spacer(minLength: 12)
-            CloseClassButton()
+            if closes { CloseClassButton() }
         }
         .font(.subheadline)
         .foregroundStyle(.white)

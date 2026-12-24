@@ -12,19 +12,14 @@ struct ClassLiveActivity: Widget {
             let alert = context.attributes.alert, phase = context.state.phase(isStale: context.isStale), isOver = phase == .over
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    if !isOver {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ClassDetails(alert: alert)
-                            CloseClassButton()
-                        }
-                        .padding(.leading, 4)
-                    }
+                    // 和圆环一样高，三行字才会对着圆环居中。关闭按钮只放在锁屏上。
+                    if !isOver { ClassDetails(alert: alert).frame(height: 80).padding(.leading, 4) }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if !isOver { ClassRing(alert: alert, phase: phase).frame(width: 80, height: 80).padding(.trailing, 4) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if isOver { ClassOverRow(alert: alert).padding(.horizontal, 6) }
+                    if isOver { ClassOverRow(alert: alert, closes: false).padding(.horizontal, 6) }
                 }
             } compactLeading: {
                 ClassIslandName(name: isOver ? "下课了" : alert.name)
