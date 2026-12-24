@@ -138,6 +138,9 @@ phone_shots() {
   if want 18-island; then
     sim 60 launch "$phone" com.apple.Preferences > /dev/null; sleep 6
     sim 40 io "$phone" screenshot --type=png out/18-island.png > /dev/null 2>&1; note 18-island
+    # 小组件照着共用存储画按钮，看里面记了码在岛上没有。
+    python3 -c 'import json,sys,time; until=json.load(open(sys.argv[1]+"/local.idut.widget.json")).get("waterShownUntil"); print("用水码记到", until and round((until+978307200-time.time())/3600, 1), "小时后")' \
+      "$(sim 20 get_app_container "$phone" "$bundle" groups | awk '/group.local.idut.liquid/ {print $NF}')" >> out/steps.txt 2>&1
   fi
   shot "$phone" 30-shortcuts 09:20 -demo YES -startPage shortcuts
   # 放几条自动更新的记录，看“我的”里怎么写。
