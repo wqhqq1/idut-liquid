@@ -1,0 +1,7 @@
+16:23:12 等待开机
+16:23:20 已开机
+16:23:44 已安装
+16:25:47 41-recharge
+16:25:58 85-recharge-closed
+16:26:08 86-network-closed
+16:26:19 87-electricity-closed-full
