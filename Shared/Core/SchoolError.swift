@@ -11,11 +11,14 @@ enum SchoolError: Error, Equatable {
     case unavailable(String)
     /// 学校收到了请求，明确说没办成。
     case refused(String)
+    /// 学校现在不办理，过一会儿才开放。重新登录也没用。
+    case closed(ClosedNotice)
 
     var message: String {
         switch self {
         case .needLogin(let text), .rejected(let text), .network(let text), .unavailable(let text), .refused(let text): text
         case .captchaRequired: "请输入图片验证码"
+        case .closed(let notice): notice.message
         }
     }
 

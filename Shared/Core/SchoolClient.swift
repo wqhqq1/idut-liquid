@@ -381,7 +381,7 @@ actor SchoolClient {
         do { return try await work() } catch let error as SchoolError { problem = error }
         switch problem {
         case .needLogin, .unavailable, .refused: break
-        case .network, .rejected, .captchaRequired: throw problem
+        case .network, .rejected, .captchaRequired, .closed: throw problem
         }
         guard now() >= retryPausedUntil[place] ?? .distantPast else { throw problem }
 

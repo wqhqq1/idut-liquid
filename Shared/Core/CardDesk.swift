@@ -153,10 +153,13 @@ extension SchoolClient {
                 extra: ["Referer": "https://card.m.dlut.edu.cn/homerj/openHomePage"]
             )
             if page.status >= 500 { throw SchoolError.unavailable("玉兰卡系统暂时不可用（\(page.status)），请稍后重试") }
+            let value = read(page.body)
+            // 没到开放时间时换了一张网页，上面写着原因，不一定带通行证。
+            if value == nil, let notice = ClosedNotice(page.body) { throw SchoolError.closed(notice) }
             guard page.isSuccess, page.url.host?.hasPrefix("api.m.") != true, !carriesPass || CardPass(home: page.body) != nil else {
                 throw Self.cardExpired
             }
-            guard let value = read(page.body) else {
+            guard let value else {
                 throw SchoolError.soundsLikeLogin(HTMLTag.plainText(page.body)) ? Self.cardExpired : .unavailable(missing)
             }
             return value

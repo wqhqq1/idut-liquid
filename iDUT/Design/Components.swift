@@ -40,6 +40,8 @@ extension SectionTitle where Trailing == EmptyView {
 /// 读取失败时的一行说明，附带能做的事。
 struct LoadIssue: View {
     var error: SchoolError
+    /// 半屏里地方小，不加底色和边距。
+    var isCompact = false
     var retry: () async -> Void
 
     @Environment(AppModel.self) private var model
@@ -51,6 +53,10 @@ struct LoadIssue: View {
     }
 
     var body: some View {
+        if isCompact { content.padding(.horizontal, 4) } else { content.card() }
+    }
+
+    private var content: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
             Text(error.message(canSignIn: !needLogin)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
@@ -60,7 +66,6 @@ struct LoadIssue: View {
             .font(.subheadline.weight(.semibold))
             .buttonStyle(.borderless)
         }
-        .card()
     }
 }
 

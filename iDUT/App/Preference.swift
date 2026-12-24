@@ -60,6 +60,8 @@ enum Preference {
     static let startWidgetButtons = "startWidgetButtons"
     /// 演示时给付款方式配上随手画的图，用来检查学校的图放进去的样子。
     static let startWayIcons = "startWayIcons"
+    /// 演示充值没到开放时间的样子。
+    static let startClosed = "startClosed"
     /// 写弹窗的名字，打开几秒后自己点开那个按钮，用来检查变形动画。
     static let startMorph = "startMorph"
 }

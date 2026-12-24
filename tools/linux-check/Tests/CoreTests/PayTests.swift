@@ -61,6 +61,59 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(RechargeDesk.parse(#"<input name="idserial" value="1">"#)?.amounts, RechargeKind.card.usualAmounts)
     }
 
+    /// 学校没到开放时间时给的网页，三种充值一样。
+    let closedPage = """
+    <html><head><title>不在缴费期间</title><style>.a{}</style></head><body><header>不在缴费期间</header><h1>不在缴费期间</h1>
+    <ul><li><span>失败原因：</span><em>不在缴费期间，请稍后重试</em></li><li><span>开放时间：</span><em>01:00-23:50</em></li></ul><a>关闭</a></body></html>
+    """
+
+    func testSaysWhenRechargeIsClosed() async throws {
+        let notice = ClosedNotice(reason: "不在缴费期间", hours: "01:00 至 23:50")
+        let clock = Clock()
+        clock.now = Fixture.date(2026, 12, 22, 0, 12)
+        let client = SchoolClient(transport: card, store: store, encryptor: FakeEncryptor(), device: DeviceProfile(clientID: "C", systemVersion: "27.3", model: "iPhone"),
+                                  cardCipher: ReversingCipher(), now: { clock.now })
+        _ = try await client.login(studentNumber: "S", password: "pw", remember: true)
+        func problem(_ kind: RechargeKind) async -> SchoolError? {
+            do { _ = try await client.desk(kind); return nil } catch { return error as? SchoolError }
+        }
+        for path in ["/cardpay/openCardPayNew", "/netpay/openNetPay", "/elepay/openElePay"] { card.pages[path] = closedPage }
+        for kind in RechargeKind.allCases {
+            let found = await problem(kind)
+            XCTAssertEqual(found, .closed(notice), "\(kind)")
+        }
+        XCTAssertEqual(SchoolError.closed(notice).message, "不在缴费期间，开放时间为 01:00 至 23:50")
+        XCTAssertEqual(card.log.filter { $0 == "GET /homerj/openHomePage" }.count, 1, "没开放不是登录的问题，不用重新进")
+
+        // 说明认不出来时，按平时的开放时间判断；开放的时候照旧说读取失败。
+        card.pages["/cardpay/openCardPayNew"] = #"<input id="openid" value="OPEN/ID+1=">系统繁忙"#
+        let atNight = await problem(.card)
+        XCTAssertEqual(atNight, .closed(notice))
+        clock.now = Fixture.date(2026, 12, 22, 9, 0)
+        let byDay = await problem(.card)
+        guard case .unavailable = byDay else { return XCTFail("\(String(describing: byDay))") }
+        // 白天临时停办，也照学校写的说。
+        card.pages["/netpay/openNetPay"] = closedPage
+        let suspended = await problem(.network)
+        XCTAssertEqual(suspended, .closed(notice))
+        // 网页能打开，只是余额接口说没开放。
+        card.pages["/netpay/openNetPay"] = networkPage
+        card.replies["/channel/queryNetAccBalance"] = #"{"success":false,"message":"不在缴费期间，请稍后重试"}"#
+        let refused = await problem(.network)
+        XCTAssertEqual(refused, .closed(ClosedNotice(reason: "不在缴费期间")))
+    }
+
+    func testReadsClosedNotice() {
+        XCTAssertEqual(ClosedNotice("失败原因:系统结算中&nbsp;开放时间: 1:00 ~ 22:50:00"), ClosedNotice(reason: "系统结算中", hours: "01:00 至 22:50"))
+        XCTAssertEqual(ClosedNotice("不在服务时间内"), ClosedNotice(reason: "不在服务时间内"))
+        for other in ["", "系统维护中", "失败原因：余额不足", "微信支付开放时间：01:00-23:50", rechargePage, networkPage] { XCTAssertNil(ClosedNotice(other), other) }
+        // 银行的两种关得早。
+        let late = Fixture.date(2026, 12, 25, 23, 0)
+        XCTAssertEqual(PayWay.unionPay.closedNotice(at: late), "云闪付不在缴费期间，开放时间为 01:00 至 22:50")
+        XCTAssertNil(PayWay.wechat.closedNotice(at: late)); XCTAssertNil(ClosedNotice.recharge(at: late))
+        XCTAssertEqual(PayWay.wechat.closedNotice(at: Fixture.date(2026, 12, 25, 0, 12)), "微信支付不在缴费期间，开放时间为 01:00 至 23:50")
+    }
+
     func testAmountFollowsSchoolRules() {
         for good in ["10", "0.01", "12.5", "12.50", "1000", " 20 "] { XCTAssertEqual(RechargeDesk.amount(good), good.trimmingCharacters(in: .whitespaces), good) }
         for bad in ["", "0", "0.00", "1000.01", "1001", "-5", "1e2", "10.555", "010", "10.", ".5", "十", "1,000", "10 0"] { XCTAssertNil(RechargeDesk.amount(bad), bad) }

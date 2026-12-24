@@ -1,2 +1,5 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-82-recharge-icons-dark
+41-recharge
+85-recharge-closed
+86-network-closed
+87-electricity-closed-full

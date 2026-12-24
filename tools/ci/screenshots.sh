@@ -105,6 +105,9 @@ phone_shots() {
   shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
   shot "$phone" 81-recharge-icons 09:20 -demo YES -startSheet network -startExpanded YES -startWayIcons YES
   shot "$phone" 82-recharge-icons-dark 20:10 -demo YES -startSheet network -startExpanded YES -startWayIcons YES -appearance dark
+  shot "$phone" 85-recharge-closed 00:12 -demo YES -startSheet recharge -startClosed YES
+  shot "$phone" 86-network-closed 00:12 -demo YES -startSheet network -startClosed YES
+  shot "$phone" 87-electricity-closed-full 00:12 -demo YES -startSheet electricity -startClosed YES -startExpanded YES
   shot "$phone" 72-recharge-loading 09:20 -demo YES -startSheet recharge -startLoading YES
   shot "$phone" 37-recharge-full 09:20 -demo YES -startSheet recharge -startExpanded YES
   shot "$phone" 42-recharge-dark 20:10 -demo YES -startSheet recharge -appearance dark

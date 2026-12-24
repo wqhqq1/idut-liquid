@@ -908,6 +908,7 @@ final class AppModel {
 
     func rechargeDesk(_ kind: RechargeKind) async throws -> RechargeDesk {
         guard mode == .signedIn else {
+            if defaults.bool(forKey: Preference.startClosed) { throw SchoolError.closed(ClosedNotice(reason: "不在缴费期间", hours: "01:00 至 23:50")) }
             var desk = RechargeDesk.sample(kind)
             if defaults.bool(forKey: Preference.startWayIcons) {
                 desk.ways = [.campusCard, .ccb, .wechat, .alipay]
@@ -917,13 +918,7 @@ final class AppModel {
         }
         await restoreSession()
         return try await reading {
-            try await self.throughCard {
-                switch kind {
-                case .card: try await self.client.rechargeDesk()
-                case .network: try await self.client.networkDesk()
-                case .electricity: try await self.client.electricityDesk()
-                }
-            }
+            try await self.throughCard { try await self.client.desk(kind) }
         }
     }
 

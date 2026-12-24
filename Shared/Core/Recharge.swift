@@ -49,10 +49,10 @@ enum PayWay: String, CaseIterable, Codable, Identifiable, Sendable {
     var closesAt: String { self == .unionPay || self == .ccb ? "22:50" : "23:50" }
     static let opensAt = "01:00"
 
-    /// 学校写明的停用时段，只用来提醒，能不能付由学校的系统决定。
+    /// 学校写明的停用时段，各种方式不一样。只用来提醒，能不能付由学校的系统决定。
     func closedNotice(at now: Date) -> String? {
         guard let opens = Bathroom.moment(Self.opensAt, on: now), let closes = Bathroom.moment(closesAt, on: now) else { return nil }
-        return now >= opens && now <= closes ? nil : "\(title)的服务时间为 \(Self.opensAt) 至 \(closesAt)，当前可能无法支付"
+        return now >= opens && now <= closes ? nil : "\(title)不在缴费期间，开放时间为 \(Self.opensAt) 至 \(closesAt)"
     }
 }
 
@@ -259,6 +259,26 @@ extension SchoolClient {
         try await cardPage(
             "/cardpay/openCardPayNew", [("displayflag", "1"), ("id", "28")], missing: "充值页面读取失败，请稍后重试或使用网页版", RechargeDesk.parse
         )
+    }
+
+    /// 打开一种充值的页面。没到开放时间时说明原因，不说读取失败。
+    func desk(_ kind: RechargeKind) async throws -> RechargeDesk {
+        do {
+            return switch kind {
+            case .card: try await rechargeDesk()
+            case .network: try await networkDesk()
+            case .electricity: try await electricityDesk()
+            }
+        } catch let error as SchoolError {
+            switch error {
+            case .refused(let text): if let notice = ClosedNotice(text) { throw SchoolError.closed(notice.filled(from: .recharge(at: now()))) }
+            case .closed(let notice): throw SchoolError.closed(notice.filled(from: .recharge(at: now())))
+            case .unavailable, .needLogin: break
+            default: throw error
+            }
+            // 学校的说明没认出来，就按平时的开放时间判断。
+            throw ClosedNotice.recharge(at: now()).map(SchoolError.closed) ?? error
+        }
     }
 
     /// 网费充值的页面、上次选的校区和付款方式，还有那个校区的网费余额。

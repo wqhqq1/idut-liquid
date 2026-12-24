@@ -16,10 +16,13 @@ struct RechargeView: View {
     @State private var typed = ""
     @State private var problem: SchoolError?
     @State private var step = Step.choosing
+    /// 学校说现在不办理。
+    @State private var closed: ClosedNotice?
     @State private var before: Decimal?
     /// 用玉兰卡付会当场扣钱，先问一句。
     @State private var confirms = false
     @State private var isReadingBalance = false
+    @State private var isLoading = false
     /// 半屏时要不要问校区。以前选过就不问。
     @State private var asksCampus: Bool?
     /// 去过付款应用了，回来就该查结果。
@@ -70,7 +73,13 @@ struct RechargeView: View {
     }
 
     /// 充的那边现在有多少钱，电费是还剩多少度。
-    private var balance: String? { kind == .card ? model.balance.value?.amount : desk?.balance }
+    private var balance: String? { kind == .card ? model.balance.value?.amount : desk?.balance ?? lastBalance }
+
+    /// 没到开放时间时查不了，先写上次读到的。
+    private var lastBalance: String? {
+        guard desk == nil, closedHint != nil else { return nil }
+        return kind == .network ? model.network.value?.amount : model.electricity.value?.left
+    }
 
     /// 用玉兰卡充网费时，卡里的钱够不够。没读到余额就让学校去判断。
     private var isShort: Bool {
@@ -112,6 +121,8 @@ struct RechargeView: View {
         .fullScreenCover(item: $web, onDismiss: afterWeb) { WebPageView(route: $0) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { hasLeft = true }
+            // 离开的时候可能已经到了开放时间。
+            if phase == .active, desk == nil, closed != nil { Task { await load() } }
             checkIfBack()
         }
         .onChange(of: step) { checkIfBack() }
@@ -133,7 +144,7 @@ struct RechargeView: View {
                         HStack {
                             Text("宿舍").foregroundStyle(.secondary)
                             Spacer()
-                            Text(desk?.room ?? model.electricity.value?.room ?? "正在查询")
+                            Text(desk?.room ?? model.electricity.value?.room ?? (closedHint == nil ? "正在查询" : "—"))
                         }
                         .frame(minHeight: 34)
                     }
@@ -142,7 +153,7 @@ struct RechargeView: View {
                 .padding(.horizontal, isExpanded ? 16 : 4)
                 .padding(.vertical, isExpanded ? 16 : 0)
                 .background { if isExpanded { surface } }
-                if let problem { LoadIssue(error: problem) { await load() } }
+                if let problem, showsProblem { LoadIssue(error: problem, isCompact: !isExpanded) { await load() } }
                 VStack(alignment: .leading, spacing: 12) {
                     if isExpanded { SectionTitle(text: "充值金额") }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: isExpanded ? 3 : fewAmounts.count), spacing: 10) {
@@ -167,10 +178,6 @@ struct RechargeView: View {
                     }
                     .padding(isExpanded ? 6 : 0)
                     .background { surface }
-                    if isShort { Label("玉兰卡余额不足，当前 ¥\(model.balance.value?.amount ?? "0")", systemImage: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(Palette.warning) }
-                    if let notice = way.closedNotice(at: AppClock.now) {
-                        Label(notice, systemImage: "moon.zzz.fill").font(.footnote).foregroundStyle(.secondary)
-                    }
                 }
             }
             .padding(.horizontal, isExpanded ? 16 : 20)
@@ -183,16 +190,32 @@ struct RechargeView: View {
         .safeAreaBar(edge: .bottom) { bottomBar }
     }
 
+    /// 当前的支付方式不在开放时间。
+    private var closedHint: String? { way.closedNotice(at: AppClock.now) ?? closed?.message }
+
+    /// 一次只留一条提示：没到开放时间读不出来，就只写开放时间。付款时出的错一定要写。
+    private var showsProblem: Bool { problem != nil && (desk != nil || closedHint == nil) }
+
+    /// 放在按钮上面，半屏时也不会被挤到看不见的地方。
+    @ViewBuilder private var hint: some View {
+        if let closedHint, !showsProblem {
+            Label(closedHint, systemImage: "moon.zzz.fill").foregroundStyle(.secondary)
+        } else if isShort {
+            Label("玉兰卡余额不足，当前 ¥\(model.balance.value?.amount ?? "0")", systemImage: "exclamationmark.circle.fill").foregroundStyle(Palette.warning)
+        }
+    }
+
     /// 没有数字可显示时写什么。还在读的时候为空，只放占位。
     private var balanceNote: String? {
         if isReadingBalance { return nil }
+        if closedHint != nil, desk == nil, !isLoading { return "暂未开放" }
         if problem != nil { return "读取失败" }
         return kind != .card && desk != nil && desk?.campus == nil ? "请选择校区" : nil
     }
 
     /// 半屏时只有还不知道校区才问。这一行出不出现，在读之前就定下来。
     private var showsCampus: Bool {
-        guard kind != .card, desk?.campuses.isEmpty != true else { return false }
+        guard kind != .card, desk?.campuses.isEmpty != true, desk != nil || closedHint == nil else { return false }
         return isExpanded || asksCampus ?? needsCampus
     }
 
@@ -317,16 +340,19 @@ struct RechargeView: View {
 
     /// 键盘出来时，右边多一个对勾用来收起键盘，和充值按钮排在一起，下面留出空隙。
     private var bottomBar: some View {
-        HStack(spacing: 10) {
-            payButton
-            if isTyping {
-                Button("完成", systemImage: "checkmark") { isTyping = false }
-                    .labelStyle(.iconOnly)
-                    .font(.body.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .controlSize(.large)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+        VStack(spacing: 10) {
+            hint.font(.footnote).multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                payButton
+                if isTyping {
+                    Button("完成", systemImage: "checkmark") { isTyping = false }
+                        .labelStyle(.iconOnly)
+                        .font(.body.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .controlSize(.large)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -334,6 +360,7 @@ struct RechargeView: View {
         .padding(.top, 10)
         .padding(.bottom, isTyping ? 14 : 10)
         .animation(.smooth(duration: 0.25), value: isTyping)
+        .animation(.smooth(duration: 0.25), value: closedHint)
     }
 
     private var payButton: some View {
@@ -358,6 +385,9 @@ struct RechargeView: View {
     }
 
     private func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
         problem = nil
         if asksCampus == nil { asksCampus = needsCampus }
         if UserDefaults.standard.bool(forKey: Preference.startTyping) { isTyping = true }
@@ -366,6 +396,7 @@ struct RechargeView: View {
         do {
             let desk = try await model.rechargeDesk(kind)
             self.desk = desk
+            closed = nil
             if desk.campus == nil { asksCampus = true }
             RechargeMemory.keep(desk, for: kind)
             model.keep(desk)
@@ -374,6 +405,8 @@ struct RechargeView: View {
             if !desk.ways.contains(way), let first = desk.ways.first { way = first }
             if let chosen, !desk.amounts.contains(chosen) { self.chosen = desk.amounts.first }
         } catch is CancellationError {
+        } catch SchoolError.closed(let notice) {
+            closed = notice
         } catch { problem = error as? SchoolError ?? .unavailable(SchoolError.describe(error)) }
         await card.value
         if UserDefaults.standard.bool(forKey: Preference.startPaying) { step = .paying(RechargeOrder(way: .wechat, amount: "50", door: .page(""))) }
