@@ -131,6 +131,7 @@ final class AppModel {
     @ObservationIgnored private var pageRecording: PageRecorder?
     @ObservationIgnored private var isRestored = false
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var failuresReadAt = Date.distantPast
     @ObservationIgnored private var missesCache = false
     @ObservationIgnored private let cache = LocalCache()
     @ObservationIgnored private let shared = SharedStore()
@@ -338,7 +339,15 @@ final class AppModel {
     }
 
     /// 锁着屏被系统叫醒时读不到缓存，等真正打开应用再读一遍。
+    ///
+    /// 手机重启后还没解过锁时连登录状态也读不到，看着像没登录，这里一起补上。
     func loadMissedCache() {
+        if mode == .signedOut, let session = store.loadSession() {
+            apply(session)
+            loadCache()
+            Task { await start() }
+            return
+        }
         if missesCache, mode == .signedIn { loadCache() }
     }
 
@@ -574,6 +583,20 @@ final class AppModel {
         // 应用一直没被关掉时，课表也要隔几个小时对一次，学校可能调了课。
         if AppClock.now.timeIntervalSince(timetable.updatedAt ?? .distantPast) > 6 * 3600 { await refreshTimetable() }
         if sports.value?.isDue(at: AppClock.now) != false { await refreshSportsQuietly(asked: false) }
+    }
+
+    /// 上次没读到的，回到应用或打开“我的”时再读一遍，不用把应用划掉重开。
+    func rereadFailed() async {
+        guard mode == .signedIn, hasStarted, Date.now.timeIntervalSince(failuresReadAt) > 60 else { return }
+        let hasFailed = [timetable.error, exams.error, balance.error, services.error, trades.error].map { $0 != nil }
+        guard hasFailed.contains(true) else { return }
+        failuresReadAt = .now
+        async let money: Void = hasFailed[2] || hasFailed[4] ? refreshMoney() : ()
+        async let list: Void = hasFailed[3] ? refreshServices() : ()
+        // 课表和考试共用教务登录，先后进行。
+        if hasFailed[0] { await refreshTimetable() }
+        if hasFailed[1] { await refreshExams() }
+        _ = await (money, list)
     }
 
     func refreshBalance() async {
@@ -874,7 +897,7 @@ final class AppModel {
             return PayCode(id: "demo", image: PayCodeImage.sample("i大工 演示付款码，不能付款"))
         }
         await restoreSession()
-        return try await throughCard { try await self.client.payCode() }
+        return try await reading { try await self.throughCard { try await self.client.payCode() } }
     }
 
     /// 问一次有没有被刷。没问到就当还没有，下一次再问。
@@ -886,11 +909,13 @@ final class AppModel {
     func rechargeDesk(_ kind: RechargeKind) async throws -> RechargeDesk {
         guard mode == .signedIn else { return .sample(kind) }
         await restoreSession()
-        return try await throughCard {
-            switch kind {
-            case .card: try await self.client.rechargeDesk()
-            case .network: try await self.client.networkDesk()
-            case .electricity: try await self.client.electricityDesk()
+        return try await reading {
+            try await self.throughCard {
+                switch kind {
+                case .card: try await self.client.rechargeDesk()
+                case .network: try await self.client.networkDesk()
+                case .electricity: try await self.client.electricityDesk()
+                }
             }
         }
     }
@@ -900,12 +925,12 @@ final class AppModel {
         var desk = desk
         guard mode == .signedIn, let campus = desk.campus else { return desk }
         if desk.kind == .electricity {
-            guard let meter = try await throughCard({ try await self.client.electricMeter(of: desk.holder, in: campus) }) else {
+            guard let meter = try await reading({ try await self.throughCard { try await self.client.electricMeter(of: desk.holder, in: campus) } }) else {
                 throw SchoolError.unavailable("该校区未查到你的宿舍")
             }
             desk.fill(meter)
         } else {
-            desk.balance = try await throughCard { try await self.client.networkBalance(of: desk.holder, in: campus) }
+            desk.balance = try await reading { try await self.throughCard { try await self.client.networkBalance(of: desk.holder, in: campus) } }
         }
         return desk
     }
@@ -950,7 +975,7 @@ final class AppModel {
         self[keyPath: path].isLoading = true
         self[keyPath: path].error = nil
         do {
-            let value = try await load()
+            let value = try await reading(load)
             // 等待期间可能已经退出登录，这时丢弃结果。
             guard mode == .signedIn else { return }
             let now = AppClock.now
@@ -965,12 +990,23 @@ final class AppModel {
         }
     }
 
+    /// 读的时候说登录过期，就从头登录一次再读，还是不行才报错。只用来读，不用来扣钱。
+    private func reading<Value>(_ load: @MainActor () async throws -> Value) async throws -> Value {
+        let before = await client.session?.signedInAt
+        do { return try await load() } catch let error as SchoolError {
+            guard case .needLogin = error, try await client.startOver(since: before) else { throw error }
+            return try await load()
+        }
+    }
+
+    /// 真的要人重新输密码：有内容因为登录过期没读到，应用又没法自己登录（没存密码、密码改了、学校要验证码）。
     var needsSignIn: Bool {
         guard mode == .signedIn else { return false }
-        return [timetable.error, exams.error, balance.error, services.error, trades.error].contains {
+        let isExpired = [timetable.error, exams.error, balance.error, services.error, trades.error].contains {
             if case .needLogin = $0 { return true }
             return false
         }
+        return isExpired && !canSignInAgain
     }
 
     // MARK: 常用服务

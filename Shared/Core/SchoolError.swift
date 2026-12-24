@@ -19,6 +19,11 @@ enum SchoolError: Error, Equatable {
         }
     }
 
+    /// 应用存着密码、能自己重新登录时，不叫人去登录，只请人再试一次。
+    func message(canSignIn: Bool) -> String {
+        canSignIn ? message.replacingOccurrences(of: "请重新登录", with: "请重试") : message
+    }
+
     /// 学校的话听着像是没认出登录，例如“openid无效”。这样的请求学校没有受理，重新登录以后可以再发。
     static func soundsLikeLogin(_ text: String) -> Bool {
         func has(_ words: [String]) -> Bool { words.contains { text.range(of: $0, options: .caseInsensitive) != nil } }

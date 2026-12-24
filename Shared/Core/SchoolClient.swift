@@ -18,6 +18,8 @@ actor SchoolClient {
     private var renewal: Task<Bool, Never>?
     private var keyRenewal: Task<Void, Never>?
     private var silentSignIn: Task<Bool, Never>?
+    /// 上一次自动重新登录没成，但和账号密码无关：没有网络，或者学校服务器出错。
+    private var signInProblem: SchoolError?
     /// 续票失败后先歇几分钟，免得每打开一个网页都重试一遍。
     private var renewalPausedUntil = Date.distantPast
     /// 重新登录了学校还是不认的，先歇几分钟，免得每个请求都登录一遍。
@@ -77,7 +79,7 @@ actor SchoolClient {
     private func adopt(_ renewed: SchoolSession, isNew: Bool = false) {
         let session = isNew ? renewed : store.loadSession().map(renewed.merging) ?? renewed
         self.session = session
-        if isNew { forgetVisits() }
+        if isNew { forgetEverything() }
         renewalPausedUntil = .distantPast
         store.saveSession(session)
         rebuildCookies()
@@ -107,6 +109,13 @@ actor SchoolClient {
         cardPass = nil
         hasNetworkHelp = false
         for host in ["api.m.dlut.edu.cn", "card.m.dlut.edu.cn", "lightapp.m.dlut.edu.cn"] { dropCookies(of: host) }
+    }
+
+    /// 换了一次登录，以前的 Cookie 一个都不留，混着用学校会一直说登录过期。
+    private func forgetEverything() {
+        forgetVisits()
+        retired.formUnion(jar.cookies.map(\.value))
+        jar.removeAll()
     }
 
     /// 网页里新产生的登录状态同步回来，原生请求就能接着用。
@@ -261,7 +270,7 @@ actor SchoolClient {
         let merged = session.merging(saved)
         guard merged != session else { return }
         self.session = merged
-        if merged.signedInAt != session.signedInAt { forgetVisits() }
+        if merged.signedInAt != session.signedInAt { forgetEverything() }
         rebuildCookies()
     }
 
@@ -287,7 +296,10 @@ actor SchoolClient {
         renewal = task
         let result = await task.value
         renewal = nil
-        renewalPausedUntil = result ? .distantPast : now().addingTimeInterval(300)
+        // 只是没有网络的话不用歇，有网了马上就能续。
+        var isOffline = false
+        if case .network = signInProblem { isOffline = true }
+        renewalPausedUntil = result || isOffline ? .distantPast : now().addingTimeInterval(300)
         return result
     }
 
@@ -330,6 +342,7 @@ actor SchoolClient {
     private func performSilentSignIn() async -> Bool {
         // 应用或另一个小组件刚登录过，直接用它的。
         let before = session?.signedInAt
+        signInProblem = nil
         takeNewerSession()
         if session?.signedInAt != before { return true }
         guard var saved = store.loadCredentials(), saved.canTry(at: now()) else { return false }
@@ -351,6 +364,7 @@ actor SchoolClient {
             store.saveCredentials(saved)
         } catch {
             // 没网或学校服务器出错，和密码无关，下次再试。
+            signInProblem = error as? SchoolError ?? .unavailable(SchoolError.describe(error))
         }
         return false
     }
@@ -376,6 +390,9 @@ actor SchoolClient {
         }
         if await signInAgain(after: problem, since: before) {
             do { return try await work() } catch let error as SchoolError { problem = error }
+        } else if case .needLogin = problem, let signInProblem {
+            // 密码没有问题，只是这会儿登不上，照实说，不说登录过期。
+            throw signInProblem
         }
         if case .needLogin = problem { retryPausedUntil[place] = now() + 180 }
         throw problem
@@ -390,6 +407,20 @@ actor SchoolClient {
         case .unavailable: return isFresh || now().timeIntervalSince(before ?? .distantPast) < 1800 ? false : await signInAgain()
         default: return false
         }
+    }
+
+    /// 读内容时说登录过期，就像把应用划掉重开那样，用保存的密码从头登录一次。
+    ///
+    /// `before` 是开始读时用的那次登录的时间。返回 true 表示已经换过登录，值得再读一遍；
+    /// 没有网络或学校服务器出错时抛出这个原因，那不是登录过期。
+    func startOver(since before: Date?) async throws -> Bool {
+        guard session != nil else { return false }
+        if session?.signedInAt != before { return true }
+        // 刚登录过还是不认，再登一次也没用。
+        guard now().timeIntervalSince(before ?? .distantPast) > 60 else { return false }
+        if await signInAgain() { return true }
+        if let signInProblem { throw signInProblem }
+        return false
     }
 
     /// 打开学校网页或读教务数据前调用。续不上时旧票据可能还有效，所以不报错。

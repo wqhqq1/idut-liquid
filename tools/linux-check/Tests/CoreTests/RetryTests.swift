@@ -159,4 +159,82 @@ final class RetryTests: XCTestCase {
         for text in ["openid无效", "无效的openId", "请先登录", "登录已过期", "会话超时", "token expired"] { XCTAssertTrue(SchoolError.soundsLikeLogin(text), text) }
         for text in ["余额不足", "今日已达上限", "不在缴费期间", "没有查到房间", "成功", "登录成功"] { XCTAssertFalse(SchoolError.soundsLikeLogin(text), text) }
     }
+
+    // MARK: 别误报登录过期
+
+    func testOfflineIsNotAnExpiredLogin() async throws {
+        // 登录真的过期了，可重新登录时没有网络。应当说没有网络，有网后马上就能好。
+        var isOffline = true
+        let client = try await client { [card, fine, stale] in card.sealed($1, $0.logins < 2 ? stale : fine) }
+        let answer = card.intercept
+        card.intercept = { r in
+            if isOffline, r.url.query?.contains("userLoginCas") == true { throw SchoolError.network(SchoolError.offline) }
+            return try answer?(r)
+        }
+        let error = await failure { try await client.askCard(self.path, [:]) }
+        XCTAssertEqual(error, .network(SchoolError.offline))
+        isOffline = false
+        let reply = try await client.askCard(path, [:])
+        XCTAssertEqual(reply["ok"].int, 1); XCTAssertEqual(tally.logins, 2)
+    }
+
+    func testBrokenServerIsNotAnExpiredLogin() async throws {
+        // 登录接口回的是校园网认证页之类的网页，不是密码的问题。
+        let client = try await client { [card, stale] in card.sealed($1, stale) }
+        let answer = card.intercept
+        card.intercept = { r in
+            if r.url.query?.contains("userLoginCas") == true { return HTTPResponse(status: 200, body: "<html>", url: r.url, location: nil) }
+            return try answer?(r)
+        }
+        guard case .unavailable(let text) = await failure({ try await client.askCard(self.path, [:]) }) else { return XCTFail("不该说登录过期") }
+        XCTAssertFalse(text.contains("过期"))
+    }
+
+    func testStartsOverLikeReopeningTheApp() async throws {
+        let client = try await client { [card, fine, stale] in card.sealed($1, $0.logins < 3 ? stale : fine) }
+        let first = await client.session?.signedInAt
+        pass(minutes: 10)
+        guard case .needLogin = await failure({ try await client.askCard(self.path, [:]) }) else { return XCTFail("前两次登录学校都不认") }
+        XCTAssertEqual(tally.logins, 2)
+        // 读的时候已经换过登录，直接再读。
+        var hasChanged = try await client.startOver(since: first)
+        XCTAssertTrue(hasChanged); XCTAssertEqual(tally.logins, 2)
+        // 刚登录过，不再登。
+        let second = await client.session?.signedInAt
+        hasChanged = try await client.startOver(since: second)
+        XCTAssertFalse(hasChanged); XCTAssertEqual(tally.logins, 2)
+        // 还在歇着的三分钟里，过了一分钟就可以从头来一次。
+        pass(minutes: 2)
+        hasChanged = try await client.startOver(since: second)
+        XCTAssertTrue(hasChanged); XCTAssertEqual(tally.logins, 3)
+        let reply = try await client.askCard(path, [:])
+        XCTAssertEqual(reply["ok"].int, 1)
+    }
+
+    func testStartingOverNeedsASavedPassword() async throws {
+        let client = try await client(remember: false) { _, _ in nil }
+        pass(minutes: 10)
+        let hasChanged = try await client.startOver(since: await client.session?.signedInAt)
+        XCTAssertFalse(hasChanged); XCTAssertEqual(tally.logins, 1)
+    }
+
+    func testNewLoginKeepsNoOldCookies() async throws {
+        let client = try await client { _, _ in nil }
+        let old = StoredCookie(name: "SESSION", value: "old", domain: "jxgl.dlut.edu.cn", hostOnly: true, expires: clock.now + 86_400)
+        await client.absorb([old])
+        let before = await client.webCookies()
+        XCTAssertTrue(before.contains { $0.value == "old" })
+        pass(minutes: 10)
+        let isIn = await client.signInAgain()
+        XCTAssertTrue(isIn)
+        await client.absorb([old])
+        let after = await client.webCookies()
+        XCTAssertFalse(after.contains { $0.value == "old" }); XCTAssertTrue(after.contains { $0.name == "whistlekey" })
+    }
+
+    func testWordsWhenTheAppCanSignIn() {
+        let error = SchoolError.needLogin("登录已过期，请重新登录")
+        XCTAssertEqual(error.message(canSignIn: true), "登录已过期，请重试")
+        XCTAssertEqual(error.message(canSignIn: false), "登录已过期，请重新登录")
+    }
 }

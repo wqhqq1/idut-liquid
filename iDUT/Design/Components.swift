@@ -44,15 +44,16 @@ struct LoadIssue: View {
 
     @Environment(AppModel.self) private var model
 
+    /// 应用能自己重新登录的，再读一次就会去登录，不用叫人输密码。
     private var needLogin: Bool {
-        if case .needLogin = error { return true }
+        if case .needLogin = error { return !model.canSignInAgain }
         return false
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.warning)
-            Text(error.message).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+            Text(error.message(canSignIn: !needLogin)).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
             Button(needLogin ? "重新登录" : "重试") {
                 if needLogin { model.isSigningIn = true } else { Task { await retry() } }
             }

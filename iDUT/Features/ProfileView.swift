@@ -81,6 +81,7 @@ struct ProfileView: View {
                 .task { if UserDefaults.standard.bool(forKey: Preference.startAtBottom) { proxy.scrollTo("锁屏余额", anchor: .center) } }
                 .sheet(isPresented: $reviewsTrace, onDismiss: { hasTrace = PageRecorder.lastText != nil }) { TraceReview() }
                 .onAppear { hasTrace = PageRecorder.lastText != nil }
+                .task { await model.rereadFailed() }
                 .onChange(of: model.web) { _, _ in hasTrace = PageRecorder.lastText != nil }
                 .navigationTitle("我的")
                 .softTopEdge()
