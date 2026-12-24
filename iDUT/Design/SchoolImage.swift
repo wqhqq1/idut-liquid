@@ -48,7 +48,7 @@ struct SchoolImage<Placeholder: View>: View {
 
 final class SchoolPicture {
     let image: UIImage
-    /// 去掉了白底的标志只留形状，这是它原来的颜色。其他的图为空，原样显示。
+    /// 去掉了白底的单色标志只留形状，这是它原来的颜色。其他的图为空，照图本来的颜色显示。
     let ink: IconCleaner.Ink?
 
     init(_ original: UIImage) {
@@ -56,11 +56,14 @@ final class SchoolPicture {
     }
 
     private static func clean(_ original: UIImage) -> (UIImage, IconCleaner.Ink?)? {
-        guard let source = original.cgImage, source.width <= 600, source.height <= 600 else { return nil }
-        let (width, height) = (source.width, source.height)
+        guard let source = original.cgImage, source.width > 0, source.height > 0 else { return nil }
+        // 图标只有几十点大，太大的原图先缩小。
+        let scale = min(1, 300 / CGFloat(max(source.width, source.height)))
+        let (width, height) = (max(1, Int(CGFloat(source.width) * scale)), max(1, Int(CGFloat(source.height) * scale)))
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         let isRead = bytes.withUnsafeMutableBytes { space in
             guard let context = canvas(space.baseAddress, width, height) else { return false }
+            context.interpolationQuality = .high
             context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
@@ -121,7 +124,8 @@ enum SchoolImages {
             let isOnWhite = way == .campusCard || way == .ccb
             let size = CGSize(width: 100, height: isOnWhite ? 110 : 80), address = "sample:\(way.rawValue)"
             let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
+            // 学校的图有的很大，玉兰卡的照大的画。
+            format.scale = way == .campusCard ? 12 : 1
             let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
                 if isOnWhite {
                     UIColor.white.setFill()

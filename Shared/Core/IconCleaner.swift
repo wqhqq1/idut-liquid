@@ -1,6 +1,6 @@
 import Foundation
 
-/// 去掉学校图标的白底。只管画在白底上的单色标志，别的图原样不动。
+/// 去掉学校图标的白底。只管画在白底上的标志，别的图原样不动。
 enum IconCleaner {
     struct Pixels: Equatable {
         /// 每个点四个数：红、绿、蓝、不透明度。
@@ -56,53 +56,73 @@ enum IconCleaner {
         }
     }
 
-    /// 返回裁掉四周空白的标志和它的颜色。标志只留形状，颜色由显示的地方来上。不是白底单色的返回空。
-    static func clean(_ picture: Pixels) -> (shape: Pixels, ink: Ink)? {
-        let (width, height, bytes) = (picture.width, picture.height, picture.bytes)
-        guard width > 4, height > 4, bytes.count == width * height * 4, isOnWhite(picture) else { return nil }
+    /// 返回裁掉四周空白的标志。只有一种颜色的，标志只留形状，颜色另外给出，由显示的地方来上；
+    /// 有好几种颜色的保留原来的颜色，`ink` 为空。不是画在白底上的返回空。
+    static func clean(_ picture: Pixels) -> (shape: Pixels, ink: Ink?)? {
+        let width = picture.width
+        guard width > 4, picture.height > 4, picture.bytes.count == width * picture.height * 4, let ground = whiteGround(of: picture) else { return nil }
 
+        /// 铺在白纸上看到的颜色，0 到 1。
+        func seen(_ place: Int, _ channel: Int) -> Double {
+            Double(min(255, Int(picture.bytes[place * 4 + channel]) + 255 - Int(picture.bytes[place * 4 + 3]))) / 255
+        }
         // 离白色多远。边上的点是标志的颜色和白色混出来的，混了多少就有多不透明。
-        let depth = (0..<width * height).map { Double(255 - min(bytes[$0 * 4], bytes[$0 * 4 + 1], bytes[$0 * 4 + 2])) / 255 }
+        let places = ground.rows.flatMap { row in ground.columns.map { row * width + $0 } }
+        let depth = places.map { 1 - min(seen($0, 0), seen($0, 1), seen($0, 2)) }
         let marks = depth.filter { $0 > 0.2 }.sorted()
-        guard marks.count > width * height / 50 else { return nil }
+        guard marks.count > places.count / 100 else { return nil }
         let full = marks[marks.count * 3 / 4]
-
-        let solid = depth.indices.filter { depth[$0] >= full * 0.92 }
-        func average(_ channel: Int) -> Double { solid.reduce(0) { $0 + Double(bytes[$1 * 4 + channel]) } / Double(solid.count) / 255 }
-        let ink = Ink(red: average(0), green: average(1), blue: average(2))
         // 压缩过的图，白底里会有一点点灰，也当作白。
         let alpha = depth.map { min(1, max(0, $0 - 0.06) / (full - 0.06)) }
-        // 把混进去的白色去掉以后，应当都是同一种颜色。有好几种颜色的标志不能只留形状。
+
+        let solid = depth.indices.filter { depth[$0] >= full * 0.92 }
+        func average(_ channel: Int) -> Double { solid.reduce(0) { $0 + seen(places[$1], channel) } / Double(solid.count) }
+        let ink = Ink(red: average(0), green: average(1), blue: average(2))
+        // 把混进去的白色去掉以后，都是同一种颜色才算单色。
         let marked = alpha.indices.filter { alpha[$0] > 0.5 }
-        let same = marked.filter { place in
-            let share = min(1, depth[place] / full)
-            func gap(_ channel: Int, _ own: Double) -> Double { abs(1 - (1 - Double(bytes[place * 4 + channel]) / 255) / share - own) }
+        let same = marked.filter { index in
+            let share = min(1, depth[index] / full)
+            func gap(_ channel: Int, _ own: Double) -> Double { abs(1 - (1 - seen(places[index], channel)) / share - own) }
             return gap(0, ink.red) + gap(1, ink.green) + gap(2, ink.blue) < 0.4
         }
-        guard Double(same.count) > Double(marked.count) * 0.85 else { return nil }
+        let isPlain = Double(same.count) > Double(marked.count) * 0.85
 
-        let shown = alpha.indices.filter { alpha[$0] > 0.15 }
-        let columns = shown.map { $0 % width }, rows = shown.map { $0 / width }
+        let across = ground.columns.count, shown = alpha.indices.filter { alpha[$0] > 0.15 }
+        let columns = shown.map { $0 % across }, rows = shown.map { $0 / across }
         guard let left = columns.min(), let right = columns.max(), let top = rows.min(), let bottom = rows.max() else { return nil }
         var shape = Pixels(bytes: [], width: right - left + 1, height: bottom - top + 1)
+        shape.bytes.reserveCapacity(shape.width * shape.height * 4)
         for row in top...bottom {
             for column in left...right {
-                let level = UInt8((alpha[row * width + column] * 255).rounded())
-                shape.bytes += [0, 0, 0, level]
+                let index = row * across + column, level = alpha[index]
+                for channel in 0..<3 {
+                    let own = isPlain ? 0 : min(level, max(0, seen(places[index], channel) - (1 - level)))
+                    shape.bytes.append(UInt8((own * 255).rounded()))
+                }
+                shape.bytes.append(UInt8((level * 255).rounded()))
             }
         }
-        return (shape, ink)
+        return (shape, isPlain ? ink : nil)
     }
 
-    /// 四个角都是不透明的白色，四边大半也是。
-    private static func isOnWhite(_ picture: Pixels) -> Bool {
-        func isWhite(_ column: Int, _ row: Int) -> Bool {
-            let start = (row * picture.width + column) * 4
-            return picture.bytes[start..<start + 4].allSatisfy { $0 >= 238 }
+    /// 白底在图里的范围。四周可以有一圈透明的边、一道细框，角可以是圆的；四条边各有大半是白的才算。
+    private static func whiteGround(of picture: Pixels) -> (columns: ClosedRange<Int>, rows: ClosedRange<Int>)? {
+        func start(_ column: Int, _ row: Int) -> Int { (row * picture.width + column) * 4 }
+        func isOpaque(_ column: Int, _ row: Int) -> Bool { picture.bytes[start(column, row) + 3] > 200 }
+        func isWhite(_ column: Int, _ row: Int) -> Bool { isOpaque(column, row) && picture.bytes[start(column, row)..<start(column, row) + 3].allSatisfy { $0 >= 230 } }
+
+        let columns = (0..<picture.width).filter { column in (0..<picture.height).contains { isOpaque(column, $0) } }
+        let rows = (0..<picture.height).filter { row in (0..<picture.width).contains { isOpaque($0, row) } }
+        guard let left = columns.first, let right = columns.last, let top = rows.first, let bottom = rows.last,
+              right - left > 8, bottom - top > 8 else { return nil }
+        for inset in 0...max(2, min(right - left, bottom - top) / 25) {
+            let across = (left + inset)...(right - inset), down = (top + inset)...(bottom - inset)
+            func isMostlyWhite(_ side: [Bool]) -> Bool { side.filter { $0 }.count * 20 > side.count * 11 }
+            if isMostlyWhite(across.map { isWhite($0, down.lowerBound) }), isMostlyWhite(across.map { isWhite($0, down.upperBound) }),
+               isMostlyWhite(down.map { isWhite(across.lowerBound, $0) }), isMostlyWhite(down.map { isWhite(across.upperBound, $0) }) {
+                return (across, down)
+            }
         }
-        let (right, bottom) = (picture.width - 1, picture.height - 1)
-        guard isWhite(0, 0), isWhite(right, 0), isWhite(0, bottom), isWhite(right, bottom) else { return false }
-        let edge = (0...right).flatMap { [isWhite($0, 0), isWhite($0, bottom)] } + (0...bottom).flatMap { [isWhite(0, $0), isWhite(right, $0)] }
-        return Double(edge.filter { $0 }.count) > Double(edge.count) * 0.6
+        return nil
     }
 }

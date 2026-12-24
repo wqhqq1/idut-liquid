@@ -24,16 +24,45 @@ final class IconTests: XCTestCase {
         func alpha(_ x: Int, _ y: Int) -> UInt8 { shape.bytes[(y * 20 + x) * 4 + 3] }
         XCTAssertEqual(alpha(5, 2), 255); XCTAssertEqual(alpha(10, 8), 0, "框里的白也去掉")
         XCTAssertTrue((100...140).contains(alpha(0, 0)), "边缘还是半透明的，不会有白边：\(alpha(0, 0))")
-        XCTAssertEqual(ink.red, 22 / 255, accuracy: 0.02); XCTAssertEqual(ink.blue, 140 / 255, accuracy: 0.02)
+        let own = try XCTUnwrap(ink)
+        XCTAssertEqual(own.red, 22 / 255, accuracy: 0.02); XCTAssertEqual(own.blue, 140 / 255, accuracy: 0.02)
+    }
+
+    /// 白底不一定那么规矩：外面有透明的边、有细框、圆角、偏灰、标志碰到边。
+    func testFindsUntidyWhiteGrounds() throws {
+        let clear: Color = (0, 0, 0, 0), line: Color = (190, 190, 190, 255), offWhite: Color = (238, 239, 238, 255)
+        func mark(_ x: Int, _ y: Int) -> Bool { (18..<42).contains(x) && (20..<40).contains(y) }
+        func edge(_ x: Int, _ y: Int) -> Int { min(x, y, 59 - x, 59 - y) }
+        let grounds: [(String, (Int, Int) -> Color)] = [
+            ("透明的边", { edge($0, $1) < 5 ? clear : self.white }), ("细框", { edge($0, $1) < 1 ? line : self.white }),
+            ("圆角", { x, y in min(x, 59 - x) + min(y, 59 - y) < 9 ? clear : self.white }), ("偏灰", { _, _ in offWhite }),
+            ("标志碰到边", { x, y in x < 3 && (22..<36).contains(y) ? self.blue : self.white })
+        ]
+        for (name, ground) in grounds {
+            let (shape, ink) = try XCTUnwrap(IconCleaner.clean(picture(60, 60) { mark($0, $1) ? self.blue : ground($0, $1) }), name)
+            XCTAssertEqual(try XCTUnwrap(ink, name).blue, 140 / 255, accuracy: 0.02, name)
+            XCTAssertEqual(shape.height, 20, name); XCTAssertEqual(shape.width, name == "标志碰到边" ? 42 : 24, name)
+        }
+    }
+
+    func testKeepsColorsOfColorfulMarks() throws {
+        let red: Color = (220, 40, 40, 255), green: Color = (60, 190, 60, 255)
+        let (shape, ink) = try XCTUnwrap(IconCleaner.clean(picture(40, 40) { x, y in
+            (8..<32).contains(x) && (8..<32).contains(y) ? (x < 20 ? red : green) : self.white
+        }))
+        XCTAssertNil(ink); XCTAssertEqual([shape.width, shape.height], [24, 24])
+        XCTAssertEqual(Array(shape.bytes[0..<4]), [220, 40, 40, 255])
+        let last = Array(shape.bytes.suffix(4))
+        XCTAssertGreaterThan(last[3], 215); XCTAssertGreaterThan(last[1], 150); XCTAssertLessThan(last[0], 60)
     }
 
     func testLeavesOtherPicturesAlone() {
-        let clear: Color = (0, 0, 0, 0), red: Color = (220, 40, 40, 255), green: Color = (60, 190, 60, 255)
+        let clear: Color = (0, 0, 0, 0), red: Color = (220, 40, 40, 255)
         func inside(_ x: Int, _ y: Int) -> Bool { (8..<32).contains(x) && (8..<32).contains(y) }
-        // 本来就透明的、颜色铺满的、有好几种颜色的、空白的，都原样显示。
+        // 本来就透明的、颜色铺满的、下半截才是白的、空白的，都原样显示。
         XCTAssertNil(IconCleaner.clean(picture(40, 40) { inside($0, $1) ? self.blue : clear }))
         XCTAssertNil(IconCleaner.clean(picture(40, 40) { _, _ in red }))
-        XCTAssertNil(IconCleaner.clean(picture(40, 40) { inside($0, $1) ? ($0 < 20 ? red : green) : self.white }))
+        XCTAssertNil(IconCleaner.clean(picture(40, 40) { $1 < 20 ? red : inside($0, $1) ? self.blue : self.white }))
         XCTAssertNil(IconCleaner.clean(picture(40, 40) { _, _ in self.white }))
         XCTAssertNil(IconCleaner.clean(IconCleaner.Pixels(bytes: [255], width: 40, height: 40)))
     }
