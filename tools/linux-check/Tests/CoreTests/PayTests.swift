@@ -136,6 +136,29 @@ final class PayTests: XCTestCase {
         XCTAssertEqual(WidgetSnapshot(network: first).keepingNewer(from: WidgetSnapshot(network: old)).network, first)
     }
 
+    // MARK: 付款方式的图标
+
+    /// 写法照学校的网页：一行里先是标志，再是选中用的圆钮，云闪付的名字后面还跟着一张小图。
+    func testReadsIconsOfPayWays() {
+        func page(_ name: String, _ codes: [String]) -> String {
+            let icons = ["05": "/images/ccbyl_icon_a.png", "1": "/images/wechat.png", "4": "https://card.m.dlut.edu.cn/images/alipay.png", "2": "images/ccb_icon.png", "3": "http://other.example/a.png"]
+            return "<link href='/a.css'><input id=\"idserial\" value=\"2099\"><ul class=\"payment-method\">" + codes.map {
+                """
+                <li> <img class="fl" src="\(icons[$0]!)"> <div class="mode" style="background-image: url(&quot;/images/grey-no.png&quot;);"> <!--方式-->
+                <label class="fl"><p>名字 <img src="/images/ccbyl_icon_b.png"></p></label> <input class="fr" name="\(name)" type="radio" value="\($0)"> </div> </li>
+                """
+            }.joined() + "</ul><ul><li><img src=\"/images/icon-tips.png\">提示</li></ul>"
+        }
+        let base = "https://card.m.dlut.edu.cn/images/"
+        let card = RechargeDesk.parse(page("payWay", ["05", "2", "1", "4"]))
+        XCTAssertEqual(card?.icons, [.unionPay: base + "ccbyl_icon_a.png", .ccb: base + "ccb_icon.png", .wechat: base + "wechat.png", .alipay: base + "alipay.png"])
+        // 充网费和电费时编号的意思不一样：2 是玉兰卡，3 才是银行卡。不加密的地址不要。
+        let network = RechargeDesk.parseNetwork(page("pay", ["2", "3", "1"]))
+        XCTAssertEqual(network?.icons, [.campusCard: base + "ccb_icon.png", .wechat: base + "wechat.png"])
+        XCTAssertEqual(network?.ways, [.campusCard, .wechat, .ccb])
+        XCTAssertEqual(RechargeDesk.parse(rechargePage)?.icons, [:])
+    }
+
     // MARK: 电费
 
     private let electricPage = """

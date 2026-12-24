@@ -53,7 +53,17 @@ enum RechargeMemory {
         UserDefaults.standard.stringArray(forKey: "rechargeWays.\(kind)").map { $0.compactMap(PayWay.init) }
     }
 
+    /// 图标不分充什么，几个充值页面用的是同一张。
+    static func icon(_ way: PayWay) -> String? {
+        UserDefaults.standard.dictionary(forKey: "rechargeIcons")?[way.rawValue] as? String
+    }
+
     static func keep(_ desk: RechargeDesk, for kind: RechargeKind) {
+        if !desk.icons.isEmpty {
+            var icons = UserDefaults.standard.dictionary(forKey: "rechargeIcons") ?? [:]
+            for (way, address) in desk.icons { icons[way.rawValue] = address }
+            UserDefaults.standard.set(icons, forKey: "rechargeIcons")
+        }
         guard !desk.amounts.isEmpty, !desk.ways.isEmpty else { return }
         UserDefaults.standard.set(desk.amounts, forKey: "rechargeAmounts.\(kind)")
         UserDefaults.standard.set(desk.ways.map(\.rawValue), forKey: "rechargeWays.\(kind)")

@@ -58,6 +58,8 @@ enum Preference {
     static let startAtBottom = "startAtBottom"
     /// network 或 balance，在小组件页面最上面多放几种按钮的排法。
     static let startWidgetButtons = "startWidgetButtons"
+    /// 演示时给付款方式配上随手画的图，用来检查学校的图放进去的样子。
+    static let startWayIcons = "startWayIcons"
     /// 写弹窗的名字，打开几秒后自己点开那个按钮，用来检查变形动画。
     static let startMorph = "startMorph"
 }

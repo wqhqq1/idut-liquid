@@ -301,13 +301,18 @@ struct RechargeView: View {
         return option.paysInApp ? "跳转到应用支付" : "在银行网页支付"
     }
 
+    /// 和校园服务的图标一个样子：浅底色上放学校给的图，没有图时用符号。
     private func wayIcon(_ option: PayWay) -> some View {
-        Image(systemName: option.symbol)
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 36, height: 36)
-            .background(option.color, in: .rect(cornerRadius: 11, style: .continuous))
-            .accessibilityHidden(true)
+        let size: CGFloat = 40
+        return SchoolImage(address: desk?.icons[option] ?? RechargeMemory.icon(option)) {
+            Image(systemName: option.symbol)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(option.tint.solid)
+        }
+        .padding(size * 0.14)
+        .frame(width: size, height: size)
+        .background(option.tint.fill, in: .rect(cornerRadius: size * 0.3, style: .continuous))
+        .accessibilityHidden(true)
     }
 
     /// 键盘出来时，右边多一个对勾用来收起键盘，和充值按钮排在一起，下面留出空隙。
@@ -581,13 +586,16 @@ private extension PayWay {
         }
     }
 
-    var color: Color {
+    var tint: Palette.Tint {
         switch self {
-        case .wechat: Color(red: 0.10, green: 0.62, blue: 0.33)
-        case .alipay: Color(red: 0.09, green: 0.44, blue: 0.93)
-        case .unionPay: Color(red: 0.80, green: 0.20, blue: 0.22)
-        case .ccb: Color(red: 0.10, green: 0.29, blue: 0.60)
-        case .campusCard: Color(red: 0.40, green: 0.31, blue: 0.62)
+        case .wechat: Palette.tint(7)
+        case .alipay: Palette.tint(0)
+        case .unionPay: Palette.tint(9)
+        case .ccb: Palette.tint(6)
+        case .campusCard: Palette.tint(4)
         }
     }
+
+    /// 等着付款时那个大符号的颜色。
+    var color: Color { tint.solid }
 }

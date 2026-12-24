@@ -79,6 +79,8 @@ struct RechargeDesk: Equatable, Sendable {
     var room: String?
     /// 上次在学校网页里用的付款方式。
     var lastWay: PayWay?
+    /// 学校给每种付款方式配的图。
+    var icons: [PayWay: String] = [:]
 
     init(kind: RechargeKind = .card, holder: String, amounts: [Int]? = nil, ways: [PayWay]? = nil) {
         (self.kind, self.holder, self.amounts, self.ways) = (kind, holder, amounts ?? kind.usualAmounts, ways ?? kind.ways)
@@ -93,7 +95,25 @@ struct RechargeDesk: Equatable, Sendable {
         let offered = Set(HTMLTag.all("input", in: page).filter { $0["name"] == "payWay" }.compactMap { $0["value"] })
         let ways = desk.kind.ways.filter { offered.contains($0.code(for: .card)) }
         if !ways.isEmpty { desk.ways = ways }
+        desk.icons = icons(in: page, choices: "payWay", for: .card)
         return desk
+    }
+
+    /// 每种付款方式占一行，行里第一张图就是它的标志，后面跟着选它的圆钮。
+    private static func icons(in page: String, choices name: String, for kind: RechargeKind) -> [PayWay: String] {
+        guard let expression = try? NSRegularExpression(pattern: #"(?is)<li\b[^>]*>.*?</li>"#) else { return [:] }
+        var found: [PayWay: String] = [:]
+        for match in expression.matches(in: page, range: NSRange(page.startIndex..., in: page)) {
+            guard let range = Range(match.range, in: page) else { continue }
+            let row = String(page[range])
+            guard let code = HTMLTag.all("input", in: row).first(where: { $0["name"] == name })?["value"],
+                  let way = kind.ways.first(where: { $0.code(for: kind) == code }),
+                  let source = HTMLTag.all("img", in: row).first?["src"], !source.isEmpty,
+                  let url = URL(string: source, relativeTo: URL(string: "https://card.m.dlut.edu.cn/"))?.absoluteURL,
+                  url.scheme == "https" else { continue }
+            found[way] = url.absoluteString
+        }
+        return found
     }
 
     /// 网费充值的网页。校区先按学校记的院系猜，上次选过的由 `choose` 换上。
@@ -121,6 +141,7 @@ struct RechargeDesk: Equatable, Sendable {
         let offered = Set(HTMLTag.all("input", in: page).filter { $0["name"] == "pay" }.compactMap { $0["value"] })
         let ways = desk.kind.ways.filter { offered.contains($0.code(for: kind)) }
         if !ways.isEmpty { desk.ways = ways }
+        desk.icons = icons(in: page, choices: "pay", for: kind)
         return desk
     }
 
