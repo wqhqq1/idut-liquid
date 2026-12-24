@@ -70,8 +70,8 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(IslandName.lines("Python 编程"), "Python\n编程")
         XCTAssertEqual(IslandName.lines("体育(羽毛球)"), "体育\n(羽毛球)")
         XCTAssertEqual(IslandName.lines("Mechanics"), "Mechanics"); XCTAssertEqual(IslandName.lines(""), "")
-        XCTAssertEqual(IslandName.fontSize(["灵动岛", "测试"]), 12); XCTAssertEqual(IslandName.fontSize(["大学物理", "实验"]), 10.5)
-        XCTAssertEqual(IslandName.fontSize([""]), 12)
+        XCTAssertEqual(IslandName.fontSize(["灵动岛", "测试"]), 11); XCTAssertEqual(IslandName.fontSize(["大学物理", "实验"]), 10)
+        XCTAssertEqual(IslandName.fontSize(["下课了"]), 12); XCTAssertEqual(IslandName.fontSize([""]), 12)
     }
 
     func testClassAlerts() {

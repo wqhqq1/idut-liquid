@@ -36,9 +36,11 @@ struct ClassIslandName: View {
     var body: some View {
         let lines = IslandName.lines(name, words: words).components(separatedBy: "\n")
         // 系统给的高度只够一行，写成一段会被截掉，所以分成两段，按内容自己的大小排。
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: -1) {
             ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
         }
+        // 岛的两头是圆的，两行时往里让一点，角上的笔画才不会被切掉。
+        .padding(.leading, lines.count > 1 ? 4 : 0)
         .font(.system(size: IslandName.fontSize(lines), weight: .semibold))
         .fixedSize()
         .accessibilityElement(children: .ignore)

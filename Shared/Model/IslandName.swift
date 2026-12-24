@@ -7,10 +7,10 @@ enum IslandName {
     /// 一行最多几个汉字，再长就省略。
     static let perLine = 4
 
-    /// 一行四个汉字时字小一点，不让这一侧太宽。
+    /// 两行时字小一点，一行四个汉字时再小一点，不让这一侧太宽。
     static func fontSize(_ lines: [String]) -> CGFloat {
         let widest = lines.map { $0.reduce(0) { $0 + ($1.isASCII ? 1.3 : 2) } }.max() ?? 0
-        return min(12, max(8, 84 / max(widest, 1)))
+        return min(lines.count > 1 ? 11 : 12, max(8, 80 / max(widest, 1)))
     }
 
     /// `words` 是分词的位置，从第几个字开始是新词。尽量不在词中间断开。
