@@ -40,7 +40,8 @@ enum ClassIslandKeeper {
         }
         await close(Activity<ClassAttributes>.activities)
         await close(Activity<ClassEndAttributes>.activities)
-        await close(Activity<WaterCodeAttributes>.activities)
+        if await WaterCodeActivity.isShowing { count += 1 }
+        await WaterCodeActivity.end()
         return count
     }
 

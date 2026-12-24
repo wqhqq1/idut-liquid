@@ -102,10 +102,9 @@ struct ClassOverRow: View {
 /// 课程名、教室和时间，放在圆环的另一侧。
 struct ClassDetails: View {
     var alert: ClassAlert
-    var alignment = HorizontalAlignment.leading
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 3) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(alert.name).font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
             Text(alert.place).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
             Text(alert.hours).font(.caption).monospacedDigit().foregroundStyle(.white.opacity(0.7))
@@ -125,10 +124,10 @@ struct ClassBanner: View {
             ClassOverRow(alert: alert).padding(.horizontal, 16).padding(.vertical, 12)
         } else {
             HStack(spacing: 16) {
-                ClassRing(alert: alert, phase: phase, isSample: isSample).frame(width: 80, height: 80)
                 ClassDetails(alert: alert)
                 Spacer(minLength: 0)
                 CloseClassButton()
+                ClassRing(alert: alert, phase: phase, isSample: isSample).frame(width: 80, height: 80)
             }
             .foregroundStyle(.white)
             .padding(16)
@@ -143,17 +142,17 @@ struct ClassCompactCard: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if phase == .over {
-                Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Palette.lesson)
-            } else {
-                ClassRing(alert: alert, phase: phase, showsTime: false).frame(width: 38, height: 38)
-            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(alert.name).font(.caption.weight(.semibold)).lineLimit(1)
                 Text(phase == .over ? "下课了" : alert.place).font(.headline).lineLimit(1).minimumScaleFactor(0.6)
                 if phase != .over { ClassCountdown(alert: alert, phase: phase).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
+            if phase == .over {
+                Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Palette.lesson)
+            } else {
+                ClassRing(alert: alert, phase: phase, showsTime: false).frame(width: 38, height: 38)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

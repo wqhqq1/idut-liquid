@@ -53,6 +53,29 @@ struct ReloadLog: Sendable {
     /// 应用叫小组件更新，或者用户点了小组件上的按钮。要在真正更新之前记。
     func askedByPerson(at now: Date = .now) { write([now], "asked") }
 
+    /// 应用因为用水码的变化叫小组件更新。
+    func askedForWater(at now: Date = .now) { write([now], "water") }
+
+    /// 刚因为用水码叫过更新。这时先照已有的内容画，不等联网，按钮才能马上变。
+    func isForWater(at now: Date = .now) -> Bool {
+        guard let last = (read("water") as [Date]?)?.first else { return false }
+        return abs(now.timeIntervalSince(last)) < Self.waterLasts
+    }
+
+    static let waterLasts: TimeInterval = 60
+
+    static func waterName(_ kind: String, _ family: String) -> String { "\(kind).\(family)" }
+
+    /// 这个小组件现在画的用水码按钮，是不是照着这个状态画的。已经过了时间的和没在岛上一样。
+    func hasDrawn(_ until: Date?, on widget: String, at now: Date = .now) -> Bool {
+        func left(_ date: Date?) -> Date? { date.flatMap { $0 > now ? $0 : nil } }
+        return left((read("drawn.\(widget)") as Drawn?)?.until) == left(until)
+    }
+
+    func drew(_ until: Date?, on widget: String) { write(Drawn(until: until), "drawn.\(widget)") }
+
+    private struct Drawn: Codable { var until: Date? }
+
     /// 小组件开始准备新内容时调用，返回这次是不是它自己到点来的。
     func begin(_ source: Source, widget: String, at now: Date = .now, next: Date) -> Bool {
         let name = "visit.\(source.rawValue).\(widget)"

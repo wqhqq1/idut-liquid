@@ -66,9 +66,9 @@ enum ClassIsland {
         await keepWakeCalls()
     }
 
-    /// 每节课下课后都要叫醒一次应用，已经在显示的也算。
-    private static func keepWakeCalls() async {
-        await WakeCall.shared.set(Live.activities.filter { isKept($0.activityState) }.map(\.attributes.alert))
+    /// 每节课下课后都要叫醒一次应用，已经在显示的也算。用水码在岛上时也要。
+    static func keepWakeCalls() async {
+        await WakeCall.shared.set(Live.activities.filter { isKept($0.activityState) }.flatMap(\.attributes.alert.wakesAt) + WaterCodeActivity.checks)
     }
 
     private static func isKept(_ state: ActivityState) -> Bool { [.active, .pending, .stale].contains(state) }

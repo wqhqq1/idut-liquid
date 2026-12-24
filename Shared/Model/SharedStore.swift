@@ -35,6 +35,15 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         return calendar.date(bySettingHour: quietHours.upperBound, minute: 0, second: 0, of: next) ?? next
     }
 
+    /// 为了用水码先画了一次、没有联网读的，按上次读的时间接着来，最早也要过五分钟。
+    static func nextRefresh(after now: Date, readAt: Date?) -> Date {
+        let next = max(now + 5 * 60, (readAt ?? .distantPast) + refreshInterval), usual = nextRefresh(after: now)
+        return quietHours.contains(SchoolCalendar.calendar.component(.hour, from: next)) ? usual : min(next, usual)
+    }
+
+    /// 余额和支出里较早读到的那个。
+    var moneyReadAt: Date? { balanceReadAt.flatMap { date in spending.map { min(date, $0.readAt) } } }
+
     static let lockBalanceLasts: TimeInterval = 30
 
     /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。

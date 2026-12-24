@@ -5,5 +5,7 @@ import Foundation
 struct WaterCodeAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var code: WaterCode
+        /// 什么时候放上去的。旧版本放的没有这一项。
+        var since: Date?
     }
 }

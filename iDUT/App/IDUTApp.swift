@@ -23,9 +23,11 @@ struct IDUTApp: App {
         AppHooks.endClassIsland = { await ClassIslandKeeper.closeShown() }
         // 到点上岛和下课时系统也会在后台启动应用，趁这时把下课的收掉，再重新核对后面的课。
         ClassIslandKeeper.watch()
+        WakeCall.shared.checkWater = { await model.checkWaterInBackground() }
         WakeCall.shared.connect()
         Task {
             await ClassIslandKeeper.tidy()
+            await model.checkWaterInBackground()
             model.scheduleClassIsland()
         }
     }

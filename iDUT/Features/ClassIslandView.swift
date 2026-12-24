@@ -93,6 +93,7 @@ struct ClassIslandView: View {
 
     private func closeEverything() async {
         let count = await ClassIslandKeeper.closeEverything()
+        model.checkWaterShown()
         model.notice = count > 0 ? "已关闭 \(count) 个实时活动" : "没有正在显示的实时活动。如灵动岛仍有残留，请重启手机"
     }
 

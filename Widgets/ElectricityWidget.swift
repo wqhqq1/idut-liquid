@@ -44,9 +44,11 @@ struct ElectricityWidget: Widget {
         }
 
         func timeline(for configuration: ElectricityOptions, in context: Context) async -> Timeline<Entry> {
-            let isAutomatic = ReloadLog().begin(.electricity, widget: "\(context.family)", next: WidgetSnapshot.nextRefresh(after: .now))
-            let snapshot = await ElectricityFeed.shared.latest(isAutomatic: isAutomatic)
-            return Timeline(entries: [Entry.current(snapshot, configuration)], policy: .after(WidgetSnapshot.nextRefresh(after: .now)))
+            let log = ReloadLog(), saved = SharedStore().load(), isQuick = log.isForWater()
+            let next = isQuick ? WidgetSnapshot.nextRefresh(after: .now, readAt: saved?.electricity?.readAt) : WidgetSnapshot.nextRefresh(after: .now)
+            let isAutomatic = log.begin(.electricity, widget: "\(context.family)", next: next)
+            let snapshot = isQuick ? saved : await ElectricityFeed.shared.latest(isAutomatic: isAutomatic)
+            return Timeline(entries: [Entry.current(snapshot, configuration)], policy: .after(isQuick ? next : WidgetSnapshot.nextRefresh(after: .now)))
         }
     }
 }

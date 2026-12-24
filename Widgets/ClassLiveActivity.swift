@@ -12,28 +12,28 @@ struct ClassLiveActivity: Widget {
             let alert = context.attributes.alert, phase = context.state.phase(isStale: context.isStale), isOver = phase == .over
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    if !isOver { ClassRing(alert: alert, phase: phase).frame(width: 80, height: 80).padding(.leading, 4) }
-                }
-                DynamicIslandExpandedRegion(.trailing) {
                     if !isOver {
-                        VStack(alignment: .trailing, spacing: 4) {
-                            ClassDetails(alert: alert, alignment: .trailing)
+                        VStack(alignment: .leading, spacing: 4) {
+                            ClassDetails(alert: alert)
                             CloseClassButton()
                         }
-                        .padding(.trailing, 4)
+                        .padding(.leading, 4)
                     }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if !isOver { ClassRing(alert: alert, phase: phase).frame(width: 80, height: 80).padding(.trailing, 4) }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     if isOver { ClassOverRow(alert: alert).padding(.horizontal, 6) }
                 }
             } compactLeading: {
+                Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
+            } compactTrailing: {
                 if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)
                 } else {
                     ClassRing(alert: alert, phase: phase, showsTime: false).frame(width: 22, height: 22)
                 }
-            } compactTrailing: {
-                Text(isOver ? "下课了" : alert.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 84)
             } minimal: {
                 if isOver {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.lesson)

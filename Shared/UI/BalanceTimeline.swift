@@ -78,13 +78,18 @@ struct BalanceTimeline: TimelineProvider {
             _ = ReloadLog().begin(.balance, widget: widget, next: .distantFuture)
             return Timeline(entries: [entry(saved), entry(saved, at: end)], policy: .atEnd)
         }
-        let isAutomatic = ReloadLog().begin(.balance, widget: widget, next: WidgetSnapshot.nextRefresh(after: .now))
-        let snapshot = await BalanceFeed.shared.latest(isAutomatic: isAutomatic), now = Date.now
+        let log = ReloadLog(), saved = SharedStore().load(), water = ReloadLog.waterName(WidgetKind.balance, "\(family)")
+        // 用水码刚上岛或刚收掉，先把按钮换过来，数字晚几分钟再读。
+        let isQuick = log.isForWater() || place == .home && !log.hasDrawn(saved?.waterShownUntil, on: water)
+        let next = isQuick ? WidgetSnapshot.nextRefresh(after: .now, readAt: saved?.moneyReadAt) : WidgetSnapshot.nextRefresh(after: .now)
+        let isAutomatic = log.begin(.balance, widget: widget, next: next)
+        let snapshot = isQuick ? saved : await BalanceFeed.shared.latest(isAutomatic: isAutomatic), now = Date.now
+        if place == .home { log.drew(snapshot?.waterShownUntil, on: water) }
         // 有人说排得很远的内容会拖住下一次更新，所以零点那次到晚上才排。
         let midnight = WaterCode.endOfDay(now)
         let changes = [midnight.timeIntervalSince(now) < 4 * 3600 ? midnight : nil, snapshot?.waterNotice?.endsAt, snapshot?.waterShownUntil].compactMap { $0 }.filter { $0 > now }
         let dates = [now] + changes.sorted()
-        return Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(WidgetSnapshot.nextRefresh(after: now)))
+        return Timeline(entries: dates.map { entry(snapshot, at: $0) }, policy: .after(isQuick ? next : WidgetSnapshot.nextRefresh(after: now)))
     }
 
     private var sample: BalanceEntry {

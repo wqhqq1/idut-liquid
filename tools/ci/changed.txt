@@ -1,4 +1,6 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-54-home-bottom
-57-home-bottom-large-text
-49-widget-reads
+18-island
+67-class-island
+68-island-compact
+69-island-in-class
+70-island-expanded

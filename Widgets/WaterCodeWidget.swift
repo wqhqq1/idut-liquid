@@ -27,6 +27,7 @@ struct WaterCodeWidget: Widget {
 
         func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
             let snapshot = SharedStore().load(), now = Date.now
+            ReloadLog().drew(snapshot?.waterShownUntil, on: ReloadLog.waterName(WidgetKind.water, "\(context.family)"))
             let changes = [snapshot?.waterNotice?.endsAt, snapshot?.waterShownUntil].compactMap { $0 }.filter { $0 > now }.sorted()
             let entries = ([now] + changes).map { date in
                 Entry(date: date, notice: snapshot?.waterNotice?.text(at: date), isShown: snapshot?.showsWater(at: date) ?? false)

@@ -6,14 +6,29 @@ import Foundation
 enum WaterCodeActivity {
     static var isEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 
+    /// 应用自己收掉的。系统要过一会儿才改状态，这期间不能还当它在岛上。
+    private static var closed: Set<String> = []
+
     /// 占着几个名额。
-    static var count: Int { Activity<WaterCodeAttributes>.activities.count { [.active, .pending, .stale].contains($0.activityState) } }
+    static var count: Int {
+        Activity<WaterCodeAttributes>.activities.count { [.active, .pending, .stale].contains($0.activityState) && !closed.contains($0.id) }
+    }
 
-    static var isShowing: Bool { shownUntil != nil }
+    private static var shown: Activity<WaterCodeAttributes>? {
+        Activity<WaterCodeAttributes>.activities.first { $0.activityState == .active && !closed.contains($0.id) }
+    }
 
-    /// 岛上那个码什么时候失效。没在岛上时为空。
+    static var isShowing: Bool { shown != nil }
+
+    /// 岛上那个码什么时候消失。没在岛上时为空。
     static var shownUntil: Date? {
-        Activity<WaterCodeAttributes>.activities.first { $0.activityState == .active }.map { AppClock.systemDate(for: $0.content.state.code.expiresAt) }
+        shown.map { WaterShow.end(expiresAt: AppClock.systemDate(for: $0.content.state.code.expiresAt), since: $0.content.state.since) }
+    }
+
+    /// 码在岛上时，隔一会儿叫醒应用看它还在不在。
+    static var checks: [Date] {
+        guard let shown, let shownUntil else { return [] }
+        return WaterShow.checks(since: shown.content.state.since, until: shownUntil)
     }
 
     /// 放上去、收掉、在锁屏上被划掉，都告诉外面。应用睡着时收不到，醒来再看一次。
@@ -29,10 +44,14 @@ enum WaterCodeActivity {
         guard isEnabled else {
             throw SchoolError.unavailable("实时活动未开启，请在系统设置中为 i大工 开启。")
         }
-        let content = ActivityContent(state: WaterCodeAttributes.ContentState(code: code), staleDate: AppClock.systemDate(for: code.expiresAt))
-        if let running = Activity<WaterCodeAttributes>.activities.first(where: { $0.activityState == .active }) {
+        let running = shown
+        let state = WaterCodeAttributes.ContentState(code: code, since: running == nil ? .now : running?.content.state.since)
+        let content = ActivityContent(state: state, staleDate: AppClock.systemDate(for: code.expiresAt))
+        if let running {
             await running.update(content)
         } else {
+            // 系统收掉的可能还留在锁屏上，先清掉，免得出现两个。
+            await end()
             do {
                 _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
             } catch ActivityAuthorizationError.targetMaximumExceeded {
@@ -44,13 +63,16 @@ enum WaterCodeActivity {
     }
 
     static func end() async {
-        for activity in Activity<WaterCodeAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
+        for activity in Activity<WaterCodeAttributes>.activities { await close(activity) }
+    }
+
+    private static func close(_ activity: Activity<WaterCodeAttributes>) async {
+        closed.insert(activity.id)
+        await activity.end(nil, dismissalPolicy: .immediate)
     }
 
     /// 码过期后把还挂着的收掉。
     static func removeExpired(at now: Date) async {
-        for activity in Activity<WaterCodeAttributes>.activities where !activity.content.state.code.isValid(at: now) {
-            await activity.end(nil, dismissalPolicy: .immediate)
-        }
+        for activity in Activity<WaterCodeAttributes>.activities where !activity.content.state.code.isValid(at: now) { await close(activity) }
     }
 }

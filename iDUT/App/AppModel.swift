@@ -100,6 +100,7 @@ final class AppModel {
     private var waterNotice: WaterNotice?
     /// 用水码现在在不在灵动岛上。
     private(set) var isWaterShown = false
+    @ObservationIgnored private var chase: Task<Void, Never>?
     private(set) var isFetchingWaterCode = false
     /// 浴室的开放时间，读到学校给的之前先按平时的来。
     private(set) var bathroom = Bathroom.usual
@@ -345,8 +346,14 @@ final class AppModel {
             isDemo: mode == .demo, waterNotice: waterNotice, waterShownUntil: WaterCodeActivity.shownUntil,
             alwaysShowsLockBalance: defaults.bool(forKey: Preference.alwaysShowsLockBalance), limits: lowLimits, notifiesLow: notifiesLow
         )
-        if let saved = shared.load() { snapshot = snapshot.keepingNewer(from: saved) }
-        if shared.save(snapshot) { reloadWidgets() }
+        let saved = shared.load()
+        if let saved { snapshot = snapshot.keepingNewer(from: saved) }
+        let isWaterNew = saved?.waterShownUntil != snapshot.waterShownUntil || saved?.waterNotice != snapshot.waterNotice
+        if shared.save(snapshot) {
+            if isWaterNew { ReloadLog().askedForWater() }
+            reloadWidgets()
+            if isWaterNew { chaseWidgets() }
+        }
         if mode == .signedIn { Task { await LowAlarm.shared.check() } }
     }
 
@@ -1031,6 +1038,7 @@ final class AppModel {
         do {
             try await showWaterCode()
             waterNotice = nil
+            checkWaterShown()
             publish()
         } catch {
             waterNotice = WaterNotice(text: shortReason(), at: .now)
@@ -1049,12 +1057,56 @@ final class AppModel {
         checkWaterShown()
     }
 
-    /// 灵动岛上的码有变化，按钮跟着变。
+    /// 灵动岛上的码放上去、收掉、失效、被系统结束，只要知道了，应用和所有小组件都马上跟着变。
     func checkWaterShown() {
         isWaterShown = WaterCodeActivity.isShowing
-        guard var saved = shared.load(), saved.waterShownUntil != WaterCodeActivity.shownUntil else { return }
-        saved.waterShownUntil = WaterCodeActivity.shownUntil
-        if shared.save(saved) { reloadWidgets() }
+        let until = WaterCodeActivity.shownUntil
+        guard var saved = shared.load(), saved.waterShownUntil != until else { return chaseWidgets() }
+        // 到点失效的，小组件自己早就换好了。
+        let isPast = until == nil && !saved.showsWater(at: .now)
+        saved.waterShownUntil = until
+        shared.save(saved)
+        Task { await ClassIsland.keepWakeCalls() }
+        guard !isPast else { return }
+        ReloadLog().askedForWater()
+        reloadWidgets()
+        chaseWidgets()
+    }
+
+    /// 应用在后台醒来时，码可能已经在锁屏上被划掉，或者被系统收掉了。
+    func checkWaterInBackground() async {
+        await WaterCodeActivity.removeExpired(at: AppClock.now)
+        checkWaterShown()
+    }
+
+    /// 应用在后台时，系统有时会漏掉更新小组件的请求。隔几秒看一眼，还写着旧状态的就再叫一次。
+    private func chaseWidgets() {
+        chase?.cancel()
+        chase = Task {
+            guard await !lateWidgets().isEmpty else { return }
+            let ticket = UIApplication.shared.beginBackgroundTask { [weak self] in self?.chase?.cancel() }
+            defer { UIApplication.shared.endBackgroundTask(ticket) }
+            for wait in [3, 5, 8] {
+                do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+                let late = await lateWidgets()
+                guard !late.isEmpty, !Task.isCancelled else { return }
+                ReloadLog().askedForWater()
+                ReloadLog().askedByPerson()
+                late.forEach { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
+                ControlCenter.shared.reloadControls(ofKind: WidgetKind.waterControl)
+            }
+        }
+    }
+
+    /// 放着的小组件里，用水码按钮还没跟上的那几种。
+    private func lateWidgets() async -> Set<String> {
+        let placed: [(kind: String, name: String)] = await withCheckedContinuation { answer in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                answer.resume(returning: ((try? result.get()) ?? []).map { ($0.kind, ReloadLog.waterName($0.kind, "\($0.family)")) })
+            }
+        }
+        let until = shared.load()?.waterShownUntil, log = ReloadLog()
+        return Set(placed.filter { [WidgetKind.balance, WidgetKind.water].contains($0.kind) && !log.hasDrawn(until, on: $0.name) }.map(\.kind))
     }
 
     private func shortReason() -> String {

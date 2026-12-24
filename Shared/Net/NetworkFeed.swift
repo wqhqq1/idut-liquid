@@ -17,7 +17,7 @@ actor NetworkFeed {
 
     private static func read(_ saved: WidgetSnapshot, _ isAutomatic: Bool) async -> WidgetSnapshot? {
         let store = KeychainStore(.widget)
-        guard let client = await SchoolClient.forWidget(store) else { return saved }
+        guard let client = await SchoolClient.forWidget(store) else { return SharedStore().load() }
         let now = Date.now
         async let usage = BalanceFeed.result { try await client.networkUsage() }
         async let fee = BalanceFeed.result { () -> NetworkFee? in

@@ -153,6 +153,46 @@ final class SharedTests: XCTestCase {
         XCTAssertNil(WidgetSnapshot().keepingNewer(from: snapshot).waterShownUntil)
     }
 
+    /// 码失效或者满八小时，哪个早就到哪个。在岛上时隔一会儿看一眼，消失以后再看一次。
+    func testWaterLeavesTheIslandAfterEightHours() {
+        let night = now + 14 * 3600
+        XCTAssertEqual(WaterShow.end(expiresAt: night, since: now), now + 8 * 3600)
+        XCTAssertEqual(WaterShow.end(expiresAt: now + 3600, since: now), now + 3600)
+        XCTAssertEqual(WaterShow.end(expiresAt: night, since: nil), night)
+        XCTAssertEqual(WaterShow.checks(since: now, until: now + 3600), [now + 300, now + 600, now + 1200, now + 2400, now + 3602])
+        XCTAssertEqual(WaterShow.checks(since: now, until: now + 8 * 3600).count, 8)
+        XCTAssertEqual(WaterShow.checks(since: nil, until: night), [night + 2])
+    }
+
+    /// 用水码一变，小组件先换按钮不等联网。应用靠记下的样子看哪个还没跟上。
+    func testWidgetsCatchUpWithTheWaterCode() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let log = ReloadLog(folder: folder), name = ReloadLog.waterName("card", "medium")
+        XCTAssertFalse(log.isForWater(at: now)); XCTAssertTrue(log.hasDrawn(nil, on: name, at: now), "没画过就是没在岛上的样子")
+        log.askedForWater(at: now)
+        XCTAssertTrue(log.isForWater(at: now + 59)); XCTAssertFalse(log.isForWater(at: now + 61))
+        XCTAssertFalse(log.hasDrawn(night, on: name, at: now))
+        log.drew(night, on: name)
+        XCTAssertTrue(log.hasDrawn(night, on: name, at: now)); XCTAssertFalse(log.hasDrawn(nil, on: name, at: now)); XCTAssertTrue(log.hasDrawn(nil, on: "别的", at: now))
+        XCTAssertTrue(log.hasDrawn(nil, on: name, at: night), "失效的那一刻小组件自己换好了")
+        log.drew(nil, on: name)
+        XCTAssertTrue(log.hasDrawn(nil, on: name, at: now)); XCTAssertFalse(log.isPlaced(.balance))
+    }
+
+    private var night: Date { Fixture.date(2026, 12, 22, 23, 50) }
+
+    /// 先画了按钮的那次没联网，按上次读的时间接着来，不多等，也不会马上又来。
+    func testQuickDrawKeepsTheUsualRhythm() {
+        let noon = Fixture.date(2026, 12, 22, 12, 0), late = Fixture.date(2026, 12, 22, 23, 50)
+        XCTAssertEqual(WidgetSnapshot.nextRefresh(after: noon, readAt: noon - 8 * 60), noon + 12 * 60)
+        XCTAssertEqual(WidgetSnapshot.nextRefresh(after: noon, readAt: noon - 40 * 60), noon + 5 * 60)
+        XCTAssertEqual(WidgetSnapshot.nextRefresh(after: noon, readAt: nil), noon + 5 * 60)
+        XCTAssertEqual(WidgetSnapshot.nextRefresh(after: noon, readAt: noon), noon + 20 * 60)
+        XCTAssertEqual(WidgetSnapshot.nextRefresh(after: late, readAt: late - 5 * 60), Fixture.date(2026, 12, 23, 6, 0))
+    }
+
     func testReadsEntitlementsFromTheSignature() {
         func blob(_ value: String) -> Data {
             let plist = Data("<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>com.apple.developer.default-data-protection</key><string>\(value)</string></dict></plist>".utf8)

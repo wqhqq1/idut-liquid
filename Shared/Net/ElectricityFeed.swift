@@ -17,7 +17,7 @@ actor ElectricityFeed {
 
     private static func read(_ saved: WidgetSnapshot, _ isAutomatic: Bool) async -> WidgetSnapshot? {
         let store = KeychainStore(.widget)
-        guard let client = await SchoolClient.forWidget(store) else { return saved }
+        guard let client = await SchoolClient.forWidget(store) else { return SharedStore().load() }
         let now = Date.now
         let result = await BalanceFeed.result { try await client.electricity(in: saved.electricity?.campus, now: now) }
 

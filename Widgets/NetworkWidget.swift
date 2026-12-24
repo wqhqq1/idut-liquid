@@ -39,9 +39,11 @@ struct NetworkWidget: Widget {
         }
 
         func timeline(for configuration: NetworkOptions, in context: Context) async -> Timeline<Entry> {
-            let isAutomatic = ReloadLog().begin(.network, widget: "\(context.family)", next: WidgetSnapshot.nextRefresh(after: .now))
-            let snapshot = await NetworkFeed.shared.latest(isAutomatic: isAutomatic)
-            return Timeline(entries: [Entry(snapshot, configuration)], policy: .after(WidgetSnapshot.nextRefresh(after: .now)))
+            let log = ReloadLog(), saved = SharedStore().load(), isQuick = log.isForWater()
+            let next = isQuick ? WidgetSnapshot.nextRefresh(after: .now, readAt: saved?.usage?.readAt) : WidgetSnapshot.nextRefresh(after: .now)
+            let isAutomatic = log.begin(.network, widget: "\(context.family)", next: next)
+            let snapshot = isQuick ? saved : await NetworkFeed.shared.latest(isAutomatic: isAutomatic)
+            return Timeline(entries: [Entry(snapshot, configuration)], policy: .after(isQuick ? next : WidgetSnapshot.nextRefresh(after: .now)))
         }
     }
 }
