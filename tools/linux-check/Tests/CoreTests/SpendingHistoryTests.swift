@@ -37,6 +37,14 @@ final class SpendingHistoryTests: XCTestCase {
         XCTAssertNil(history.series(at: tomorrow, monthly: true).last?.used)
     }
 
+    func testHomeChartCanMoveAndStayHidden() {
+        XCTAssertEqual(HomeCard.parse(nil).first, .trends)
+        let cards = HomeCard.parse(["today", "trends", "trends", "balance", "exams"])
+        XCTAssertEqual(HomeCard.rows(cards), [[.today], [.trends], [.balance, .exams]])
+        XCTAssertEqual(HomeCard.columns(cards), [[[.today]], [[.trends], [.balance, .exams]]])
+        XCTAssertEqual(HomeCard.parse(["balance"]), [.balance])
+    }
+
     func testDemoAndCurrentMonthAgree() {
         let history = SpendingHistory.demo(at: now)
         XCTAssertTrue(history.missing(at: now).isEmpty)

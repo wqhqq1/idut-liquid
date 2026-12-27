@@ -114,6 +114,8 @@ phone_shots() {
   shot "$phone" 43-paying 09:20 -demo YES -startSheet recharge -startPaying YES
   shot "$phone" 02-home 09:20 -demo YES
   shot "$phone" 03-home-dark 20:10 -demo YES -appearance dark
+  shot "$phone" 92-home-monthly 09:20 -demo YES -homeMetric monthlySpending
+  shot "$phone" 93-home-traffic 20:10 -demo YES -homeMetric traffic -appearance dark
   # 周末没有课，下面的卡片能露出来。
   day=2026-12-26
   shot "$phone" 31-home-weekend 10:00 -demo YES

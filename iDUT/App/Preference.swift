@@ -9,6 +9,8 @@ enum Preference {
     static let quickActions = "quickActions"
     static let homeActions = "homeActions"
     static let homeCards = "homeCards"
+    static let addedTrends = "addedTrends"
+    static let homeMetric = "homeMetric"
     /// 已经替用户补过电费的卡片和按钮，移走以后不再补。
     static let addedElectricity = "addedElectricity"
     static let lowLimits = "lowLimits"

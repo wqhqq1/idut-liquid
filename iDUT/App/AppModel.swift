@@ -155,6 +155,13 @@ final class AppModel {
         if let data = defaults.data(forKey: Preference.lowLimits), let saved = try? JSONDecoder().decode(LowLimits.self, from: data) { lowLimits = saved }
         notifiesLow = defaults.object(forKey: Preference.notifiesLow) as? Bool ?? true
         addElectricityOnce()
+        if !defaults.bool(forKey: Preference.addedTrends) {
+            defaults.set(true, forKey: Preference.addedTrends)
+            if defaults.stringArray(forKey: Preference.homeCards) != nil, !homeCards.contains(.trends) {
+                homeCards.insert(.trends, at: 0)
+                defaults.set(homeCards.map(\.rawValue), forKey: Preference.homeCards)
+            }
+        }
         isRecordingPages = defaults.bool(forKey: Preference.recordsPages)
         showsClassIsland = defaults.object(forKey: Preference.showsClassIsland) as? Bool ?? true
         classIslandMinutes = defaults.object(forKey: Preference.classIslandMinutes) as? Int ?? ClassAlert.usual

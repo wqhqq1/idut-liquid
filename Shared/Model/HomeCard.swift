@@ -1,11 +1,12 @@
 /// 首页上的卡片，用户可以自己加减和排序。
 enum HomeCard: String, CaseIterable, Identifiable, Sendable {
-    case today, balance, exams, network, electricity, sports, services
+    case trends, today, balance, exams, network, electricity, sports, services
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .trends: "用量与支出"
         case .today: "今日课程"
         case .balance: "玉兰卡"
         case .exams: "考试"
@@ -18,6 +19,7 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
 
     var symbol: String {
         switch self {
+        case .trends: "chart.bar.fill"
         case .today: "calendar"
         case .balance: "creditcard.fill"
         case .exams: "pencil.and.list.clipboard"

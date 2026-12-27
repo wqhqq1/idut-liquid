@@ -104,12 +104,17 @@ struct HomeView: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         return layout {
             ForEach(cards) { card in
-                tile(card, now: now)
-                    .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
-                    .contextMenu {
-                        Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
-                        Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(card) } }
-                    }
+                if card == .trends {
+                    // 长按留给图表探针。
+                    tile(card, now: now)
+                } else {
+                    tile(card, now: now)
+                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
+                        .contextMenu {
+                            Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
+                            Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(card) } }
+                        }
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -118,6 +123,7 @@ struct HomeView: View {
     @ViewBuilder
     private func tile(_ card: HomeCard, now: Date) -> some View {
         switch card {
+        case .trends: HomeTrends(now: now)
         case .today: TodaySection(now: now)
         case .balance: BalanceTile(now: now)
         case .exams: NextExamTile(now: now)
@@ -486,7 +492,7 @@ private struct ElectricityTile: View {
                             Text([PowerText.days(power, use), PowerText.perDay(use)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        DailyBars(days: use.days, metric: .power, tint: isLow ? Palette.warning : Palette.power).frame(width: 104, height: 48)
+                        DailyBars(days: use.days, metric: .power, tint: isLow ? Palette.warning : Palette.power, animates: true).frame(width: 104, height: 48)
                     }
                 } else {
                     Text(model.electricity.isLoading ? "读取中" : model.electricity.error == nil ? "尚未读取" : "读取失败").font(.title3.weight(.semibold))

@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-enum UsageMetric {
+enum UsageMetric: String {
     case power, traffic, fee, spending, monthlySpending
 
     var title: String {
@@ -41,9 +41,13 @@ struct DailyBars: View {
     var spacing: CGFloat = 5
     var showsDays = false
     var selection: Date?
+    var animates = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
 
     var body: some View {
-        let most = max(days.compactMap(\.used).max() ?? 0, 0.001)
+        let peak = days.compactMap(\.used).max()
+        let most = max(peak ?? 0, 0.001)
         HStack(alignment: .bottom, spacing: spacing) {
             ForEach(days) { day in
                 let selected = day.date == selection
@@ -58,6 +62,7 @@ struct DailyBars: View {
                                 .fill(day.used == nil ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(tint))
                                 .opacity(selected ? 1 : selection != nil ? 0.32 : day.date == days.last?.date ? 0.45 : 1)
                                 .frame(height: height)
+                                .scaleEffect(x: 1, y: !animates || reduceMotion || appeared || day.used == nil ? 1 : 0, anchor: .bottom)
                                 .widgetAccentable()
                                 .overlay(alignment: .top) {
                                     if selected {
@@ -76,6 +81,14 @@ struct DailyBars: View {
                 }
                 .frame(maxWidth: .infinity)
             }
+        }
+        .task(id: peak != nil) {
+            guard animates, !appeared, peak != nil else { return }
+            if reduceMotion { appeared = true; return }
+            // 等第一帧排好高度，再从底部升起。刷新和移动探针不重复播放。
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.52)) { appeared = true }
         }
         .accessibilityElement()
         .accessibilityLabel("最近 \(days.count) \(metric == .monthlySpending ? "个月" : "天")的\(metric.title)：" + days.map { "\(metric.dateName($0.date)) \(metric.text($0.used))" }.joined(separator: "，"))

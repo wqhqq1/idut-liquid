@@ -8,7 +8,6 @@ struct UsageHistory: View {
     var tint: Color
     @State private var alternate = false
     @State private var selection: Date?
-    @Environment(\.layoutDirection) private var direction
 
     private var metric: UsageMetric {
         if months != nil { return alternate ? .monthlySpending : .spending }
@@ -16,11 +15,9 @@ struct UsageHistory: View {
     }
     private var period: String { metric == .monthlySpending ? "最近半年" : "最近两周" }
     private var series: [DailyUse.Day] { alternate ? months ?? fees ?? days : days }
-    private var selected: DailyUse.Day? { series.first { $0.date == selection } }
-    private let spacing: CGFloat = 6
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: months == nil ? 14 : 8) {
             HStack {
                 Text(period).font(.headline)
                 Spacer()
@@ -34,6 +31,34 @@ struct UsageHistory: View {
                     .frame(maxWidth: 146)
                 }
             }
+            UsageProbe(series: series, metric: metric, tint: tint, selection: $selection, height: months == nil ? 120 : 94)
+            if months == nil, !series.contains(where: { $0.used != nil }) {
+                Text("正在记录，取得下次读数后可查看用量。").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .card(padding: months == nil ? 20 : 16)
+        #if DEBUG
+        .onAppear {
+            if months != nil, UserDefaults.standard.bool(forKey: "startMonthlySpending") { alternate = true }
+        }
+        #endif
+    }
+}
+
+/// 首页和详情页沿用相同的轻点、滑动和辅助功能操作。
+struct UsageProbe: View {
+    var series: [DailyUse.Day]
+    var metric: UsageMetric
+    var tint: Color
+    @Binding var selection: Date?
+    var height: CGFloat = 120
+    @Environment(\.layoutDirection) private var direction
+    private let spacing: CGFloat = 6
+    private var selected: DailyUse.Day? { series.first { $0.date == selection } }
+    private var period: String { metric == .monthlySpending ? "最近半年" : "最近两周" }
+
+    var body: some View {
+        VStack(spacing: 10) {
             HStack {
                 Text(selected.map { metric.dateName($0.date) } ?? (metric == .monthlySpending ? "本月" : "今日") + metric.title)
                     .foregroundStyle(.secondary)
@@ -48,7 +73,7 @@ struct UsageHistory: View {
             .font(.subheadline)
             .frame(minHeight: 32)
             GeometryReader { proxy in
-                DailyBars(days: series, metric: metric, tint: tint, spacing: spacing, showsDays: true, selection: selected?.date)
+                DailyBars(days: series, metric: metric, tint: tint, spacing: spacing, showsDays: true, selection: selected?.date, animates: true)
                     .contentShape(Rectangle())
                     .onTapGesture { point in select(point.x, width: proxy.size.width) }
                     .simultaneousGesture(
@@ -65,18 +90,9 @@ struct UsageHistory: View {
                         if series.indices.contains(next) { selection = series[next].date }
                     }
             }
-            .frame(height: 120)
-            if months == nil, !series.contains(where: { $0.used != nil }) {
-                Text("正在记录，取得下次读数后可查看用量。").font(.footnote).foregroundStyle(.secondary)
-            }
+            .frame(height: height)
         }
-        .card(padding: 20)
         .sensoryFeedback(.selection, trigger: selection)
-        #if DEBUG
-        .onAppear {
-            if months != nil, UserDefaults.standard.bool(forKey: "startMonthlySpending") { alternate = true }
-        }
-        #endif
     }
 
     private var valueDescription: String {
