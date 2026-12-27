@@ -413,6 +413,7 @@ private struct NextExamTile: View {
 /// 进度条可能在首屏下面。第一次滚动到它时才展开，之后只跟随数据变化。
 private struct HomeProgress<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
     @State private var revealed = false
     @ViewBuilder var content: (Double) -> Content
 
@@ -420,15 +421,21 @@ private struct HomeProgress<Content: View>: View {
         guard !reduceMotion else { return nil }
         #if DEBUG
         // 模拟器截图时放慢，检查进度展开的中间状态。
-        if UserDefaults.standard.bool(forKey: "slowHomeProgress") { return .smooth(duration: 12) }
+        if UserDefaults.standard.bool(forKey: "slowHomeProgress") { return .linear(duration: 45) }
         #endif
         return .smooth(duration: 0.75)
     }
 
     var body: some View {
         content(reduceMotion || revealed ? 1 : 0)
-            .onScrollVisibilityChange(threshold: 0.4) { visible in
+            .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
+            .task(id: visible) {
                 guard visible, !revealed else { return }
+                // 可见性回调可能和初次布局在同一帧，先让空跑道和流量条画出来。
+                if !reduceMotion {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                }
                 withAnimation(animation) { revealed = true }
             }
             .transaction { if reduceMotion { $0.animation = nil } }
