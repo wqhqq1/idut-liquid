@@ -98,3 +98,68 @@ struct ElectricityOptions: WidgetConfigurationIntent {
         }
     }
 }
+
+enum SpendingPeriod: String, AppEnum {
+    case day, month
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "统计周期"
+    static let caseDisplayRepresentations: [SpendingPeriod: DisplayRepresentation] = [.day: "日支出", .month: "月支出"]
+}
+
+enum DashboardItem: String, AppEnum {
+    case daily, monthly, power, traffic, fee, cardBalance, powerLeft, networkLeft, networkBalance, sports, none
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "内容"
+    static let caseDisplayRepresentations: [DashboardItem: DisplayRepresentation] = [
+        .daily: "图表 · 日支出", .monthly: "图表 · 月支出", .power: "图表 · 用电量",
+        .traffic: "图表 · 流量", .fee: "图表 · 网费", .cardBalance: "玉兰卡余额",
+        .powerLeft: "剩余电量", .networkLeft: "剩余流量", .networkBalance: "网费余额",
+        .sports: "体育打卡", .none: "不显示"
+    ]
+
+    static let usual: [DashboardItem] = [.daily, .cardBalance, .power, .traffic]
+}
+
+protocol ChartOptions {
+    var items: [DashboardItem] { get }
+    var buttons: [WidgetButton] { get }
+}
+
+struct SpendingOptions: WidgetConfigurationIntent, ChartOptions {
+    static let title: LocalizedStringResource = "玉兰卡支出"
+    static let isDiscoverable = false
+    @Parameter(title: "统计周期", default: .day) var period: SpendingPeriod
+    static var parameterSummary: some ParameterSummary { Summary { \.$period } }
+
+    var items: [DashboardItem] { [period == .day ? .daily : .monthly] }
+    var buttons: [WidgetButton] { [] }
+}
+
+struct DashboardOptions: WidgetConfigurationIntent, ChartOptions {
+    static let title: LocalizedStringResource = "校园看板"
+    static let description = IntentDescription("每行可以放一项或两项，选“不显示”会把空间留给其他内容。")
+    static let isDiscoverable = false
+    @Parameter(title: "左上", default: .daily) var topLeft: DashboardItem
+    @Parameter(title: "右上", default: .cardBalance) var topRight: DashboardItem
+    @Parameter(title: "左下", default: .power) var bottomLeft: DashboardItem
+    @Parameter(title: "右下", default: .traffic) var bottomRight: DashboardItem
+    @Parameter(title: "按钮 1", default: .payCode) var first: WidgetButton
+    @Parameter(title: "按钮 2", default: .waterCode) var second: WidgetButton
+    @Parameter(title: "按钮 3", default: .recharge) var third: WidgetButton
+    @Parameter(title: "按钮 4", default: .nothing) var fourth: WidgetButton
+
+    static var parameterSummary: some ParameterSummary {
+        Summary {
+            \.$topLeft
+            \.$topRight
+            \.$bottomLeft
+            \.$bottomRight
+            \.$first
+            \.$second
+            \.$third
+            \.$fourth
+        }
+    }
+
+    var items: [DashboardItem] { [topLeft, topRight, bottomLeft, bottomRight] }
+    var buttons: [WidgetButton] { WidgetButton.shown([first, second, third, fourth]) }
+}

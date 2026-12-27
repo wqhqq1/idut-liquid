@@ -2,19 +2,30 @@ import SwiftUI
 import WidgetKit
 
 enum UsageMetric {
-    case power, traffic, fee
+    case power, traffic, fee, spending, monthlySpending
 
     var title: String {
         switch self {
         case .power: "用电"
         case .traffic: "流量"
         case .fee: "网费"
+        case .spending, .monthlySpending: "支出"
         }
+    }
+
+    func dateName(_ date: Date, short: Bool = false) -> String {
+        if self == .monthlySpending {
+            let calendar = SchoolCalendar.calendar
+            let month = String(calendar.component(.month, from: date))
+            return short ? month : "\(calendar.component(.year, from: date))年" + month + "月"
+        }
+        return short ? String(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: date)).suffix(1)) : SchoolCalendar.monthDay(date)
     }
 
     func text(_ amount: Double?) -> String {
         guard let amount else { return "暂无记录" }
         switch self {
+        case .spending, .monthlySpending: return String(format: "¥%.2f", amount)
         case .power: return String(format: "%.2f 度", amount)
         case .traffic: return TrafficUse.text(amount)
         case .fee: return String(format: "约 ¥%.2f", amount)
@@ -58,7 +69,7 @@ struct DailyBars: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                     }
                     if showsDays {
-                        Text(String(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: day.date)).suffix(1)))
+                        Text(metric.dateName(day.date, short: true))
                             .font(.system(size: 10, weight: selected ? .bold : .medium))
                             .foregroundStyle(selected ? AnyShapeStyle(tint) : AnyShapeStyle(.secondary))
                     }
@@ -67,6 +78,6 @@ struct DailyBars: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("最近 \(days.count) 天的\(metric.title)：" + days.map { "\(SchoolCalendar.monthDay($0.date)) \(metric.text($0.used))" }.joined(separator: "，"))
+        .accessibilityLabel("最近 \(days.count) \(metric == .monthlySpending ? "个月" : "天")的\(metric.title)：" + days.map { "\(metric.dateName($0.date)) \(metric.text($0.used))" }.joined(separator: "，"))
     }
 }

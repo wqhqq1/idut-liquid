@@ -126,6 +126,9 @@ phone_shots() {
   shot "$phone" 06-services 09:20 -demo YES -startTab services
   shot "$phone" 07-exams 09:20 -demo YES -startPage exams
   shot "$phone" 08-card 09:20 -demo YES -startPage card
+  shot "$phone" 88-monthly-spending 20:10 -demo YES -startPage card -startMonthlySpending YES -appearance dark
+  shot "$phone" 89-dashboard 09:20 -demo YES -startPage widgets -startWidgetButtons charts
+  shot "$phone" 90-dashboard-dark 20:10 -demo YES -startPage widgets -startWidgetButtons charts -appearance dark
   shot "$phone" 09-profile 09:20 -demo YES -startTab profile
   shot "$phone" 10-search 09:20 -demo YES -startTab search
   shot "$phone" 13-signin 17:30 -startSignIn YES
@@ -192,6 +195,7 @@ pad_shots() {
   local pad; pad=$(pick 'iPad Pro 11-inch'); prepare "$pad"
   shot "$pad" 21-ipad-home 09:20 -demo YES
   shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
+  shot "$pad" 91-ipad-dashboard 09:20 -demo YES -startPage widgets -startWidgetButtons charts
   shot "$pad" 26-ipad-widgets 09:20 -demo YES -startPage widgets
   shot "$pad" 22-ipad-timetable 14:00 -demo YES -startTab timetable
   shot "$pad" 23-ipad-services-dark 09:20 -demo YES -startTab services -appearance dark

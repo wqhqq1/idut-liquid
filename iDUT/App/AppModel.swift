@@ -69,6 +69,9 @@ final class AppModel {
     private(set) var exams = Loadable<ExamBoard>()
     private(set) var balance = Loadable<CardBalance>()
     private(set) var services = Loadable<[SchoolService]>()
+    private(set) var spendingHistory = SpendingHistory()
+    private(set) var readingMonths = false
+    private(set) var monthsError: String?
     private(set) var trades = Loadable<TradeLog>()
     private(set) var network = Loadable<NetworkFee>()
     private(set) var usage = Loadable<NetworkUsage>()
@@ -248,6 +251,7 @@ final class AppModel {
             ReloadLog().clear()
             PowerLog().clear()
             TrafficLog().clear()
+            SpendingHistory.clear()
             await LowAlarm.shared.clear()
             store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
@@ -275,6 +279,7 @@ final class AppModel {
         exams = Loadable(value: DemoData.exams(now: now), updatedAt: now)
         balance = Loadable(value: DemoData.balance, updatedAt: now)
         services = Loadable(value: DemoData.services, updatedAt: now)
+        spendingHistory = .demo(at: now)
         trades = Loadable(value: DemoData.trades(now: now), updatedAt: now)
         sports = Loadable(value: DemoData.sports(now: now), updatedAt: now)
         network = Loadable(value: SampleData.network(now: now), updatedAt: now)
@@ -301,6 +306,8 @@ final class AppModel {
         exams = Loadable()
         balance = Loadable()
         services = Loadable()
+        spendingHistory = SpendingHistory()
+        monthsError = nil
         trades = Loadable()
         tradeRange = nil
         rangedTrades = Loadable()
@@ -331,6 +338,10 @@ final class AppModel {
         restore(&balance, .balance)
         restore(&services, .services)
         restore(&trades, .trades)
+        spendingHistory = .load()
+        if let log = trades.value, let end = log.until {
+            spendingHistory.record(log.trades, in: TradeRange(from: log.since, to: end))
+        }
         restore(&sports, .sports)
         restore(&network, .network)
         restore(&usage, .usage)
@@ -619,8 +630,40 @@ final class AppModel {
         while balance.isLoading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
     }
 
+    /// 图表补齐更早的月份，不改变流水列表当前的筛选和翻页位置。
+    func fillSpendingHistory() async {
+        guard mode == .signedIn, !readingMonths else { return }
+        let number = studentNumber
+        readingMonths = true
+        monthsError = nil
+        defer { readingMonths = false }
+        let now = AppClock.now
+        spendingHistory = .load()
+        let missing = spendingHistory.missing(at: now)
+        var changed = false
+        defer { if changed { reloadWidgets() } }
+        do {
+            for range in missing {
+                try Task.checkCancellation()
+                let list = try await readTrades(from: range.start, to: range.end)
+                guard mode == .signedIn, studentNumber == number else { return }
+                spendingHistory = .save(list, in: range, now: now)
+                changed = true
+            }
+        } catch {
+            if !Task.isCancelled, mode == .signedIn, studentNumber == number {
+                monthsError = SchoolError.describe(error)
+            }
+        }
+    }
+
+    private func noteSpending(_ log: TradeLog) {
+        guard let end = log.until else { return }
+        spendingHistory = .save(log.trades, in: TradeRange(from: log.since, to: end), now: AppClock.now)
+    }
+
     func refreshTrades() async {
-        await refresh(\.trades, cacheKey: .trades) { [self] in
+        await refresh(\.trades, cacheKey: .trades, onSuccess: noteSpending) { [self] in
             let end = AppClock.now, start = TradeLog.start(before: end)
             return TradeLog(trades: try await readTrades(from: start, to: end), since: start, until: end)
         }
@@ -629,7 +672,7 @@ final class AppModel {
     /// 接着往前读一段。
     func loadEarlierTrades() async {
         guard let log = trades.value, let end = SchoolCalendar.calendar.date(byAdding: .day, value: -1, to: log.since) else { return }
-        await refresh(\.trades, cacheKey: .trades) { [self] in
+        await refresh(\.trades, cacheKey: .trades, onSuccess: noteSpending) { [self] in
             let start = TradeLog.start(before: end)
             return log.adding(try await readTrades(from: start, to: end), since: start)
         }
@@ -1160,7 +1203,7 @@ final class AppModel {
             }
         }
         let until = shared.load()?.waterShownUntil, log = ReloadLog()
-        return Set(placed.filter { [WidgetKind.balance, WidgetKind.water].contains($0.kind) && !log.hasDrawn(until, on: $0.name) }.map(\.kind))
+        return Set(placed.filter { [WidgetKind.balance, WidgetKind.water, WidgetKind.dashboard].contains($0.kind) && !log.hasDrawn(until, on: $0.name) }.map(\.kind))
     }
 
     private func shortReason() -> String {

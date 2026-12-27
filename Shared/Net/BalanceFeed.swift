@@ -22,7 +22,9 @@ actor BalanceFeed {
         guard let client = await SchoolClient.forWidget(store) else { return SharedStore().load() }
         let now = Date.now
         async let balance = result { try await client.cardBalance() }
-        async let trades = result { try await client.cardTrades(from: now, to: now) }
+        // 每天首次刷新时补上前几天的迟到流水，其余时间只查询今天。
+        let start = saved.spending?.amount(on: now) == nil ? TradeLog.start(before: now) : now
+        async let trades = result { try await client.cardTrades(from: start, to: now) }
         async let network = result { try await client.networkFee(in: saved.network?.campus, now: now) }
         async let electricity = result { () -> Electricity? in
             // 电费小组件刚读过就不重复读。
@@ -39,7 +41,9 @@ actor BalanceFeed {
         case .failure(let error): problem = SchoolError.describe(error)
         }
         switch newTrades {
-        case .success(let list): snapshot.spending = TradeLog(trades: list, since: now, until: now).spending
+        case .success(let list):
+            snapshot.spending = TradeLog(trades: list, since: start, until: now).spending
+            SpendingHistory.save(list, in: TradeRange(from: start, to: now), now: now)
         case .failure(let error): problem = problem ?? SchoolError.describe(error)
         }
         // 网费和电费只是顺带显示，没读到就留着上次的。

@@ -50,6 +50,20 @@ struct CardView: View {
                 if let error = model.balance.error {
                     LoadIssue(error: error) { await model.refreshBalance() }
                 }
+                TimelineView(.everyMinute) { context in
+                    let now = AppClock.adjust(context.date)
+                    UsageHistory(days: model.spendingHistory.series(at: now, monthly: false),
+                                 months: model.spendingHistory.series(at: now, monthly: true), tint: Palette.accent)
+                }
+                if model.readingMonths {
+                    ProgressView("正在补齐月支出").font(.footnote)
+                } else if let error = model.monthsError {
+                    HStack {
+                        Text("部分月份未更新，" + error).font(.footnote).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("重试") { Task { await model.fillSpendingHistory() } }.buttonStyle(.glass)
+                    }
+                }
                 TradeList(isFiltering: $isFiltering)
             }
             .padding(16)
@@ -60,12 +74,14 @@ struct CardView: View {
         .task {
             await model.checkWaterCode()
             await model.refreshTrades()
+            await model.fillSpendingHistory()
         }
         .refreshable {
             await model.pullToRefresh { model in
                 async let balance: Void = model.refreshBalance()
                 await model.checkWaterCode()
                 await model.refreshTrades()
+                await model.fillSpendingHistory()
                 await model.reloadTradeRange()
                 await balance
             }

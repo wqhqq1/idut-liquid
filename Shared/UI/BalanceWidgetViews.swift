@@ -155,14 +155,8 @@ private struct MediumBalance: View {
     }
 
     @ViewBuilder private func button(_ button: WidgetButton, isSquare: Bool) -> some View {
-        switch button {
-        case .nothing: EmptyView()
-        case .payCode: Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode", isSquare) }
-        case .waterCode:
-            WaterCodeButton(isShown: showsWater) { tile(waterNotice ?? (showsWater ? "关闭用水码" : "用水码"), showsWater ? "xmark" : "shower.fill", isSquare) }
-        case .recharge: Link(destination: AppLink.recharge.url) { tile("充值", "plus.circle.fill", isSquare) }
-        case .networkFee: Link(destination: AppLink.networkFee.url) { tile("充网费", "wifi", isSquare) }
-        case .electricity: Link(destination: AppLink.electricityFee.url) { tile("充电费", "bolt.fill", isSquare) }
+        WidgetAction(button: button, showsWater: showsWater, waterNotice: waterNotice) { title, symbol in
+            tile(title, symbol, isSquare)
         }
     }
 
@@ -316,4 +310,25 @@ struct CoveredBalance: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
+}
+
+/// 余额小组件和校园看板共用同一组操作，标签由各自的布局提供。
+struct WidgetAction<Label: View>: View {
+    var button: WidgetButton
+    var showsWater: Bool
+    var waterNotice: String?
+    var tile: (String, String) -> Label
+
+    @ViewBuilder var body: some View {
+        switch button {
+        case .nothing: EmptyView()
+        case .payCode: Link(destination: AppLink.payCode.url) { tile("付款码", "qrcode") }
+        case .waterCode:
+            WaterCodeButton(isShown: showsWater) { tile(waterNotice ?? (showsWater ? "关闭用水码" : "用水码"), showsWater ? "xmark" : "shower.fill") }
+        case .recharge: Link(destination: AppLink.recharge.url) { tile("充值", "plus.circle.fill") }
+        case .networkFee: Link(destination: AppLink.networkFee.url) { tile("充网费", "wifi") }
+        case .electricity: Link(destination: AppLink.electricityFee.url) { tile("充电费", "bolt.fill") }
+        }
+    }
+
 }

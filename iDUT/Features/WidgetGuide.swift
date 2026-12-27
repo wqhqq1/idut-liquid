@@ -12,7 +12,9 @@ struct WidgetGuide: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     #if DEBUG
-                    if let kind = UserDefaults.standard.string(forKey: Preference.startWidgetButtons) { WidgetButtonSamples(kind: kind, now: now) }
+                    if let kind = UserDefaults.standard.string(forKey: Preference.startWidgetButtons) {
+                        if kind == "charts" { charts(now) } else { WidgetButtonSamples(kind: kind, now: now) }
+                    }
                     #endif
                     if !SharedStore().isAvailable {
                         Label("当前签名不支持共享数据，小组件无法显示课表和余额。", systemImage: "exclamationmark.triangle.fill")
@@ -41,6 +43,9 @@ struct WidgetGuide: View {
                         tile(.systemMedium) { schedule(.systemMedium, now) }
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
+                    }
+                    section("玉兰卡支出和校园看板", "长按“玉兰卡支出”可切换日支出和月支出。长按“校园看板”可选择四格内容和底部按钮，同一行只选一项会自动铺满。") {
+                        charts(now)
                     }
                     section("锁屏", "长按锁屏，轻点“自定”，再轻点时间下方的区域。锁屏底部的按钮也可换成用水码。\n\n" + lockHint) {
                         VStack(spacing: 14) {
@@ -144,6 +149,23 @@ struct WidgetGuide: View {
 
     private func electricity(_ family: WidgetFamily, _ now: Date) -> some View {
         ElectricityWidgetContent(power: model.electricity.value, readings: model.powerReadings, isLow: model.isLow(.electricity), now: now, family: family)
+    }
+
+    private func charts(_ now: Date) -> some View {
+        let snapshot = WidgetSnapshot(balance: model.balance.value, spending: model.trades.value?.spending, sports: model.sports.value,
+                                      network: model.network.value, usage: model.usage.value, electricity: model.electricity.value,
+                                      waterShownUntil: model.isWaterShown ? WaterCode.endOfDay(now) : nil, limits: model.lowLimits)
+        let data = ChartData(snapshot: snapshot, history: model.spendingHistory, power: model.powerReadings, traffic: model.trafficReadings)
+        return VStack(spacing: 14) {
+            tile(.systemLarge) {
+                DashboardContent(data: data, now: now, items: DashboardItem.usual, buttons: [.payCode, .waterCode, .networkFee, .electricity])
+            }
+            HStack(spacing: 14) {
+                tile(.systemSmall) { ChartTile(item: .daily, data: data, now: now, wide: false, standalone: true) }
+                tile(.systemSmall) { ChartTile(item: .monthly, data: data, now: now, wide: false, standalone: true) }
+            }
+            tile(.systemMedium) { ChartTile(item: .daily, data: data, now: now, wide: true, standalone: true) }
+        }
     }
 
     private func tile<Content: View>(_ family: WidgetFamily, art: Bool = false, @ViewBuilder content: () -> Content) -> some View {

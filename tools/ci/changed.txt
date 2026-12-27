@@ -1,13 +1,8 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-41-recharge
-85-recharge-closed
-86-network-closed
-87-electricity-closed-full
-73-electricity
-74-electricity-dark
-53-network
-56-network-dark
-31-ipad-network
-15-widgets
-16-widgets-dark
-26-ipad-widgets
+08-card
+88-monthly-spending
+89-dashboard
+90-dashboard-dark
+91-ipad-dashboard
+59-buttons-balance
+19-card-filter
