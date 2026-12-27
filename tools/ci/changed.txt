@@ -3,3 +3,11 @@
 85-recharge-closed
 86-network-closed
 87-electricity-closed-full
+73-electricity
+74-electricity-dark
+53-network
+56-network-dark
+31-ipad-network
+15-widgets
+16-widgets-dark
+26-ipad-widgets

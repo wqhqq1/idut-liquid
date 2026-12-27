@@ -23,37 +23,6 @@ struct PowerFigure: View {
     }
 }
 
-/// 最近几天每天用了多少。今天还没过完，颜色浅一些；还没开始记的那几天只留一条底。
-struct PowerBars: View {
-    var use: PowerUse
-    var tint: Color
-    var spacing: CGFloat = 5
-    var showsDays = false
-
-    var body: some View {
-        let most = max(use.days.compactMap(\.used).max() ?? 0, 0.1)
-        HStack(alignment: .bottom, spacing: spacing) {
-            ForEach(use.days) { day in
-                VStack(spacing: 3) {
-                    GeometryReader { proxy in
-                        let height = day.used.map { max(proxy.size.height * $0 / most, 3) } ?? 3
-                        RoundedRectangle(cornerRadius: min(proxy.size.width / 3, 4), style: .continuous)
-                            .fill(day.used == nil ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(tint.opacity(day.id == use.days.last?.id ? 0.45 : 1)))
-                            .frame(height: height)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                            .widgetAccentable()
-                    }
-                    if showsDays { Text(Self.name(day.date)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary) }
-                }
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("最近 \(use.days.count) 天的用电：" + use.days.map { "\(Self.name($0.date)) \($0.used.map { Electricity.text($0) + " 度" } ?? "没有记录")" }.joined(separator: "，"))
-    }
-
-    private static func name(_ date: Date) -> String { String(SchoolCalendar.weekdayName(SchoolCalendar.weekday(of: date)).suffix(1)) }
-}
-
 /// 电量的几句话。
 enum PowerText {
     static func days(_ power: Electricity, _ use: PowerUse) -> String { use.daysLeft(power.degrees).map { "约可用 \($0) 天" } ?? "正在统计用量" }
@@ -97,7 +66,7 @@ struct ElectricityWidgetContent: View {
             Spacer(minLength: 2)
             PowerFigure(power: power, size: 32, isLow: isLow)
             Spacer(minLength: 3)
-            PowerBars(use: use, tint: tint).frame(height: 20)
+            DailyBars(days: use.days, metric: .power, tint: tint).frame(height: 20)
             Spacer(minLength: 4)
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -129,7 +98,7 @@ struct ElectricityWidgetContent: View {
                     Spacer(minLength: 4)
                     refresh
                 }
-                PowerBars(use: use, tint: tint, spacing: 7, showsDays: true).frame(maxHeight: .infinity)
+                DailyBars(days: use.days, metric: .power, tint: tint, spacing: 7, showsDays: true).frame(maxHeight: .infinity)
                 HStack(spacing: 6) {
                     faint(PowerText.perDay(use) ?? "满一天后显示日均")
                     if offersRecharge {

@@ -20,7 +20,7 @@ struct WidgetGuide: View {
                             .foregroundStyle(Palette.warning)
                             .card()
                     }
-                    section("主屏幕", "长按主屏幕空白处，轻点“编辑”，再搜索“i大工”。小组件约每 20 分钟更新一次，0:00 至 6:00 暂停，实际时间由系统决定。\n\n长按已添加的玉兰卡、校园网或电费小组件，轻点“编辑小组件”，可设置按钮。") {
+                    section("主屏幕", "长按主屏幕空白处，轻点“编辑”，再搜索“i大工”。小组件约每 20 分钟更新一次，0:00 至 6:00 暂停，实际时间由系统决定。\n\n长按已添加的玉兰卡、校园网、每日流量或电费小组件，轻点“编辑小组件”，可设置按钮。") {
                         HStack(spacing: 14) {
                             tile(.systemSmall) { schedule(.systemSmall, now) }
                             tile(.systemSmall, art: true) { balance(.systemSmall, now) }
@@ -30,6 +30,12 @@ struct WidgetGuide: View {
                             tile(.systemSmall) { sports(.systemSmall, now) }
                         }
                         tile(.systemMedium) { network(.systemMedium, now) }
+                        HStack(spacing: 14) {
+                            tile(.systemSmall) { network(.systemSmall, now, daily: true) }
+                            tile(.systemSmall) { electricity(.systemSmall, now) }
+                        }
+                        tile(.systemMedium) { network(.systemMedium, now, daily: true) }
+                        tile(.systemLarge) { network(.systemLarge, now) }
                         tile(.systemMedium) { electricity(.systemMedium, now) }
                         tile(.systemMedium) { sports(.systemMedium, now) }
                         tile(.systemMedium) { schedule(.systemMedium, now) }
@@ -132,8 +138,8 @@ struct WidgetGuide: View {
         SportsWidgetContent(count: model.sports.value, now: now, family: family)
     }
 
-    private func network(_ family: WidgetFamily, _ now: Date) -> some View {
-        NetworkWidgetContent(usage: model.usage.value, fee: model.networkBalance, limits: model.lowLimits, now: now, family: family)
+    private func network(_ family: WidgetFamily, _ now: Date, daily: Bool = false) -> some View {
+        NetworkWidgetContent(usage: model.usage.value, fee: model.networkBalance, readings: model.trafficReadings, daily: daily, limits: model.lowLimits, now: now, family: family)
     }
 
     private func electricity(_ family: WidgetFamily, _ now: Date) -> some View {

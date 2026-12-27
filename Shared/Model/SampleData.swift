@@ -8,8 +8,21 @@ enum SampleData {
     static func network(now: Date) -> NetworkFee { NetworkFee(amount: "36.50", campus: "N001", readAt: now) }
     /// 用得不快不慢，和月份走到的位置差不多。
     static func usage(now: Date) -> NetworkUsage {
-        NetworkUsage(used: NetworkUsage.usualQuota * min(0.72 * NetworkUsage.share(of: now), 0.98), balance: "36.50", readAt: now)
+        let calendar = SchoolCalendar.calendar
+        let weights = [0.7, 1.2, 0.8, 1.5, 0.9, 0.6, 1.3]
+        let day = calendar.component(.day, from: now) - 1
+        let fraction = now.timeIntervalSince(calendar.startOfDay(for: now)) / 86400
+        let complete = Double(day / 7 * 7) + weights.prefix(day % 7).reduce(0, +)
+        let gb = (complete + fraction * weights[day % 7]) * 3.5
+        return NetworkUsage(used: gb * 1024, balance: "36.50", readAt: now)
     }
+
+    static func traffic(now: Date) -> [TrafficReading] {
+        let calendar = SchoolCalendar.calendar, today = calendar.startOfDay(for: now)
+        let dates = (-14...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) } + [now]
+        return dates.map { TrafficReading(at: $0, used: usage(now: $0).usedGB, quota: 150) }
+    }
+
     static func electricity(now: Date) -> Electricity { Electricity(left: "64.80", campus: "E002", room: "示例楼 3 层 312", readAt: now) }
     /// 最近几天每天用掉的电，最后一个是今天到现在用的。
     static func readings(now: Date) -> [PowerReading] {

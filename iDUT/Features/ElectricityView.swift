@@ -12,7 +12,7 @@ struct ElectricityView: View {
                     if let error = model.electricity.error { LoadIssue(error: error) { await model.refreshElectricity() } }
                     if let power = model.electricity.value {
                         money(power)
-                        history(PowerUse(model.powerReadings, now: now, count: 14))
+                        UsageHistory(days: PowerUse(model.powerReadings, now: now, count: 14).days, tint: tint)
                         details(power, PowerUse(model.powerReadings, now: now), now)
                     } else if model.electricity.isLoading {
                         ProgressView("正在读取电量").frame(maxWidth: .infinity).padding(.vertical, 60)
@@ -53,14 +53,6 @@ struct ElectricityView: View {
         }
         .card(padding: 20)
         .animation(.smooth, value: power)
-    }
-
-    private func history(_ use: PowerUse) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("最近两周").font(.headline)
-            PowerBars(use: use, tint: tint, spacing: 6, showsDays: true).frame(height: 120)
-        }
-        .card(padding: 20)
     }
 
     private func details(_ power: Electricity, _ use: PowerUse, _ now: Date) -> some View {

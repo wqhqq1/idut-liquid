@@ -31,7 +31,9 @@ actor NetworkFeed {
         guard store.loadSession() != nil, var snapshot = SharedStore().load() else { return nil }
         var problem: String?
         switch newUsage {
-        case .success(let value): snapshot.usage = value
+        case .success(let value):
+            TrafficLog().add(value)
+            snapshot.usage = value
         case .failure(let error): problem = SchoolError.describe(error)
         }
         if case .success(let value?) = newFee, value.readAt > snapshot.network?.readAt ?? .distantPast { snapshot.network = value }

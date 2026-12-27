@@ -73,7 +73,8 @@ final class AppModel {
     private(set) var network = Loadable<NetworkFee>()
     private(set) var usage = Loadable<NetworkUsage>()
     private(set) var electricity = Loadable<Electricity>()
-    /// 记下的历次剩余电量，算每天用多少。
+    /// 记下的历次流量和剩余电量，算每天用多少。
+    private(set) var trafficReadings: [TrafficReading] = []
     private(set) var powerReadings: [PowerReading] = []
     /// 少到什么程度算不足，不足时发不发通知。
     private(set) var lowLimits = LowLimits()
@@ -246,6 +247,7 @@ final class AppModel {
             shared.clear()
             ReloadLog().clear()
             PowerLog().clear()
+            TrafficLog().clear()
             await LowAlarm.shared.clear()
             store.saveSports(nil)
             defaults.removeObject(forKey: Preference.pinned)
@@ -278,6 +280,7 @@ final class AppModel {
         network = Loadable(value: SampleData.network(now: now), updatedAt: now)
         usage = Loadable(value: SampleData.usage(now: now), updatedAt: now)
         electricity = Loadable(value: SampleData.electricity(now: now), updatedAt: now)
+        trafficReadings = SampleData.traffic(now: now)
         powerReadings = SampleData.readings(now: now)
         pinned = Array(DemoData.services.prefix(8).map(\.id))
         publish()
@@ -305,6 +308,7 @@ final class AppModel {
         network = Loadable()
         usage = Loadable()
         electricity = Loadable()
+        trafficReadings = []
         powerReadings = []
         sheet = nil
         pinned = []
@@ -330,6 +334,8 @@ final class AppModel {
         restore(&sports, .sports)
         restore(&network, .network)
         restore(&usage, .usage)
+        if let current = usage.value { TrafficLog().add(current) }
+        trafficReadings = TrafficLog().load()
         restore(&electricity, .electricity)
         powerReadings = PowerLog().load()
         if waterCode == nil { waterCode = cache.load(.waterCode, as: WaterCode.self)?.value }
@@ -487,7 +493,10 @@ final class AppModel {
     /// 本月流量和网费余额。
     func refreshNetwork() async {
         async let fee: Void = refreshNetworkFee()
-        await refresh(\.usage, cacheKey: .usage) { [self] in
+        await refresh(\.usage, cacheKey: .usage, onSuccess: { value in
+            TrafficLog().add(value)
+            self.trafficReadings = TrafficLog().load()
+        }) { [self] in
             do {
                 return try await client.networkUsage()
             } catch let error as SchoolError {
@@ -971,6 +980,7 @@ final class AppModel {
 
     private func refresh<Value: Codable>(
         _ path: ReferenceWritableKeyPath<AppModel, Loadable<Value>>, cacheKey: LocalCache.Key,
+        onSuccess: ((Value) -> Void)? = nil,
         load: @MainActor () async throws -> Value
     ) async {
         guard mode == .signedIn, !self[keyPath: path].isLoading else { return }
@@ -983,6 +993,7 @@ final class AppModel {
             let now = AppClock.now
             self[keyPath: path] = Loadable(value: value, updatedAt: now)
             cache.save(value, cacheKey, at: now)
+            onSuccess?(value)
             publish()
         } catch {
             self[keyPath: path].isLoading = false

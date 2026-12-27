@@ -486,7 +486,7 @@ private struct ElectricityTile: View {
                             Text([PowerText.days(power, use), PowerText.perDay(use)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        PowerBars(use: use, tint: isLow ? Palette.warning : Palette.power).frame(width: 104, height: 48)
+                        DailyBars(days: use.days, metric: .power, tint: isLow ? Palette.warning : Palette.power).frame(width: 104, height: 48)
                     }
                 } else {
                     Text(model.electricity.isLoading ? "读取中" : model.electricity.error == nil ? "尚未读取" : "读取失败").font(.title3.weight(.semibold))

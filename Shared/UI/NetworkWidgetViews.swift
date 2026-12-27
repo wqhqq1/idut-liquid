@@ -64,6 +64,8 @@ enum NetworkFeeText {
 struct NetworkWidgetContent: View {
     var usage: NetworkUsage?
     var fee: String?
+    var readings: [TrafficReading] = []
+    var daily = false
     /// 放不放充值按钮。锁屏上没有。
     var offersRecharge = true
     var limits: LowLimits?
@@ -76,11 +78,56 @@ struct NetworkWidgetContent: View {
             case .accessoryInline: line(usage)
             case .accessoryCircular: circle(usage)
             case .accessoryRectangular: rectangle(usage)
+            case .systemSmall where daily, .systemMedium where daily:
+                history(usage)
+            case .systemLarge:
+                VStack(spacing: 14) {
+                    medium(usage).frame(height: 134)
+                    Divider()
+                    history(usage)
+                }
             case .systemMedium: medium(usage)
             default: small(usage)
             }
         } else {
             WidgetNotice(family: family, symbol: "wifi", title: usage == nil ? "暂无流量" : "本月待更新")
+        }
+    }
+
+    private func history(_ usage: NetworkUsage) -> some View {
+        let small = family == .systemSmall, large = family == .systemLarge
+        let use = TrafficUse(readings, now: now, count: small ? 7 : 14)
+        let today = use.days.last?.used, feeToday = use.fees.last?.used
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text("今日流量").font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                if large {
+                    faint("最近两周")
+                } else {
+                    if !small { faint(updated(usage)) }
+                    refresh
+                }
+            }
+            HStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(today.map(TrafficUse.text) ?? "正在统计")
+                        .font(.system(size: small ? 21 : 25, weight: .bold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                    if small, let feeToday { faint("网费 " + UsageMetric.fee.text(feeToday)) }
+                }
+                Spacer(minLength: 0)
+                if !small, let feeToday { faint("今日网费 " + UsageMetric.fee.text(feeToday)) }
+                if !large && offersRecharge { recharge }
+            }
+            DailyBars(days: use.days, metric: .traffic, tint: PaceBar.tint(usage), showsDays: !small)
+            if large {
+                HStack {
+                    if let average = use.perDay { faint("日均 " + TrafficUse.text(average)) }
+                    Spacer()
+                    faint(String(format: "套餐费 ¥%.2f / 天", NetworkUsage.dailyFee(on: now)))
+                }
+            }
         }
     }
 

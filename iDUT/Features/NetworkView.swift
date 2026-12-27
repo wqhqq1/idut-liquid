@@ -11,13 +11,15 @@ struct NetworkView: View {
                 VStack(spacing: 16) {
                     if let error = model.usage.error { LoadIssue(error: error) { await model.refreshNetwork() } }
                     if let usage = model.usage.value, usage.isCurrent(at: now) {
+                        let use = TrafficUse(model.trafficReadings, now: now)
                         board(usage, now)
-                        details(usage, now)
+                        UsageHistory(days: use.days, fees: use.fees, tint: PaceBar.tint(usage))
+                        details(usage, use, now)
                     } else if model.usage.isLoading {
                         ProgressView("正在读取流量").frame(maxWidth: .infinity).padding(.vertical, 60)
                     }
                     if let fee = model.networkBalance { money(fee, now) }
-                    Text("套餐每月 20 元，按天扣费，含 150 GB，超出后每 GB 1 元。可用天数不含超出流量的费用。")
+                    Text("套餐每月 20 元，按天扣费，含 150 GB，超出后每 GB 1 元。每日流量按本机两次读数间的时间估算，网费含套餐费和估算的超额费用。可用天数只按套餐费计算。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,8 +63,12 @@ struct NetworkView: View {
         .animation(.smooth, value: usage)
     }
 
-    private func details(_ usage: NetworkUsage, _ now: Date) -> some View {
+    private func details(_ usage: NetworkUsage, _ use: TrafficUse, _ now: Date) -> some View {
         VStack(spacing: 12) {
+            if let average = use.perDay {
+                row("近两周日均用量", TrafficUse.text(average))
+                Divider()
+            }
             if usage.isOver {
                 row("超出费用约", "¥\(NetworkUsage.text(usage.extraGB * NetworkUsage.extraFeePerGB))")
             } else {
@@ -97,7 +103,7 @@ struct NetworkView: View {
                 row("预计可用", "\(days) 天，到 \(SchoolCalendar.monthDay(last))", isLow: isLow)
             }
             Divider()
-            row("每日扣费", String(format: "约 ¥%.2f", NetworkUsage.dailyFee(on: now)))
+            row("每日套餐费", String(format: "约 ¥%.2f", NetworkUsage.dailyFee(on: now)))
         }
         .card()
     }
