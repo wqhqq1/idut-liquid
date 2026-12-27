@@ -186,7 +186,14 @@ private struct WidgetButtonSamples: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            if kind == "network" {
+            if kind == "sports" {
+                DashboardContent(data: .sample(at: now), now: now, items: [.sports, .daily, .sports, .none],
+                                 buttons: [.payCode, .waterCode, .networkFee, .electricity])
+                    .padding(16)
+                    .frame(width: 338, height: 354)
+                    .background(Palette.card, in: .rect(cornerRadius: 26, style: .continuous))
+                tile(338) { SportsWidgetContent(count: SampleData.sports(now: now), now: now, family: .systemMedium) }
+            } else if kind == "network" {
                 HStack(spacing: 14) {
                     tile(158) { network("3.20", offers: NetworkUsage.offersRecharge("3.20", always: false, whenLow: true, at: now), .systemSmall) }
                     tile(158) { network("36.50", offers: NetworkUsage.offersRecharge("36.50", always: false, whenLow: true, at: now), .systemSmall) }

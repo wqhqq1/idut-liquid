@@ -8,6 +8,7 @@ struct PaceBar: View {
     var usage: NetworkUsage
     var now: Date
     var height: CGFloat = 10
+    var reveal: CGFloat = 1
 
     static var calm: Color { Palette.dynamic(light: UIColor(red: 0, green: 0.49, blue: 0.53, alpha: 1), dark: UIColor(red: 0.27, green: 0.80, blue: 0.80, alpha: 1)) }
     static func tint(_ usage: NetworkUsage) -> Color { usage.pace == .fine ? calm : Palette.warning }
@@ -19,9 +20,9 @@ struct PaceBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(tint.opacity(0.16)).frame(height: height)
                 if let projected = usage.projectedGB {
-                    Capsule().fill(tint.opacity(0.3)).frame(width: width * min(projected / usage.quotaGB, 1), height: height)
+                    Capsule().fill(tint.opacity(0.3)).frame(width: width * min(projected / usage.quotaGB, 1) * reveal, height: height)
                 }
-                Capsule().fill(tint).frame(width: max(width * usage.progress, height), height: height).widgetAccentable()
+                Capsule().fill(tint).frame(width: max(width * usage.progress, height) * reveal, height: height).widgetAccentable()
                 Capsule().fill(.primary).frame(width: 2.5, height: height + 8).offset(x: min(max(width * today - 1.25, 0), width - 2.5))
             }
             .frame(maxHeight: .infinity)

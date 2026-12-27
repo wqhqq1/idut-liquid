@@ -410,6 +410,31 @@ private struct NextExamTile: View {
     }
 }
 
+/// 进度条可能在首屏下面。第一次滚动到它时才展开，之后只跟随数据变化。
+private struct HomeProgress<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
+    @ViewBuilder var content: (Double) -> Content
+
+    private var animation: Animation? {
+        guard !reduceMotion else { return nil }
+        #if DEBUG
+        // 模拟器截图时放慢，检查进度展开的中间状态。
+        if UserDefaults.standard.bool(forKey: "slowHomeProgress") { return .smooth(duration: 12) }
+        #endif
+        return .smooth(duration: 0.75)
+    }
+
+    var body: some View {
+        content(reduceMotion || revealed ? 1 : 0)
+            .onScrollVisibilityChange(threshold: 0.4) { visible in
+                guard visible, !revealed else { return }
+                withAnimation(animation) { revealed = true }
+            }
+            .transaction { if reduceMotion { $0.animation = nil } }
+    }
+}
+
 private struct NetworkTile: View {
     var now: Date
     @Environment(AppModel.self) private var model
@@ -427,7 +452,9 @@ private struct NetworkTile: View {
                     pair(NetworkFigure(usage: usage, size: 30)) {
                         Text(usage.paceText).font(.subheadline.weight(.medium)).foregroundStyle(usage.pace == .fine ? AnyShapeStyle(.secondary) : AnyShapeStyle(Palette.warning))
                     }
-                    PaceBar(usage: usage, now: now)
+                    HomeProgress { reveal in
+                        PaceBar(usage: usage, now: now, reveal: reveal)
+                    }
                     pair(Text(usage.isOver ? "已用 \(NetworkUsage.text(usage.usedGB)) GB" : "日均可用 \(NetworkUsage.text(usage.dailyGB(at: now))) GB")) {
                         if let fee = model.networkBalance {
                             let isLow = model.isLow(.network)
@@ -529,11 +556,13 @@ private struct SportsTile: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                TrackGauge(progress: model.sports.value?.progress ?? 0, lineWidth: 10) {
-                    if let count = model.sports.value { SportsFigure(count: count, size: 28) }
+                HomeProgress { reveal in
+                    TrackGauge(progress: (model.sports.value?.progress ?? 0) * reveal, lineWidth: 10) {
+                        if let count = model.sports.value { SportsFigure(count: count, size: 28) }
+                    }
+                    .frame(width: 140, height: 76)
+                    .animation(.smooth, value: model.sports.value)
                 }
-                .frame(width: 140, height: 76)
-                .animation(.smooth, value: model.sports.value)
             }
             .card()
         }

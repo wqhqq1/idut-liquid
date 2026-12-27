@@ -54,7 +54,7 @@ struct ChartTile: View {
             info(usage?.isOver == true ? "超出流量" : "剩余流量", "wifi",
                  usage.map { NetworkUsage.text($0.isOver ? $0.extraGB : $0.leftGB) + " GB" }, usage?.paceText, usage.map(PaceBar.tint) ?? PaceBar.calm)
         case .sports:
-            info("体育打卡", "figure.run", snapshot.sports.map { "\($0.done) / \($0.required)" }, snapshot.sports?.leftText, Palette.positive)
+            SportsWidgetContent(count: snapshot.sports, now: now, family: wide ? .systemMedium : .systemSmall, inDashboard: true)
         case .none: EmptyView()
         }
     }

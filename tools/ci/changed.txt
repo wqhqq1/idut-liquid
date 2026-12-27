@@ -1,14 +1,7 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-08-card
-88-monthly-spending
-89-dashboard
-90-dashboard-dark
-91-ipad-dashboard
-59-buttons-balance
-19-card-filter
-02-home
-03-home-dark
-55-home-cards
+94-sports-dashboard
+95-sports-dashboard-dark
+96-home-progress
+97-home-progress-mid
+54-home-bottom
 21-ipad-home
-92-home-monthly
-93-home-traffic

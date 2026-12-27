@@ -91,6 +91,10 @@ phone_shots() {
   shot "$phone" 58-buttons-network 09:20 -demo YES -startPage widgets -startWidgetButtons network
   shot "$phone" 59-buttons-balance 09:20 -demo YES -startPage widgets -startWidgetButtons balance
   shot "$phone" 53-network 09:20 -demo YES -startPage network
+  shot "$phone" 94-sports-dashboard 09:20 -demo YES -startPage widgets -startWidgetButtons sports
+  shot "$phone" 95-sports-dashboard-dark 20:10 -demo YES -startPage widgets -startWidgetButtons sports -appearance dark
+  shot "$phone" 96-home-progress 09:20 -demo YES -homeCards '(network,sports,trends)' -addedElectricity YES
+  shot "$phone" 97-home-progress-mid 09:20 -demo YES -homeCards '(network,sports,trends)' -addedElectricity YES -slowHomeProgress YES
   shot "$phone" 54-home-bottom 09:20 -demo YES -startAtBottom YES
   shot "$phone" 55-home-cards 09:20 -demo YES -startPage homeCards
   shot "$phone" 33-lock 09:20 -demo YES -startPage widgets -startAtBottom YES

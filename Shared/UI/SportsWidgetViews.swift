@@ -43,6 +43,8 @@ struct SportsWidgetContent: View {
     var count: SportsCount?
     var now: Date
     var family: WidgetFamily
+    /// 看板格子整体是跳转链接，里面不再嵌套刷新按钮。
+    var inDashboard = false
 
     var body: some View {
         if let count {
@@ -63,13 +65,15 @@ struct SportsWidgetContent: View {
             HStack {
                 Text("体育打卡").font(.subheadline.weight(.semibold))
                 Spacer()
-                refresh
+                if !inDashboard { refresh }
             }
-            Spacer(minLength: 6)
-            TrackGauge(progress: count.progress, lineWidth: 10) { SportsFigure(count: count, size: 30) }
-                .frame(maxWidth: .infinity)
-                .frame(height: 66)
-            Spacer(minLength: 6)
+            Spacer(minLength: inDashboard ? 2 : 6)
+            TrackGauge(progress: count.progress, lineWidth: inDashboard ? 8 : 10) {
+                SportsFigure(count: count, size: inDashboard ? 24 : 30)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: inDashboard ? 52 : 66)
+            Spacer(minLength: inDashboard ? 2 : 6)
             Text(count.leftText).font(.caption.weight(.semibold))
             Text(updated(count)).font(.caption2).foregroundStyle(.secondary)
         }
@@ -77,11 +81,14 @@ struct SportsWidgetContent: View {
     }
 
     private func medium(_ count: SportsCount) -> some View {
-        HStack(spacing: 20) {
+        HStack(spacing: inDashboard ? 14 : 20) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("体育打卡").font(.subheadline.weight(.semibold)).frame(height: 30)
+                Text("体育打卡").font(.subheadline.weight(.semibold)).frame(height: inDashboard ? 20 : 30)
                 Spacer(minLength: 4)
-                TrackGauge(progress: count.progress, lineWidth: 11) { SportsFigure(count: count, size: 32) }.frame(height: 76)
+                TrackGauge(progress: count.progress, lineWidth: inDashboard ? 9 : 11) {
+                    SportsFigure(count: count, size: inDashboard ? 28 : 32)
+                }
+                .frame(height: inDashboard ? 64 : 76)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity)
@@ -89,11 +96,11 @@ struct SportsWidgetContent: View {
                 HStack {
                     Text(count.leftText).font(.subheadline.weight(.semibold))
                     Spacer()
-                    refresh
+                    if !inDashboard { refresh }
                 }
                 Spacer(minLength: 4)
                 if let runs = count.runs {
-                    VStack(spacing: 5) {
+                    VStack(spacing: inDashboard ? 3 : 5) {
                         part("健身长跑", "figure.run", runs)
                         part("体育社团", "person.3.fill", count.clubs ?? 0)
                         part("体育竞赛", "trophy.fill", count.contests ?? 0)
