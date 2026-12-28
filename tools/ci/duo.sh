@@ -7,7 +7,20 @@ if [[ -d /Applications/Xcode_27.3.app ]]; then
 fi
 mkdir -p out
 xcodebuild -version | tee out/env.txt
-device=$(xcrun simctl list devices available | grep 'iPhone Duo (' | tail -1 | grep -oE '[0-9A-F-]{36}')
+# 27.2 的运行时有 Duo 设备，但不支持 XCTest 操作铰链。
+xcrun simctl list runtimes >> out/env.txt
+if ! xcrun simctl list runtimes | grep -q '^iOS 27\.3 '; then
+  xcodebuild -downloadPlatform iOS -buildVersion 27.3 > out/download.log 2>&1 || { tail -c 1200 out/download.log; exit 1; }
+fi
+xcrun simctl list devices available >> out/env.txt
+device=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+print(next((d["udid"] for r, group in devices.items() if r.endswith(".iOS-27-3") for d in group if d["name"] == "iPhone Duo"), ""))')
+if [[ -z "$device" ]]; then
+  device=$(xcrun simctl create 'iPhone Duo' 'iPhone Duo' com.apple.CoreSimulator.SimRuntime.iOS-27-3)
+fi
+echo "Duo: $device" | tee -a out/env.txt
 # 让 xcodebuild 在编译后启动设备，避免模拟器和编译器争内存。
 status=0
 xcodebuild test -project iDUT.xcodeproj -scheme iDUT -destination "platform=iOS Simulator,id=$device" \
@@ -16,6 +29,7 @@ xcodebuild test -project iDUT.xcodeproj -scheme iDUT -destination "platform=iOS 
 grep -E '(error|warning): |angle=|Test Case' out/build.log | cut -c1-320 | tee out/issues.txt | tail -60
 if [[ -d duo.xcresult ]]; then
   xcrun xcresulttool export attachments --path duo.xcresult --output-path captures
+  cp captures/manifest.json out/
   python3 - <<'PY'
 import json, pathlib, re, shutil
 root = pathlib.Path("captures")

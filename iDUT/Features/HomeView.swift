@@ -8,7 +8,7 @@ struct HomeView: View {
         @Bindable var bindable = model
         NavigationStack(path: $bindable.homePath) {
             GeometryReader { proxy in
-                page(topInset: proxy.safeAreaInsets.top)
+                page(topInset: proxy.safeAreaInsets.top, division: proxy.activeFold)
             }
             .navigationTitle("首页")
             .softTopEdge()
@@ -49,15 +49,15 @@ struct HomeView: View {
         }
     }
 
-    private func page(topInset: CGFloat) -> some View {
+    private func page(topInset: CGFloat, division: CGRect?) -> some View {
         TimelineView(.everyMinute) { context in
             let now = AppClock.adjust(context.date)
             ScrollView {
                 VStack(spacing: 0) {
-                    HomeHeader(now: now, topInset: topInset)
+                    HomeHeader(now: now, topInset: topInset, division: division)
                     content(now: now)
                         .padding(.horizontal, 16)
-                        .padding(.top, 20)
+                        .padding(.top, max(20, division.flatMap { $0.width > $0.height ? $0.height : nil } ?? 0))
                         .padding(.bottom, 24)
                         .frame(maxWidth: 1100)
                 }
@@ -129,6 +129,15 @@ private struct HomeHeader: View {
     var now: Date
     /// 状态栏和导航栏的高度，海面从它们下面开始铺。
     var topInset: CGFloat
+    var division: CGRect?
+
+    /// 桌面姿态让海面停在横向折痕上方，下一块内容从下半屏开始。
+    private var headerHeight: CGFloat {
+        if let division, division.width > division.height {
+            return max(min(height, 380), division.minY) + topInset
+        }
+        return min(height, 380) + topInset
+    }
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
@@ -156,7 +165,7 @@ private struct HomeHeader: View {
             .frame(maxWidth: 1100, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .frame(height: min(height, 380) + topInset)
+        .frame(height: headerHeight)
         .clipped()
     }
 
