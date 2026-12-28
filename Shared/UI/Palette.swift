@@ -61,30 +61,7 @@ extension Timetable {
     }
 }
 
-/// 一天里的四段光线，决定首页海面的颜色。
-enum DayPhase: CaseIterable {
-    case dawn, day, dusk, night
-
-    init(_ date: Date) {
-        switch SchoolCalendar.calendar.component(.hour, from: date) {
-        case 5..<8: self = .dawn
-        case 8..<16: self = .day
-        case 16..<19: self = .dusk
-        default: self = .night
-        }
-    }
-
-    static func greeting(_ date: Date) -> String {
-        switch SchoolCalendar.calendar.component(.hour, from: date) {
-        case 5..<9: "早上好"
-        case 9..<12: "上午好"
-        case 12..<14: "中午好"
-        case 14..<18: "下午好"
-        case 18..<23: "晚上好"
-        default: "夜深了"
-        }
-    }
-
+extension DayPhase {
     var sky: [Color] {
         switch self {
         case .dawn: [rgb(0x2F4A86), rgb(0x8C7FB0), rgb(0xF3B49A)]

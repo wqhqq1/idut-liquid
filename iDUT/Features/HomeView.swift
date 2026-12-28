@@ -142,12 +142,11 @@ private struct HomeHeader: View {
     /// 状态栏和导航栏的高度，海面从它们下面开始铺。
     var topInset: CGFloat
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            SeaScene(phase: DayPhase(now), horizon: 0.75, sunX: sizeClass == .regular ? 0.82 : 0.6)
+            HomeSky()
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(greeting)
@@ -414,7 +413,8 @@ private struct NextExamTile: View {
 private struct HomeProgress<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
-    @State private var revealed = false
+    @Environment(\.chartCycle) private var cycle
+    @State private var revealed: Int?
     @ViewBuilder var content: (Double) -> Content
 
     private var animation: Animation? {
@@ -427,16 +427,16 @@ private struct HomeProgress<Content: View>: View {
     }
 
     var body: some View {
-        content(reduceMotion || revealed ? 1 : 0)
+        content(reduceMotion || revealed == cycle ? 1 : 0)
             .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
-            .task(id: visible) {
-                guard visible, !revealed else { return }
+            .task(id: visible ? cycle : nil) {
+                guard visible, revealed != cycle else { return }
                 // 可见性回调可能和初次布局在同一帧，先让空跑道和流量条画出来。
                 if !reduceMotion {
                     try? await Task.sleep(for: .milliseconds(80))
                     guard !Task.isCancelled else { return }
                 }
-                withAnimation(animation) { revealed = true }
+                withAnimation(animation) { revealed = cycle }
             }
             .transaction { if reduceMotion { $0.animation = nil } }
     }

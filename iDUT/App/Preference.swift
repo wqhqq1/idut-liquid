@@ -11,6 +11,7 @@ enum Preference {
     static let homeCards = "homeCards"
     static let addedTrends = "addedTrends"
     static let homeMetric = "homeMetric"
+    static let lastSkyTime = "lastSkyTime"
     /// 已经替用户补过电费的卡片和按钮，移走以后不再补。
     static let addedElectricity = "addedElectricity"
     static let lowLimits = "lowLimits"
@@ -92,7 +93,20 @@ enum Appearance: String, CaseIterable, Identifiable {
 
 /// 应用里的“现在”。演示和截图时可以固定到某个时间，平时就是系统时间。
 enum AppClock {
-    private static let offset: TimeInterval = {
+    #if DEBUG
+    // 模拟器退后台后快进，不改设备时间，也不把快进量写到下一次启动。
+    private(set) static var skipped: TimeInterval = 0
+    static func simulateBreak() {
+        if UserDefaults.standard.bool(forKey: Preference.demo) {
+            skipped += UserDefaults.standard.double(forKey: "skipBackgroundHours") * 3600
+        }
+    }
+    private static var offset: TimeInterval { baseOffset + skipped }
+    #else
+    private static var offset: TimeInterval { baseOffset }
+    #endif
+
+    private static let baseOffset: TimeInterval = {
         guard let text = UserDefaults.standard.string(forKey: Preference.demoNow) else { return 0 }
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)

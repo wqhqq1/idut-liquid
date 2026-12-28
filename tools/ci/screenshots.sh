@@ -32,6 +32,30 @@ shot() { # 设备 文件名 时间 其余为启动参数
   note "$name"
 }
 
+# 保持同一进程，退后台后让演示时钟走到傍晚，分别检查中间帧和落点。
+sky_return() {
+  local device=$1 before after
+  want 98-sky-before || want 99-sky-resume || want 100-sky-after || return 0
+  before=$(sim 60 launch --terminate-running-process "$device" "$bundle" -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN \
+    -demo YES -demoNow "${day}T09:20" -skipBackgroundHours 9 -slowSky YES | tail -1)
+  sleep 6
+  sim 40 io "$device" screenshot --type=png out/98-sky-before.png > /dev/null 2>&1
+  note 98-sky-before
+  sim 60 launch "$device" com.apple.Preferences > /dev/null
+  sleep 5
+  after=$(sim 60 launch "$device" "$bundle" | tail -1)
+  note "切换前后进程 $before / $after"
+  if [[ -z "$before" || "$before" != "$after" ]]; then
+    echo "退后台后进程改变" | tee -a out/problems.txt
+  fi
+  sleep 9
+  sim 40 io "$device" screenshot --type=png out/99-sky-resume.png > /dev/null 2>&1
+  note 99-sky-resume
+  sleep 22
+  sim 40 io "$device" screenshot --type=png out/100-sky-after.png > /dev/null 2>&1
+  note 100-sky-after
+}
+
 prepare() { # 设备
   note "等待开机"
   sim 600 bootstatus "$1" -b > /dev/null; note "已开机"
@@ -117,6 +141,7 @@ phone_shots() {
   shot "$phone" 42-recharge-dark 20:10 -demo YES -startSheet recharge -appearance dark
   shot "$phone" 43-paying 09:20 -demo YES -startSheet recharge -startPaying YES
   shot "$phone" 02-home 09:20 -demo YES
+  sky_return "$phone"
   shot "$phone" 03-home-dark 20:10 -demo YES -appearance dark
   shot "$phone" 92-home-monthly 09:20 -demo YES -homeMetric monthlySpending
   shot "$phone" 93-home-traffic 20:10 -demo YES -homeMetric traffic -appearance dark

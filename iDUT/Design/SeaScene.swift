@@ -1,74 +1,115 @@
 import SwiftUI
 
+/// 天空离开屏幕时停住。回到首页后才开始追上现在的时间。
+struct HomeSky: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var visible = false
+    @State private var journey = SkyJourney(pausedAt: UserDefaults.standard.object(forKey: Preference.lastSkyTime) as? Date ?? AppClock.now)
+
+    var body: some View {
+        SeaScene(phase: .day, horizon: 0.75, journey: journey)
+            .onScrollVisibilityChange(threshold: 0.15) { visible = $0 }
+            .onChange(of: visible && phase == .active, initial: true) { _, showing in
+                let now = AppClock.now
+                if showing {
+                    journey = SkyJourney(from: journey.previous, to: now, reduceMotion: reduceMotion)
+                    #if DEBUG
+                    if journey.duration > 0 && AppClock.skipped > 0 && UserDefaults.standard.bool(forKey: "slowSky") { journey.duration = 28 }
+                    #endif
+                } else {
+                    pause(at: now)
+                }
+            }
+            .onDisappear { pause(at: AppClock.now) }
+    }
+
+    private func pause(at now: Date) {
+        guard journey.start != nil else { return }
+        let last = journey.date(at: now)
+        journey = SkyJourney(pausedAt: last)
+        UserDefaults.standard.set(last, forKey: Preference.lastSkyTime)
+    }
+}
+
+private extension SkyMoment {
+    func colors(_ key: KeyPath<DayPhase, [Color]>) -> [Color] {
+        let first = from[keyPath: key]
+        guard from != to else { return first }
+        return zip(first, to[keyPath: key]).map { $0.mix(with: $1, by: blend) }
+    }
+
+    var light: Color {
+        moon ? DayPhase.night.light : from.light.mix(with: to.light, by: blend)
+    }
+}
+
 /// 首页顶部的海：天色随时间变化，远处是跨海大桥的剪影。
 /// 全部由代码画出，液态玻璃按钮就浮在它上面。
 struct SeaScene: View {
     var phase: DayPhase
     /// 海平线的位置，0 是顶端，1 是底端。
     var horizon: CGFloat = 0.62
-    /// 太阳或月亮的横向位置。清晨的太阳固定从左边升起。
-    var sunX: CGFloat = 0.76
+    var journey: SkyJourney?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion || scenePhase != .active)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+        TimelineView(.animation(minimumInterval: reduceMotion ? 60 : 1 / 24, paused: scenePhase != .active || (journey != nil && journey?.start == nil))) { context in
+            let now = AppClock.adjust(context.date)
+            let moment = journey.map { SkyMoment(date: reduceMotion ? now : $0.date(at: now)) } ?? SkyMoment(still: phase)
+            let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             Canvas { graphics, size in
-                drawSky(&graphics, size)
-                drawBridge(&graphics, size)
-                drawSea(&graphics, size, time: time)
+                drawSky(&graphics, size, moment)
+                drawBridge(&graphics, size, moment)
+                drawSea(&graphics, size, moment, time: time)
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func drawSky(_ graphics: inout GraphicsContext, _ size: CGSize) {
+    private func drawSky(_ graphics: inout GraphicsContext, _ size: CGSize, _ moment: SkyMoment) {
         let bottom = size.height * (horizon + 0.06)
         graphics.fill(
             Path(CGRect(x: 0, y: 0, width: size.width, height: bottom)),
-            with: .linearGradient(Gradient(colors: phase.sky), startPoint: .zero, endPoint: CGPoint(x: 0, y: bottom))
+            with: .linearGradient(Gradient(colors: moment.colors(\.sky)), startPoint: .zero, endPoint: CGPoint(x: 0, y: bottom))
         )
-        if phase == .night {
+        if moment.night > 0 {
             for index in 0..<46 {
                 let x = noise(index, 12.98) * size.width
                 let y = noise(index, 78.23) * size.height * horizon * 0.8
                 let radius = 0.5 + noise(index, 37.7) * 0.9
                 graphics.fill(
                     Path(ellipseIn: CGRect(x: x, y: y, width: radius * 2, height: radius * 2)),
-                    with: .color(.white.opacity(0.25 + noise(index, 5.1) * 0.5))
+                    with: .color(.white.opacity(moment.night * (0.25 + noise(index, 5.1) * 0.5)))
                 )
             }
         }
-        let altitude: CGFloat = switch phase {
-        case .dawn: 0.92
-        case .day: 0.34
-        case .dusk: 0.95
-        case .night: 0.34
-        }
-        let center = CGPoint(x: size.width * (phase == .dawn ? 0.3 : sunX), y: size.height * horizon * altitude)
-        let radius: CGFloat = phase == .night ? 15 : 21
+        let center = CGPoint(x: size.width * moment.x, y: size.height * horizon * moment.altitude)
+        let radius: CGFloat = moment.moon ? 15 : 21
+        // 日月交替时在地平线下淡出，避免光晕瞬间从右侧跳到左侧。
+        let light = moment.light.opacity(min(1, max(0, (1.13 - moment.altitude) * 6)))
         let glow = radius * 6
         graphics.fill(
             Path(ellipseIn: CGRect(x: center.x - glow, y: center.y - glow, width: glow * 2, height: glow * 2)),
             with: .radialGradient(
-                Gradient(colors: [phase.light.opacity(0.55), phase.light.opacity(0)]),
+                Gradient(colors: [light.opacity(0.55), light.opacity(0)]),
                 center: center, startRadius: radius * 0.6, endRadius: glow
             )
         )
         graphics.fill(
             Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-            with: .color(phase.light)
+            with: .color(light)
         )
     }
 
-    private func drawBridge(_ graphics: inout GraphicsContext, _ size: CGSize) {
+    private func drawBridge(_ graphics: inout GraphicsContext, _ size: CGSize, _ moment: SkyMoment) {
         let deck = size.height * (horizon - 0.035)
         let height = min(size.height * 0.17, 62)
         let left = size.width * 0.28, right = size.width * 0.72
         let top = deck - height, sag = deck - height * 0.12
-        let shade = GraphicsContext.Shading.color(.white.opacity(phase == .night ? 0.3 : 0.5))
+        let shade = GraphicsContext.Shading.color(.white.opacity(0.5 - 0.2 * moment.night))
 
         var lines = Path()
         lines.move(to: CGPoint(x: 0, y: deck))
@@ -95,12 +136,12 @@ struct SeaScene: View {
             hangers.addLine(to: CGPoint(x: x, y: deck))
         }
         graphics.stroke(cables, with: shade, lineWidth: 1.4)
-        graphics.stroke(hangers, with: .color(.white.opacity(phase == .night ? 0.12 : 0.22)), lineWidth: 0.7)
+        graphics.stroke(hangers, with: .color(.white.opacity(0.22 - 0.1 * moment.night)), lineWidth: 0.7)
     }
 
-    private func drawSea(_ graphics: inout GraphicsContext, _ size: CGSize, time: Double) {
+    private func drawSea(_ graphics: inout GraphicsContext, _ size: CGSize, _ moment: SkyMoment, time: Double) {
         let start = size.height * horizon
-        let colors = phase.sea
+        let colors = moment.colors(\.sea)
         for (index, color) in colors.enumerated() {
             let depth = CGFloat(index) / CGFloat(colors.count - 1)
             let base = start + (size.height - start) * pow(depth, 1.25) * 0.66

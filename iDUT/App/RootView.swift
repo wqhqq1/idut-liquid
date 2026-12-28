@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @State private var replay = ChartReplay()
 
     var body: some View {
         @Bindable var bindable = model
@@ -13,6 +14,7 @@ struct RootView: View {
                 MainTabs()
             }
         }
+        .environment(\.chartCycle, replay.cycle)
         .animation(.smooth(duration: 0.35), value: model.mode)
         .overlay(alignment: .top) { NoticeBanner() }
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
@@ -26,7 +28,14 @@ struct RootView: View {
             model.run(id)
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                replay.leave(at: AppClock.now)
+                #if DEBUG
+                AppClock.simulateBreak()
+                #endif
+            }
             guard phase == .active else { return }
+            replay.resume(at: AppClock.now)
             model.loadMissedCache()
             Task { await model.renewLoginIfNeeded() }
             Task { await model.refreshMoneyIfStale() }

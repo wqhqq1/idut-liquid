@@ -1,7 +1,9 @@
 # 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
-94-sports-dashboard
-95-sports-dashboard-dark
-96-home-progress
-97-home-progress-mid
-54-home-bottom
+02-home
+03-home-dark
 21-ipad-home
+96-home-progress
+98-sky-before
+99-sky-resume
+100-sky-after
+08-card
