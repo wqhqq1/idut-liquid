@@ -1,16 +1,16 @@
 # 要检查的页面，一行一个，名字见 screenshots.sh。duo 连续测试合上、展开和半折。
 02-home
 04-timetable
-40-paycode
-41-recharge
-21-ipad-home
-27-ipad-paycode
-28-ipad-recharge
-duo
 08-card
 53-network
 73-electricity
+40-paycode
+41-recharge
+21-ipad-home
 22-ipad-timetable
 31-ipad-network
 109-ipad-card
 110-ipad-electricity
+27-ipad-paycode
+28-ipad-recharge
+duo

@@ -31,7 +31,7 @@ if [[ -d duo.xcresult ]]; then
   xcrun xcresulttool export attachments --path duo.xcresult --output-path captures
   cp captures/manifest.json out/
   python3 - <<'PY'
-import json, pathlib, re, shutil
+import json, pathlib, re, shutil, subprocess, struct
 root = pathlib.Path("captures")
 with open("out/steps.txt", "w") as steps:
     for test in json.loads((root / "manifest.json").read_text()):
@@ -39,9 +39,17 @@ with open("out/steps.txt", "w") as steps:
             match = re.match(r"\d+-duo-[a-z-]+", item["suggestedHumanReadableName"])
             if match:
                 name = match.group()
-                shutil.copyfile(root / item["exportedFileName"], f"out/{name}.png")
+                source = root / item["exportedFileName"]
+                target = f"out/{name}.png"
+                width, height = struct.unpack(">II", source.read_bytes()[16:24])
+                if name.startswith(("102-", "103-", "106-", "107-", "111-", "112-", "113-", "114-", "116-", "117-", "118-")) and width < height:
+                    subprocess.run(["sips", "-r", "90", str(source), "--out", target], check=True)
+                else:
+                    shutil.copyfile(source, target)
                 print("XCTest", name, file=steps)
 PY
 fi
 [[ $status = 0 ]] || { tail -25 out/build.log; exit "$status"; }
-test "$(wc -l < out/steps.txt)" -ge 13
+for page in 101 104 105 107 108 111 112 113 114 115 116 117 118 119; do
+  grep -q "XCTest $page-" out/steps.txt || { echo "缺少 Duo 截图 $page"; exit 1; }
+done

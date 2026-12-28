@@ -293,15 +293,10 @@ private struct WeekdayHeader: View {
     var days: Int
     var fold: CGRect?
     var now: Date
-    @State private var width: CGFloat = 0
 
     var body: some View {
-        let columns = DayColumns(width: width - GridMetrics.rail, days: days, fold: fold)
-        HStack(spacing: 0) {
-            Color.clear.frame(width: GridMetrics.rail, height: 1)
+        WeekdayLayout(fold: fold) {
             ForEach(1...days, id: \.self) { weekday in
-                let column = columns.range(weekday)
-                let gap = weekday > 1 ? column.minX - columns.range(weekday - 1).maxX : 0
                 let date = table.date(week: week, weekday: weekday)
                 let isToday = date.map { SchoolCalendar.days(from: $0, to: now) == 0 } ?? false
                 VStack(spacing: 3) {
@@ -314,15 +309,33 @@ private struct WeekdayHeader: View {
                             .background(isToday ? AnyShapeStyle(Color(red: 0.043, green: 0.373, blue: 0.745)) : AnyShapeStyle(.clear), in: .circle)
                     }
                 }
-                .frame(width: width > GridMetrics.rail ? column.width : nil)
-                .padding(.leading, max(0, gap))
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        .padding(.leading, GridMetrics.rail)
         .padding(.trailing, 6)
         .padding(.bottom, 6)
+    }
+}
+
+/// 在同一次布局里按新宽度分配日期，避免收起屏幕后旧列宽把整个课表撑开。
+private struct WeekdayLayout: Layout {
+    var fold: CGRect?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? CGFloat(subviews.count) * 44
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = DayColumns(width: bounds.width, days: subviews.count, fold: fold)
+        for (index, view) in subviews.enumerated() {
+            let column = columns.range(index + 1)
+            view.place(at: CGPoint(x: bounds.minX + column.minX, y: bounds.minY), anchor: .topLeading,
+                       proposal: ProposedViewSize(width: column.width, height: bounds.height))
+        }
     }
 }
 

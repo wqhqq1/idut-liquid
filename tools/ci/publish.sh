@@ -4,7 +4,7 @@
 branch=$1
 remote="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
 rm -rf /tmp/previews /tmp/earlier && mkdir /tmp/previews
-if [[ "$branch" == previews-* ]] && git clone -q --depth 1 -b "$branch" "$remote" /tmp/earlier 2> /dev/null; then cp /tmp/earlier/*.png /tmp/previews/ 2> /dev/null; fi
+if [[ "$branch" == previews-* && "$branch" != previews-duo ]] && git clone -q --depth 1 -b "$branch" "$remote" /tmp/earlier 2> /dev/null; then cp /tmp/earlier/*.png /tmp/previews/ 2> /dev/null; fi
 cp -r out/. /tmp/previews/
 cd /tmp/previews
 echo "commit $GITHUB_SHA run $GITHUB_RUN_NUMBER" > run.txt

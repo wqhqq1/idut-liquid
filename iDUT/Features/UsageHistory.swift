@@ -6,6 +6,7 @@ struct UsageHistory: View {
     var fees: [DailyUse.Day]?
     var months: [DailyUse.Day]?
     var tint: Color
+    @Environment(\.compactOverview) private var compact
     @State private var alternate = false
     @State private var selection: Date?
 
@@ -17,7 +18,7 @@ struct UsageHistory: View {
     private var series: [DailyUse.Day] { alternate ? months ?? fees ?? days : days }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: months == nil ? 14 : 8) {
+        VStack(alignment: .leading, spacing: compact ? 6 : months == nil ? 14 : 8) {
             HStack {
                 Text(period).font(.headline)
                 Spacer()
@@ -31,12 +32,12 @@ struct UsageHistory: View {
                     .frame(maxWidth: 146)
                 }
             }
-            UsageProbe(series: series, metric: metric, tint: tint, selection: $selection, height: months == nil ? 120 : 94)
+            UsageProbe(series: series, metric: metric, tint: tint, selection: $selection, height: compact ? 78 : months == nil ? 120 : 94)
             if months == nil, !series.contains(where: { $0.used != nil }) {
                 Text("正在记录，取得下次读数后可查看用量。").font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .card(padding: months == nil ? 20 : 16)
+        .card(padding: compact ? 14 : months == nil ? 20 : 16)
         #if DEBUG
         .onAppear {
             if months != nil, UserDefaults.standard.bool(forKey: "startMonthlySpending") { alternate = true }

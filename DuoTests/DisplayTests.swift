@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 @MainActor
 final class DisplayTests: XCTestCase {
@@ -10,15 +11,31 @@ final class DisplayTests: XCTestCase {
         let app = XCUIApplication()
         let demo = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-demo", "YES", "-demoNow", "2026-12-22T09:20"]
 
+        var outerPixels: Int?
         func capture(_ name: String) {
-            // 让系统完成屏幕切换、玻璃栏重新布局和图表入场。
-            sleep(3)
-            let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+            // 开合后先让 XCTest 更新场景信息。main 可能仍指向已熄灭的外屏。
+            XCTAssertEqual(app.state, .runningForeground)
+            let frame = app.frame
+            RunLoop.current.run(until: Date().addingTimeInterval(5))
+            let screens = XCUIScreen.screens.map { $0.screenshot() }
+            let inner = hinge.angle > 0
+            let shot = screens.first { screenshot in
+                guard let outerPixels, let image = screenshot.image.cgImage else { return false }
+                return (min(image.width, image.height) > outerPixels) == inner
+            } ?? XCUIScreen.main.screenshot()
+            if let pixels = shot.image.cgImage {
+                let shortSide = min(pixels.width, pixels.height)
+                if outerPixels == nil { outerPixels = shortSide }
+                if inner, shortSide == outerPixels {
+                    print("XCTest 仍在截外屏，另行启动内屏截图：\(name)")
+                    return
+                }
+            }
+            let image = XCTAttachment(data: shot.pngRepresentation, uniformTypeIdentifier: "public.png")
             image.name = name
             image.lifetime = .keepAlways
             add(image)
-            print("\(name) angle=\(hinge.angle) frame=\(app.frame)")
-            XCTAssertEqual(app.state, .runningForeground)
+            print("\(name) angle=\(hinge.angle) frame=\(frame)")
         }
 
         hinge.angle = 0
@@ -45,6 +62,18 @@ final class DisplayTests: XCTestCase {
         hinge.angle = .pi
         capture("106-duo-code-open")
         XCTAssertTrue(app.buttons["关闭"].firstMatch.exists)
+        // 另测直接在内屏启动，与不重启的开合断言分开。
+        app.launch()
+        capture("116-duo-wide-code")
+        app.launchArguments = demo
+        app.launch()
+        capture("117-duo-wide-home")
+        hinge.angle = .pi / 2
+        capture("118-duo-book-home")
+        device.orientation = .landscapeLeft
+        capture("119-duo-desk-home")
+        device.orientation = .portrait
+        hinge.angle = .pi
         app.launchArguments = demo + ["-startTab", "timetable"]
         app.launch()
         capture("107-duo-timetable")
@@ -53,9 +82,9 @@ final class DisplayTests: XCTestCase {
         hinge.angle = 0
         capture("108-duo-timetable-closed")
 
+        hinge.angle = .pi
         app.launchArguments = demo + ["-startPage", "card"]
         app.launch()
-        hinge.angle = .pi
         capture("112-duo-card")
         hinge.angle = .pi / 2
         capture("113-duo-card-book")
