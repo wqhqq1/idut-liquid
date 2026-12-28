@@ -8,6 +8,7 @@ struct SheetButton<Label: View>: View {
     var sheet: AppSheet
     @ViewBuilder var label: Label
     @Environment(AppModel.self) private var model
+    private var sheetSize = SheetSize()
     @State private var isOpen = false
     @Namespace private var space
 
@@ -15,7 +16,7 @@ struct SheetButton<Label: View>: View {
         Button { isOpen = true } label: { label }
             .matchedTransitionSource(id: sheet, in: space)
             .sheet(isPresented: $isOpen) {
-                SheetPage(sheet: sheet)
+                SheetPage(sheet: sheet, fullHeight: sheetSize.fullHeight)
                     // 弹窗会继承按钮外面的样式，这里都换回默认的。
                     .buttonStyle(.automatic)
                     .controlSize(.regular)
@@ -37,16 +38,41 @@ struct SheetButton<Label: View>: View {
     }
 }
 
+/// 读弹窗外的可用空间。展开后的内屏、窄分屏和横屏可能出现在同一部手机上。
+struct SheetSize: DynamicProperty {
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
+
+    var fullHeight: Bool { width == .regular || height == .compact }
+}
+
+private struct PaymentHalf: CustomPresentationDetent {
+    static func height(in context: Context) -> CGFloat? {
+        // 短屏的半高放不下码和余额，给它留够空间。
+        min(context.maxDetentValue, max(392, context.maxDetentValue / 2))
+    }
+}
+
 /// 弹窗里的页面。从按钮打开和从小组件、图标菜单打开的是同一个。
 struct SheetPage: View {
     var sheet: AppSheet
+    var fullHeight: Bool
+    @State private var expanded = UserDefaults.standard.bool(forKey: Preference.startExpanded)
+
+    private var detent: Binding<PresentationDetent> {
+        Binding(get: { fullHeight || expanded ? .large : .custom(PaymentHalf.self) },
+                set: { if !fullHeight { expanded = $0 == .large } })
+    }
 
     var body: some View {
-        switch sheet {
-        case .payCode: PayCodeView()
-        case .recharge: RechargeView(kind: .card)
-        case .network: RechargeView(kind: .network)
-        case .electricity: RechargeView(kind: .electricity)
+        Group {
+            switch sheet {
+            case .payCode: PayCodeView(isExpanded: fullHeight || expanded)
+            case .recharge: RechargeView(kind: .card, detent: detent)
+            case .network: RechargeView(kind: .network, detent: detent)
+            case .electricity: RechargeView(kind: .electricity, detent: detent)
+            }
         }
+        .presentationDetents(fullHeight ? [.large] : [.custom(PaymentHalf.self), .large], selection: detent)
     }
 }

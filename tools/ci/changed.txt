@@ -1,9 +1,9 @@
-# 这次改过、要重新截图的页面，一行一个，名字见 screenshots.sh。没有就留空。
+# 要检查的页面，一行一个，名字见 screenshots.sh。duo 连续测试合上、展开和半折。
 02-home
-03-home-dark
+04-timetable
+40-paycode
+41-recharge
 21-ipad-home
-96-home-progress
-98-sky-before
-99-sky-resume
-100-sky-after
-08-card
+27-ipad-paycode
+28-ipad-recharge
+duo

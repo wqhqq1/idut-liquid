@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    private var sheetSize = SheetSize()
     @Environment(\.scenePhase) private var scenePhase
     @State private var replay = ChartReplay()
 
@@ -18,7 +19,7 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.mode)
         .overlay(alignment: .top) { NoticeBanner() }
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
-        .sheet(item: $bindable.sheet) { SheetPage(sheet: $0) }
+        .sheet(item: $bindable.sheet) { SheetPage(sheet: $0, fullHeight: sheetSize.fullHeight) }
         .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
         .onOpenURL { model.follow($0) }

@@ -9,7 +9,6 @@ struct RechargeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage private var way: PayWay
     @State private var desk: RechargeDesk?
     @State private var chosen: Int?
@@ -28,13 +27,11 @@ struct RechargeView: View {
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
     @State private var web: WebRoute?
-    @State private var detent = UserDefaults.standard.bool(forKey: Preference.startExpanded) ? PresentationDetent.large : RechargeView.half
+    @Binding private var detent: PresentationDetent
     @FocusState private var isTyping: Bool
 
-    /// iPad 的弹窗本来就矮，一半高放不下，直接给够高度。
-    private static let half: PresentationDetent = UIDevice.current.userInterfaceIdiom == .pad ? .height(450) : .medium
-
-    init(kind: RechargeKind) {
+    init(kind: RechargeKind, detent: Binding<PresentationDetent>) {
+        _detent = detent
         self.kind = kind
         _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, Self.wayKey(kind))
         _chosen = State(initialValue: kind == .card ? 50 : 20)
@@ -62,7 +59,7 @@ struct RechargeView: View {
     /// 还没读到时先按上次的排，读到以后就不会多一行少一行。
     private var ways: [PayWay] { desk?.ways ?? RechargeMemory.ways(kind) ?? kind.ways }
     private var amounts: [Int] { desk?.amounts ?? RechargeMemory.amounts(kind) ?? kind.usualAmounts }
-    private var isExpanded: Bool { detent == .large || sizeClass == .regular }
+    private var isExpanded: Bool { detent == .large }
 
     /// 半屏只放几个常用金额，已经选中的一定在里面。
     private var fewAmounts: [Int] {
@@ -113,7 +110,6 @@ struct RechargeView: View {
                 }
             }
         }
-        .presentationDetents([Self.half, .large], selection: $detent)
         .overlay(alignment: .top) { NoticeBanner() }
         .animation(.smooth(duration: 0.3), value: step)
         .animation(.smooth(duration: 0.3), value: isExpanded)

@@ -4,7 +4,7 @@
 
 ## 编译和安装
 
-- **在 Mac 上：** 用 Xcode 26 打开 `iDUT.xcodeproj`，选好自己的开发团队，直接运行到手机或 iPad 上。
+- **在 Mac 上：** 用 Xcode 27.1 或更新版本打开 `iDUT.xcodeproj`，选好自己的开发团队，直接运行到手机或 iPad 上。
 - **用 ipa：** 每次推送代码后，GitHub 会打一个未签名的 `iDUT-unsigned.ipa`，放在 `build-ipa` 分支的 `ipa` 文件夹里。安装前要用自己的 Apple ID 签名。签名时要保留应用组（App Groups）权限，小组件才读得到数据。
 
 第一次打开可以先选“先看看演示”，不用登录就能看所有页面。模拟器截图在 `previews-phone` 和 `previews-pad` 两个分支里，每次只重截改过的页面（写在 `tools/ci/changed.txt`）。
@@ -61,3 +61,10 @@
 
 - 登录、签名、续期、课表、考试、余额、服务列表和体育平台的接口逻辑移植自 [zhchmmx/my-dut](https://github.com/zhchmmx/my-dut)（GPL-3.0）。具体来源写在各文件的注释里。
 - 界面思路参考了 [Loooif/Better-iDUT](https://github.com/Loooif/Better-iDUT) 的设计文档，没有使用它的代码。
+
+
+### iPhone Duo
+
+使用 iOS 27.1 或更新的 SDK 打包，最低系统仍为 iOS 26。首页依据实际宽度排成一栏或两栏，半折时用系统提供的折痕位置调整两栏。付款码和充值弹窗随可用空间变化。
+
+在装有 Duo 模拟器的 Mac 上运行 `tools/ci/duo.sh`，或在 `tools/ci/changed.txt` 中写入单独一行 `duo`，让 Actions 用演示数据检查开合过程。截图在 `previews-duo` 分支。

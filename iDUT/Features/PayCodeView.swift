@@ -8,7 +8,6 @@ struct PayCodeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var code: PayCode?
     @State private var image: UIImage?
     @State private var expiresAt = Date.distantPast
@@ -19,12 +18,7 @@ struct PayCodeView: View {
     @State private var isLoading = false
     @State private var isReadingBalance = true
     @State private var web: WebRoute?
-    @State private var detent = UserDefaults.standard.bool(forKey: Preference.startExpanded) || PayCodeView.isPad ? PresentationDetent.large : .medium
-
-    /// iPad 的弹窗本来就矮，一半高放不下，只留整页。
-    private static let isPad = UIDevice.current.userInterfaceIdiom == .pad
-
-    private var isExpanded: Bool { detent == .large || sizeClass == .regular }
+    var isExpanded: Bool
 
     /// 半屏时出了错，码的位置缩小一点，给说明让地方。
     private var side: CGFloat { isExpanded ? 288 : problem == nil ? 232 : 130 }
@@ -55,7 +49,6 @@ struct PayCodeView: View {
                 }
             }
         }
-        .presentationDetents(Self.isPad ? [.large] : [.medium, .large], selection: $detent)
         .overlay(alignment: .top) { NoticeBanner() }
         .animation(.smooth(duration: 0.3), value: isExpanded)
         .animation(.smooth(duration: 0.3), value: outcome)
@@ -121,7 +114,8 @@ struct PayCodeView: View {
         VStack(spacing: isExpanded ? 18 : 12) {
             VStack(spacing: isExpanded ? 16 : 10) {
                 qrCode
-                    .frame(width: side, height: side)
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: side)
                     .background(.white)
                     .clipShape(.rect(cornerRadius: 26, style: .continuous))
                     .onTapGesture { renew() }

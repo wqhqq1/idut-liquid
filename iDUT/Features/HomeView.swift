@@ -2,7 +2,6 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -18,7 +17,7 @@ struct HomeView: View {
             .toolbar {
                 if model.mode == .demo {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("登录") { model.isSigningIn = true }.tint(Color.primary)
+                        Button("登录", systemImage: "person.crop.circle.badge.plus") { model.isSigningIn = true }.tint(Color.primary)
                     }
                 } else {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -74,50 +73,42 @@ struct HomeView: View {
     @ViewBuilder
     private func content(now: Date) -> some View {
         VStack(spacing: 28) {
-            if sizeClass == .regular && !typeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: 20) {
-                    ForEach(HomeCard.columns(model.homeCards), id: \.self) { column($0, now: now) }
+            HomeCardLayout(cards: model.homeCards, accessibility: typeSize.isAccessibilitySize, fold: fold) {
+                ForEach(model.homeCards) { card in
+                    interactiveTile(card, now: now).frame(maxWidth: .infinity)
                 }
-            } else {
-                column(HomeCard.rows(model.homeCards), now: now)
             }
+            #if !LEGACY_SDK
+            .onGeometryChange(for: CGRect?.self) { proxy in
+                if #available(iOS 27.1, *),
+                   let region = proxy.reservedRegions(kind: .division).first(where: { $0.frame.height > $0.frame.width }) {
+                    // 只关心横向范围，滚动不应反复触发布局。
+                    return CGRect(x: region.frame.minX, y: 0, width: region.frame.width, height: 0)
+                }
+                return nil
+            } action: { fold = $0 }
+            #endif
             Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
                 .buttonStyle(.glass)
                 .font(.subheadline.weight(.medium))
         }
     }
 
-    private func column(_ rows: [[HomeCard]], now: Date) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element) { index, cards in
-                row(cards, now: now).padding(.top, index == 0 ? 0 : gap(rows[index - 1], cards))
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
+    @State private var fold: CGRect?
 
-    private func gap(_ above: [HomeCard], _ below: [HomeCard]) -> CGFloat {
-        (above + below).contains(where: \.isSection) ? 28 : 12
-    }
-
-    private func row(_ cards: [HomeCard], now: Date) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-        return layout {
-            ForEach(cards) { card in
-                if card == .trends {
-                    // 长按留给图表探针。
-                    tile(card, now: now)
-                } else {
-                    tile(card, now: now)
-                        .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
-                        .contextMenu {
-                            Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
-                            Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(card) } }
-                        }
+    @ViewBuilder
+    private func interactiveTile(_ card: HomeCard, now: Date) -> some View {
+        if card == .trends {
+            // 长按留给图表探针。
+            tile(card, now: now)
+        } else {
+            tile(card, now: now)
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
+                .contextMenu {
+                    Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
+                    Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(card) } }
                 }
-            }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

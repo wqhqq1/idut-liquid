@@ -1,3 +1,5 @@
+import Foundation
+
 /// 首页上的卡片，用户可以自己加减和排序。
 enum HomeCard: String, CaseIterable, Identifiable, Sendable {
     case trends, today, balance, exams, network, electricity, sports, services
@@ -62,5 +64,30 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
         var cards = cards
         cards.insert(new, at: cards.firstIndex(of: near).map { $0 + 1 } ?? cards.count)
         return cards
+    }
+}
+
+/// 以卡片实际能用的宽度计算列边界。折痕的坐标已包含系统留白，左右栏可以不等宽。
+struct HomeColumn {
+    var x: CGFloat
+    var width: CGFloat
+    var rows: [[HomeCard]]
+
+    static func arrange(_ cards: [HomeCard], width: CGFloat, accessibility: Bool, fold: CGRect?) -> [Self] {
+        guard !cards.isEmpty else { return [] }
+        let groups = HomeCard.columns(cards)
+        let left = fold?.minX ?? (width - 20) / 2
+        let right = fold?.maxX ?? (width + 20) / 2
+        if groups.count == 2, !accessibility, min(left, width - right) >= 320 {
+            return [Self(x: 0, width: left, rows: groups[0]),
+                    Self(x: right, width: width - right, rows: groups[1])]
+        }
+        // 只有一张卡片、大字号或分屏时，优先选能放下完整内容的一侧。
+        let all = accessibility || width < 290 ? cards.map { [$0] } : HomeCard.rows(cards)
+        if fold != nil, left > 0, right < width, max(left, width - right) >= 290 {
+            return [left >= width - right ? Self(x: 0, width: left, rows: all)
+                                         : Self(x: right, width: width - right, rows: all)]
+        }
+        return [Self(x: 0, width: width, rows: all)]
     }
 }

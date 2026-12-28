@@ -31,7 +31,7 @@ struct CourseDetail: View {
                     Button("关闭", systemImage: "xmark") { dismiss() }
                 }
                 if let own = model.ownCourse(of: meeting) {
-                    ToolbarItem(placement: .topBarLeading) { Button("编辑") { editing = own } }
+                    ToolbarItem(placement: .topBarLeading) { Button("编辑", systemImage: "pencil") { editing = own } }
                 }
             }
         }

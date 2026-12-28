@@ -1,11 +1,11 @@
-# 用 Xcode 26 打一个待签名的 ipa，再在模拟器里截图。
+# 用 Xcode 27.1 或更新版本 打一个待签名的 ipa，再在模拟器里截图。
 # 只在应用代码或脚本有变化时才跑，截图只截 tools/ci/changed.txt 里写的页面；手动运行时全部截。
 name: 编译与截图
 
 on:
   push:
     branches: [main]
-    paths: ["iDUT/**", "Shared/**", "Widgets/**", "LockWidgets/**", "ProtectedWidgets/**", "Config/**", "iDUT.xcodeproj/**", ".github/workflows/preview.yml", "tools/ci/**", "tools/cipher-check/**"]
+    paths: ["DuoTests/**", "iDUT/**", "Shared/**", "Widgets/**", "LockWidgets/**", "ProtectedWidgets/**", "Config/**", "iDUT.xcodeproj/**", ".github/workflows/preview.yml", "tools/ci/**", "tools/cipher-check/**"]
   workflow_dispatch:
 
 concurrency:
@@ -33,15 +33,21 @@ jobs:
       fail-fast: false
       matrix:
         device: ${{ fromJSON(needs.plan.outputs.devices) }}
-    runs-on: macos-26
+    runs-on: ${{ matrix.device == 'phone' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: 检查 Duo 内外屏切换
+        if: matrix.device == 'duo'
+        run: tools/ci/duo.sh
       - name: 模拟器开机
+        if: matrix.device != 'duo'
         run: tools/ci/screenshots.sh boot-${{ matrix.device }}
       - name: 编译
+        if: matrix.device != 'duo'
         run: tools/ci/build.sh
       - name: 截图
+        if: matrix.device != 'duo'
         run: tools/ci/screenshots.sh ${{ matrix.device }}
         env:
           ONLY: ${{ needs.plan.outputs.only }}
@@ -52,7 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   ipa:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

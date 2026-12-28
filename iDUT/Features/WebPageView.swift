@@ -72,7 +72,7 @@ private struct WebPageBody: View {
                     }
                     if route.recorder != nil || model.isRecordingPages {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("结束记录") { endRecording() }.buttonStyle(.glassProminent).tint(Palette.action)
+                            Button("结束记录", systemImage: "stop.fill") { endRecording() }.buttonStyle(.glassProminent).tint(Palette.action)
                         }
                     }
                     ToolbarItemGroup(placement: .topBarTrailing) {
