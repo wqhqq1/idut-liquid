@@ -67,4 +67,4 @@
 
 使用 iOS 27.1 或更新的 SDK 打包，最低系统仍为 iOS 26。首页依据实际宽度排成一栏或两栏，半折时用系统提供的折痕位置调整两栏。付款码和充值弹窗随可用空间变化。
 
-在装有 Duo 模拟器的 Mac 上运行 `tools/ci/duo.sh`，或在 `tools/ci/changed.txt` 中写入单独一行 `duo`，让 Actions 用演示数据检查开合过程。截图在 `previews-duo` 分支。
+在装有 Xcode 27.3 和 Duo 模拟器的 Mac 上运行 `tools/ci/duo.sh`，或在 `tools/ci/changed.txt` 中写入单独一行 `duo`，让 Actions 用演示数据检查开合过程。截图在 `previews-duo` 分支。

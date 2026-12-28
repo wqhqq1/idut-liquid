@@ -8,7 +8,7 @@ struct SheetButton<Label: View>: View {
     var sheet: AppSheet
     @ViewBuilder var label: Label
     @Environment(AppModel.self) private var model
-    private var sheetSize = SheetSize()
+    var sheetSize = SheetSize()
     @State private var isOpen = false
     @Namespace private var space
 

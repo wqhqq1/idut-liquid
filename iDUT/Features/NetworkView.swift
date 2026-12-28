@@ -7,27 +7,26 @@ struct NetworkView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = AppClock.adjust(context.date)
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let error = model.usage.error { LoadIssue(error: error) { await model.refreshNetwork() } }
-                    if let usage = model.usage.value, usage.isCurrent(at: now) {
-                        let use = TrafficUse(model.trafficReadings, now: now)
-                        board(usage, now)
-                        UsageHistory(days: use.days, fees: use.fees, tint: PaceBar.tint(usage))
-                        details(usage, use, now)
-                    } else if model.usage.isLoading {
-                        ProgressView("正在读取流量").frame(maxWidth: .infinity).padding(.vertical, 60)
-                    }
-                    if let fee = model.networkBalance { money(fee, now) }
-                    Text("套餐每月 20 元，按天扣费，含 150 GB，超出后每 GB 1 元。每日流量按本机两次读数间的时间估算，网费含套餐费和估算的超额费用。可用天数只按套餐费计算。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+            DetailPanels {
+                if let error = model.usage.error { LoadIssue(error: error) { await model.refreshNetwork() } }
+                if let usage = model.usage.value, usage.isCurrent(at: now) {
+                    let use = TrafficUse(model.trafficReadings, now: now)
+                    board(usage, now)
+                    UsageHistory(days: use.days, fees: use.fees, tint: PaceBar.tint(usage))
+                } else if model.usage.isLoading {
+                    ProgressView("正在读取流量").frame(maxWidth: .infinity).padding(.vertical, 60)
                 }
-                .padding(16)
-                .frame(maxWidth: 480)
-                .frame(maxWidth: .infinity)
+            } details: {
+                if let usage = model.usage.value, usage.isCurrent(at: now) {
+                    let use = TrafficUse(model.trafficReadings, now: now)
+                    details(usage, use, now)
+                }
+                if let fee = model.networkBalance { money(fee, now) }
+                Text("套餐每月 20 元，按天扣费，含 150 GB，超出后每 GB 1 元。每日流量按本机两次读数间的时间估算，网费含套餐费和估算的超额费用。可用天数只按套餐费计算。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
             }
             .background(Palette.page)
         }

@@ -48,7 +48,23 @@ final class DisplayTests: XCTestCase {
         app.launchArguments = demo + ["-startTab", "timetable"]
         app.launch()
         capture("107-duo-timetable")
+        hinge.angle = .pi / 2
+        capture("111-duo-timetable-fold")
         hinge.angle = 0
         capture("108-duo-timetable-closed")
+
+        app.launchArguments = demo + ["-startPage", "card"]
+        app.launch()
+        hinge.angle = .pi
+        capture("112-duo-card")
+        hinge.angle = .pi / 2
+        capture("113-duo-card-book")
+        app.launchArguments = demo + ["-startPage", "network"]
+        app.launch()
+        capture("114-duo-network-book")
+        let orientation = device.orientation
+        device.orientation = .landscapeLeft
+        capture("115-duo-network-rotated")
+        device.orientation = orientation
     }
 }

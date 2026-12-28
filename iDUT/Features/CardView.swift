@@ -21,54 +21,50 @@ struct CardView: View {
     }
 
     private var page: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                MagnoliaCard()
-                if let code = model.waterCode { WaterCodePanel(code: code) }
-                VStack(spacing: 0) {
-                    // 不放进 GlassEffectContainer，原因见首页那排按钮。
-                    VStack(spacing: 12) {
-                        SheetButton(sheet: .payCode) {
-                            Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent).tint(Palette.action)
-                        HStack(spacing: 12) {
-                            SheetButton(sheet: .recharge) {
-                                Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
-                            }
-                            Button { Task { await model.toggleWaterCode() } } label: {
-                                Label(waterTitle, systemImage: model.isWaterShown ? "xmark" : "shower.fill").frame(maxWidth: .infinity)
-                            }
-                            .disabled(model.isFetchingWaterCode)
-                        }
-                        .buttonStyle(.glass)
+        DetailPanels(spacing: 20) {
+            MagnoliaCard()
+            if let code = model.waterCode { WaterCodePanel(code: code) }
+            VStack(spacing: 0) {
+                // 不放进 GlassEffectContainer，原因见首页那排按钮。
+                VStack(spacing: 12) {
+                    SheetButton(sheet: .payCode) {
+                        Label("付款码", systemImage: "qrcode").frame(maxWidth: .infinity)
                     }
-                    .controlSize(.large)
-                    .font(.body.weight(.semibold))
-                    WaterHoursNote()
-                }
-                if let error = model.balance.error {
-                    LoadIssue(error: error) { await model.refreshBalance() }
-                }
-                TimelineView(.everyMinute) { context in
-                    let now = AppClock.adjust(context.date)
-                    UsageHistory(days: model.spendingHistory.series(at: now, monthly: false),
-                                 months: model.spendingHistory.series(at: now, monthly: true), tint: Palette.accent)
-                }
-                if model.readingMonths {
-                    ProgressView("正在补齐月支出").font(.footnote)
-                } else if let error = model.monthsError {
-                    HStack {
-                        Text("部分月份未更新，" + error).font(.footnote).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("重试") { Task { await model.fillSpendingHistory() } }.buttonStyle(.glass)
+                    .buttonStyle(.glassProminent).tint(Palette.action)
+                    HStack(spacing: 12) {
+                        SheetButton(sheet: .recharge) {
+                            Label("充值", systemImage: "plus.circle").frame(maxWidth: .infinity)
+                        }
+                        Button { Task { await model.toggleWaterCode() } } label: {
+                            Label(waterTitle, systemImage: model.isWaterShown ? "xmark" : "shower.fill").frame(maxWidth: .infinity)
+                        }
+                        .disabled(model.isFetchingWaterCode)
                     }
+                    .buttonStyle(.glass)
                 }
-                TradeList(isFiltering: $isFiltering)
+                .controlSize(.large)
+                .font(.body.weight(.semibold))
+                WaterHoursNote()
             }
-            .padding(16)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
+            if let error = model.balance.error {
+                LoadIssue(error: error) { await model.refreshBalance() }
+            }
+            TimelineView(.everyMinute) { context in
+                let now = AppClock.adjust(context.date)
+                UsageHistory(days: model.spendingHistory.series(at: now, monthly: false),
+                             months: model.spendingHistory.series(at: now, monthly: true), tint: Palette.accent)
+            }
+            if model.readingMonths {
+                ProgressView("正在补齐月支出").font(.footnote)
+            } else if let error = model.monthsError {
+                HStack {
+                    Text("部分月份未更新，" + error).font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("重试") { Task { await model.fillSpendingHistory() } }.buttonStyle(.glass)
+                }
+            }
+        } details: {
+            TradeList(isFiltering: $isFiltering)
         }
         .background(Palette.page)
         .task {

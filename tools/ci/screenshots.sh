@@ -224,6 +224,8 @@ phone_shots() {
 
 pad_shots() {
   local pad; pad=$(pick 'iPad Pro 11-inch'); prepare "$pad"
+  shot "$pad" 109-ipad-card 09:20 -demo YES -startPage card
+  shot "$pad" 110-ipad-electricity 09:20 -demo YES -startPage electricity
   shot "$pad" 21-ipad-home 09:20 -demo YES
   shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
   shot "$pad" 91-ipad-dashboard 09:20 -demo YES -startPage widgets -startWidgetButtons charts

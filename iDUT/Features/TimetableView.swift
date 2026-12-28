@@ -6,6 +6,7 @@ struct TimetableView: View {
     @AppStorage(Preference.timetableAsList) private var prefersList = false
     @AppStorage(Preference.showWeekend) private var showWeekend = false
     @State private var week: Int?
+    @State private var fold: CGRect?
     @State private var selected: CourseMeeting?
     @State private var editing: OwnCourse?
 
@@ -48,9 +49,13 @@ struct TimetableView: View {
             if asList {
                 WeekList(table: table, week: shown, now: now, select: { selected = $0 })
             } else {
-                WeekPager(table: table, days: days, week: $week, initial: shown, select: { selected = $0 })
+                WeekPager(table: table, days: days, fold: fold, week: $week, initial: shown, select: { selected = $0 })
+                    .onGeometryChange(for: CGRect?.self) { proxy in
+                        guard let region = proxy.activeFold, region.height > region.width else { return nil }
+                        return CGRect(x: region.minX - GridMetrics.rail, y: 0, width: region.width, height: 0)
+                    } action: { fold = $0 }
                     .safeAreaBar(edge: .top, spacing: 0) {
-                        WeekdayHeader(table: table, week: shown, days: days, now: now)
+                        WeekdayHeader(table: table, week: shown, days: days, fold: fold, now: now)
                     }
             }
         }
@@ -123,6 +128,7 @@ struct TimetableView: View {
 private struct WeekPager: View {
     var table: Timetable
     var days: Int
+    var fold: CGRect?
     @Binding var week: Int?
     var initial: Int
     var select: (CourseMeeting) -> Void
@@ -142,7 +148,7 @@ private struct WeekPager: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 0) {
                         ForEach(1...table.weekCount, id: \.self) { number in
-                            WeekGrid(table: table, week: number, days: days, metrics: metrics, select: select)
+                            WeekGrid(table: table, week: number, days: days, fold: fold, metrics: metrics, select: select)
                                 .containerRelativeFrame(.horizontal)
                                 .id(number)
                         }
@@ -187,12 +193,13 @@ private struct WeekGrid: View {
     var table: Timetable
     var week: Int
     var days: Int
+    var fold: CGRect?
     var metrics: GridMetrics
     var select: (CourseMeeting) -> Void
 
     var body: some View {
         GeometryReader { proxy in
-            let column = proxy.size.width / CGFloat(days)
+            let columns = DayColumns(width: proxy.size.width, days: days, fold: fold)
             ZStack(alignment: .topLeading) {
                 ForEach(metrics.slots, id: \.index) { slot in
                     Rectangle()
@@ -201,17 +208,19 @@ private struct WeekGrid: View {
                         .offset(y: metrics.top(slot.index))
                 }
                 // 线画在课程下面，圆点画在上面，这样不会划掉课程里的字。
-                NowLine(table: table, week: week, days: days, column: column, metrics: metrics)
+                NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics)
                 ForEach(table.lanes(inWeek: week).filter { $0.meeting.weekday <= days }) { lane in
-                    let meeting = lane.meeting, width = (column - 4) / CGFloat(lane.count)
+                    let meeting = lane.meeting
+                    let column = columns.range(meeting.weekday)
+                    let width = max(1, (column.width - 4) / CGFloat(lane.count))
                     Button { select(meeting) } label: {
                         CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: width > 88)
                     }
                     .buttonStyle(PressScale())
                     .frame(width: lane.count > 1 ? width - 1 : width, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
-                    .offset(x: CGFloat(meeting.weekday - 1) * column + 2 + CGFloat(lane.index) * width, y: metrics.top(meeting.startUnit) + 2)
+                    .offset(x: column.minX + 2 + CGFloat(lane.index) * width, y: metrics.top(meeting.startUnit) + 2)
                 }
-                NowLine(table: table, week: week, days: days, column: column, metrics: metrics, onlyDot: true)
+                NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics, onlyDot: true)
             }
         }
         .frame(height: metrics.total)
@@ -231,6 +240,9 @@ private struct CourseBlock: View {
             if let room = meeting.room {
                 Text(room).font(roomy ? .caption : .caption2).lineLimit(3).opacity(0.85)
             }
+            if roomy, meeting.endUnit > meeting.startUnit, let teachers = meeting.teachers, !teachers.isEmpty {
+                Text(teachers).font(.caption).lineLimit(1).opacity(0.8)
+            }
             Spacer(minLength: 0)
         }
         .multilineTextAlignment(.leading)
@@ -249,7 +261,7 @@ private struct NowLine: View {
     var table: Timetable
     var week: Int
     var days: Int
-    var column: CGFloat
+    var columns: DayColumns
     var metrics: GridMetrics
     var onlyDot = false
 
@@ -260,13 +272,14 @@ private struct NowLine: View {
             let parts = SchoolCalendar.calendar.dateComponents([.hour, .minute], from: now)
             if table.week(on: now) == week, weekday <= days,
                let y = metrics.offset(minute: (parts.hour ?? 0) * 60 + (parts.minute ?? 0)) {
+                let column = columns.range(weekday)
                 HStack(spacing: 0) {
                     Circle().frame(width: 7, height: 7)
                     Rectangle().frame(height: 1.5).opacity(onlyDot ? 0 : 1)
                 }
                 .foregroundStyle(.red)
-                .frame(width: column - 4, alignment: .leading)
-                .offset(x: CGFloat(weekday - 1) * column, y: y - 3.5)
+                .frame(width: max(0, column.width - 4), alignment: .leading)
+                .offset(x: column.minX, y: y - 3.5)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
@@ -278,12 +291,17 @@ private struct WeekdayHeader: View {
     var table: Timetable
     var week: Int
     var days: Int
+    var fold: CGRect?
     var now: Date
+    @State private var width: CGFloat = 0
 
     var body: some View {
+        let columns = DayColumns(width: width - GridMetrics.rail, days: days, fold: fold)
         HStack(spacing: 0) {
             Color.clear.frame(width: GridMetrics.rail, height: 1)
             ForEach(1...days, id: \.self) { weekday in
+                let column = columns.range(weekday)
+                let gap = weekday > 1 ? column.minX - columns.range(weekday - 1).maxX : 0
                 let date = table.date(week: week, weekday: weekday)
                 let isToday = date.map { SchoolCalendar.days(from: $0, to: now) == 0 } ?? false
                 VStack(spacing: 3) {
@@ -296,10 +314,13 @@ private struct WeekdayHeader: View {
                             .background(isToday ? AnyShapeStyle(Color(red: 0.043, green: 0.373, blue: 0.745)) : AnyShapeStyle(.clear), in: .circle)
                     }
                 }
-                .frame(maxWidth: .infinity)
+                .frame(width: width > GridMetrics.rail ? column.width : nil)
+                .padding(.leading, max(0, gap))
                 .accessibilityElement(children: .combine)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
         .padding(.trailing, 6)
         .padding(.bottom, 6)
     }

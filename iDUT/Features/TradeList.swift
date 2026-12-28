@@ -6,6 +6,7 @@ struct TradeList: View {
     /// 展开后的面板，太靠下时页面会稍微往上让一点。
     static let panel = TradeFilter.marker
 
+    @State private var availableWidth: CGFloat = 330
     @Binding var isFiltering: Bool
     @Environment(AppModel.self) private var model
 
@@ -21,8 +22,9 @@ struct TradeList: View {
                 // 和系统菜单一样，点外面就收起。
                 if isFiltering { Color.clear.contentShape(.rect).onTapGesture { isFiltering = false }.accessibilityHidden(true) }
             }
-            TradeFilter(isOpen: $isFiltering)
+            TradeFilter(isOpen: $isFiltering, width: min(330, availableWidth))
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { availableWidth = $0 }
         .id(Self.anchor)
     }
 
@@ -89,6 +91,7 @@ struct TradeFilter: View {
     static let marker = "filter"
 
     @Binding var isOpen: Bool
+    var width: CGFloat
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var buttonSize = CGSize(width: 88, height: 44)
@@ -99,8 +102,8 @@ struct TradeFilter: View {
         let shape = RoundedRectangle(cornerRadius: isOpen ? 32 : buttonSize.height / 2, style: .continuous)
         ZStack(alignment: .topTrailing) {
             TradeRangePanel(range: model.tradeRange, isOpen: $isOpen)
-                .frame(width: 330)
-                .fixedSize()
+                .frame(width: width)
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGSize.self, of: \.size) { panelSize = $0 }
                 .scaleEffect(isOpen || reduceMotion ? 1 : 0.45, anchor: .topTrailing)
                 .blur(radius: isOpen || reduceMotion ? 0 : 10)

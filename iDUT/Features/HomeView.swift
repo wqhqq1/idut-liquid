@@ -78,16 +78,13 @@ struct HomeView: View {
                     interactiveTile(card, now: now).frame(maxWidth: .infinity)
                 }
             }
-            #if !LEGACY_SDK
             .onGeometryChange(for: CGRect?.self) { proxy in
-                if #available(iOS 27.1, *),
-                   let region = proxy.reservedRegions(kind: .division).first(where: { $0.frame.height > $0.frame.width }) {
+                if let region = proxy.activeFold, region.height > region.width {
                     // 只关心横向范围，滚动不应反复触发布局。
-                    return CGRect(x: region.frame.minX, y: 0, width: region.frame.width, height: 0)
+                    return CGRect(x: region.minX, y: 0, width: region.width, height: 0)
                 }
                 return nil
             } action: { fold = $0 }
-            #endif
             Button("编辑首页", systemImage: "slider.horizontal.3") { model.homePath.append(.homeCards) }
                 .buttonStyle(.glass)
                 .font(.subheadline.weight(.medium))

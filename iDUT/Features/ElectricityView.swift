@@ -7,25 +7,23 @@ struct ElectricityView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let now = AppClock.adjust(context.date)
-            ScrollView {
-                VStack(spacing: 16) {
-                    if let error = model.electricity.error { LoadIssue(error: error) { await model.refreshElectricity() } }
-                    if let power = model.electricity.value {
-                        money(power)
-                        UsageHistory(days: PowerUse(model.powerReadings, now: now, count: 14).days, tint: tint)
-                        details(power, PowerUse(model.powerReadings, now: now), now)
-                    } else if model.electricity.isLoading {
-                        ProgressView("正在读取电量").frame(maxWidth: .infinity).padding(.vertical, 60)
-                    }
-                    Text("用电量根据每次读取的剩余电量估算，不含充值时段。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 4)
+            DetailPanels {
+                if let error = model.electricity.error { LoadIssue(error: error) { await model.refreshElectricity() } }
+                if let power = model.electricity.value {
+                    money(power)
+                    UsageHistory(days: PowerUse(model.powerReadings, now: now, count: 14).days, tint: tint)
+                } else if model.electricity.isLoading {
+                    ProgressView("正在读取电量").frame(maxWidth: .infinity).padding(.vertical, 60)
                 }
-                .padding(16)
-                .frame(maxWidth: 480)
-                .frame(maxWidth: .infinity)
+            } details: {
+                if let power = model.electricity.value {
+                    details(power, PowerUse(model.powerReadings, now: now), now)
+                }
+                Text("用电量根据每次读取的剩余电量估算，不含充值时段。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
             }
             .background(Palette.page)
         }

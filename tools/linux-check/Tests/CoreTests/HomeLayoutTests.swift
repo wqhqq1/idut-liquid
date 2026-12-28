@@ -29,3 +29,39 @@ final class HomeLayoutTests: XCTestCase {
         XCTAssertEqual(narrow[0].rows, HomeCard.rows(cards))
     }
 }
+
+extension HomeLayoutTests {
+    func testDetailPanelsHandleSplitViewAndBothFoldDirections() {
+        let narrow = PanelLayout(width: 416, fold: nil, accessibility: false)
+        XCTAssertFalse(narrow.sideBySide)
+        XCTAssertEqual(narrow.leading, 384)
+        let tablet = PanelLayout(width: 1024, fold: nil, accessibility: false)
+        XCTAssertTrue(tablet.sideBySide)
+        XCTAssertEqual(tablet.leading, 480)
+        XCTAssertFalse(PanelLayout(width: 1024, fold: nil, accessibility: true).sideBySide)
+
+        let book = PanelLayout(width: 818, fold: CGRect(x: 410, y: 0, width: 34, height: 608), accessibility: false)
+        XCTAssertTrue(book.sideBySide)
+        XCTAssertEqual(book.leading + 16, 410)
+        XCTAssertEqual(818 - 16 - book.trailing, 444)
+        let desk = PanelLayout(width: 626, fold: CGRect(x: 0, y: 375, width: 626, height: 58), accessibility: false)
+        XCTAssertFalse(desk.sideBySide)
+        XCTAssertEqual(desk.topHeight, 359)
+        XCTAssertEqual(desk.gap, 58)
+    }
+
+    func testFoldDividesDaysWithoutSplittingCourses() {
+        let fold = CGRect(x: 359, y: 0, width: 42, height: 0)
+        for count in [5, 7] {
+            let days = DayColumns(width: 739, days: count, fold: fold)
+            let columns = (1...count).map(days.range)
+            XCTAssertEqual(columns.first?.minX, 0)
+            XCTAssertEqual(columns.last!.maxX, 739, accuracy: 0.001)
+            for column in columns {
+                XCTAssertTrue(column.maxX <= fold.minX || column.minX >= fold.maxX)
+            }
+            XCTAssertEqual(columns.reduce(0) { $0 + $1.width }, 697, accuracy: 0.001)
+        }
+        XCTAssertEqual(DayColumns(width: 350, days: 7, fold: nil).range(5).minX, 200)
+    }
+}
