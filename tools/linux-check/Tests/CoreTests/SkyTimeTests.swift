@@ -39,9 +39,17 @@ final class SkyTimeTests: XCTestCase {
         XCTAssertEqual(after.timeIntervalSince(journey.previous), 7200)
         let mid = SkyMoment(date: journey.date(at: after + journey.duration / 2))
         XCTAssertTrue(mid.moon)
-        XCTAssertEqual(mid.altitude, 0.36, accuracy: 0.001)
+        XCTAssertEqual(mid.altitude, 0.55, accuracy: 0.001)
         XCTAssertEqual(mid.night, 1)
         XCTAssertEqual(SkyMoment(date: before).x, SkyMoment(date: journey.previous).x)
+    }
+
+    func testSkyLeavesRoomForHeader() {
+        for minute in 0..<1440 {
+            let point = SkyMoment(hour: Double(minute) / 60)
+            XCTAssertGreaterThanOrEqual(point.altitude, 0.549)
+            if point.altitude < 0.78 { XCTAssertGreaterThan(point.x, 0.76) }
+        }
     }
 
     func testSkyArcAndTwilight() {

@@ -142,6 +142,7 @@ private struct HomeHeader: View {
     /// 状态栏和导航栏的高度，海面从它们下面开始铺。
     var topInset: CGFloat
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
 
     var body: some View {
@@ -153,8 +154,10 @@ private struct HomeHeader: View {
                         .font(.largeTitle.weight(.bold))
                         .minimumScaleFactor(0.7)
                         .accessibilityAddTraits(.isHeader)
-                    Text(dateLine).font(.headline.weight(.medium)).opacity(0.92)
+                    Text(dateLine).font(.headline.weight(.medium)).opacity(0.92).minimumScaleFactor(0.75)
                 }
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .padding(.trailing, 92)
                 .foregroundStyle(.white)
                 Spacer(minLength: 12)
                 actions

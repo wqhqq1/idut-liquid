@@ -92,9 +92,9 @@ struct SkyMoment: Sendable {
         (from, to, blend) = colors
         moon = hour < 5 || hour >= 19
         let progress = moon ? (hour < 5 ? hour + 5 : hour - 19) / 10 : (hour - 5) / 14
-        // 初升时先越过左侧的问候语，日间沿右侧的天空移动。
-        x = 0.28 + 0.60 * (0.32 * progress + 0.68 * (1 - pow(1 - progress, 5)))
-        altitude = 1.13 - 0.77 * sin(.pi * progress)
+        // 初升时沿海平线向右移动。升到文字高度前让出左侧，最高点留在工具栏下方。
+        x = 0.27 + 0.62 * (0.20 * progress + 0.80 * (1 - pow(1 - progress, 18)))
+        altitude = 1.13 - 0.58 * pow(max(0, sin(.pi * progress)), 0.66)
     }
 
     init(date: Date) {
