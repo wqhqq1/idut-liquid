@@ -276,7 +276,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -295,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) LEGACY_SDK";
@@ -312,7 +312,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -331,7 +331,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) LEGACY_SDK";
@@ -346,7 +346,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -355,7 +355,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -370,7 +370,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/LockWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -379,7 +379,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.lock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -394,7 +394,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/ProtectedWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -403,7 +403,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.protected;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -418,7 +418,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -427,7 +427,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -442,7 +442,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/LockWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -451,7 +451,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.lock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -466,7 +466,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Config/ProtectedWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 49;
+				CURRENT_PROJECT_VERSION = 50;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -475,7 +475,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.27;
+				MARKETING_VERSION = 0.8.28;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.protected;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				APPLICATION_EXTENSION_API_ONLY = YES;

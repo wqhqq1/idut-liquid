@@ -180,7 +180,8 @@ private struct HomeHeader: View {
                         .railContentArea(insets)
                 }
             }
-            .padding(.top, insets.top + 4)
+            // 顶栏的柔化效果会越过安全区边界，给问候语和日期多留一点间距。
+            .padding(.top, insets.top + 16)
             .padding(.bottom, 20)
             .frame(maxWidth: isPad ? .infinity : 1100 + insets.leading + insets.trailing, alignment: .leading)
             .frame(maxWidth: .infinity)
