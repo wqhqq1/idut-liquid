@@ -65,3 +65,31 @@ extension HomeLayoutTests {
         XCTAssertEqual(DayColumns(width: 350, days: 7, fold: nil).range(5).minX, 200)
     }
 }
+
+extension HomeLayoutTests {
+    func testWeekColumnsResizeFromLandscapeToPortraitAndBack() {
+        for days in [5, 7] {
+            for width: CGFloat in [867, 669, 382, 1024, 465, 867] {
+                let grid = DayColumns(timetableWidth: width, days: days, fold: nil)
+                XCTAssertEqual(grid.range(1).minX, 0)
+                XCTAssertEqual(GridMetrics.rail + grid.range(days).maxX + DayColumns.trailingMargin,
+                               width, accuracy: 0.001)
+                for day in 1...days {
+                    XCTAssertEqual(grid.range(day).width, (width - 50) / CGFloat(days), accuracy: 0.001)
+                }
+            }
+        }
+    }
+
+    func testWeekFoldUsesTimeRailOrigin() {
+        let fold = CGRect(x: 455, y: 0, width: 40, height: 669)
+        let grid = DayColumns(timetableWidth: 867, days: 7, fold: fold)
+        for day in 1...7 {
+            let cell = grid.range(day).offsetBy(dx: GridMetrics.rail, dy: 0)
+            XCTAssertTrue(cell.maxX <= fold.minX || cell.minX >= fold.maxX)
+        }
+        let sideways = CGRect(x: 0, y: 440, width: 669, height: 40)
+        XCTAssertNil(DayColumns(timetableWidth: 669, days: 7, fold: sideways).fold)
+        XCTAssertEqual(DayColumns(timetableWidth: 0, days: 7, fold: nil).width, 0)
+    }
+}

@@ -55,3 +55,16 @@ struct DayColumns {
         return CGRect(x: CGFloat(day - 1) * column, y: 0, width: column, height: 0)
     }
 }
+
+extension DayColumns {
+    static let trailingMargin: CGFloat = 6
+
+    init(timetableWidth: CGFloat, days: Int, fold: CGRect?) {
+        let span = max(0, timetableWidth - GridMetrics.rail - Self.trailingMargin)
+        let gap = fold.flatMap { region -> CGRect? in
+            guard region.height > region.width else { return nil }
+            return region.offsetBy(dx: -GridMetrics.rail, dy: 0)
+        }
+        self.init(width: span, days: days, fold: gap)
+    }
+}

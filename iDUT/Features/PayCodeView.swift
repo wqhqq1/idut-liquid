@@ -17,7 +17,7 @@ struct PayCodeView: View {
     @State private var round = 0
     @State private var isLoading = false
     @State private var isReadingBalance = true
-    @State private var web: WebRoute?
+    @Binding var web: WebRoute?
     var isExpanded: Bool
 
     /// 半屏时出了错，码的位置缩小一点，给说明让地方。
@@ -27,7 +27,9 @@ struct PayCodeView: View {
         NavigationStack {
             ScrollView {
                 Group {
-                    if let outcome { result(outcome) } else { card }
+                    if web != nil {
+                        ContentUnavailableView("正在使用网页版", systemImage: "safari", description: Text("关闭网页后可继续使用付款码"))
+                    } else if let outcome { result(outcome) } else { card }
                 }
                 .padding(.horizontal, isExpanded ? 16 : 20)
                 .padding(.vertical, isExpanded ? 16 : 4)
@@ -49,11 +51,11 @@ struct PayCodeView: View {
                 }
             }
         }
-        .overlay(alignment: .top) { NoticeBanner() }
+        .disabled(web != nil)
+        .webNavigation($web)
         .animation(.smooth(duration: 0.3), value: isExpanded)
         .animation(.smooth(duration: 0.3), value: outcome)
         .animation(.smooth(duration: 0.3), value: problem)
-        .fullScreenCover(item: $web) { WebPageView(route: $0) }
         .task(id: Round(number: round, isActive: scenePhase == .active && web == nil)) { await run() }
         .task { await readBalance() }
         // 出示时不自动锁屏。不动系统亮度，免得打断自动亮度，白底靠 HDR 变亮。

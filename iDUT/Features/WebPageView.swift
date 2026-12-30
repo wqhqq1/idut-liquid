@@ -5,6 +5,8 @@ import WebKit
 /// 学校网页。按钮都放在顶部的液态玻璃工具栏里，底部留给网页自己，免得挡住它的按钮。
 struct WebPageView: View {
     var route: WebRoute
+    var isSingle: Bool
+    var close: () -> Void
     @Environment(AppModel.self) private var model
     /// 登录状态准备好以后才建，而且只建一次：它用的是建的那一刻的浏览环境。
     @State private var page: WebPageController?
@@ -12,13 +14,15 @@ struct WebPageView: View {
     var body: some View {
         ZStack {
             Palette.page.ignoresSafeArea()
-            WebPageBody(route: route, page: page)
+            WebPageBody(route: route, page: page, isSingle: isSingle, close: close)
         }
         .task {
             guard page == nil else { return }
             let address = await model.address(for: route)
             guard !Task.isCancelled else { return }
-            let page = WebPageController(route: route, recorder: await model.recording(for: route, at: address))
+            let recorder = await model.recording(for: route, at: address)
+            guard !Task.isCancelled else { return }
+            let page = WebPageController(route: route, recorder: recorder)
             page.renewLogin = { [model, route] web, byPassword in await model.renewLogin(of: web, for: route, byPassword: byPassword) }
             self.page = page
             page.start(address)
@@ -30,7 +34,8 @@ private struct WebPageBody: View {
     var route: WebRoute
     var page: WebPageController?
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    var isSingle: Bool
+    var close: () -> Void
     @State private var reviewsTrace = false
 
     var body: some View {
@@ -68,7 +73,8 @@ private struct WebPageBody: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("关闭", systemImage: "xmark") { dismiss() }
+                        Button(isSingle ? "返回" : "关闭网页", systemImage: isSingle ? "chevron.backward" : "xmark", action: close)
+                            .accessibilityIdentifier("closeWebPage")
                     }
                     if route.recorder != nil || model.isRecordingPages {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -76,8 +82,9 @@ private struct WebPageBody: View {
                         }
                     }
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button("后退", systemImage: "chevron.left") { page?.goBack() }.disabled(page?.canGoBack != true)
+                        if !isSingle { browserBack }
                         Menu("更多", systemImage: "ellipsis") {
+                            if isSingle { browserBack }
                             Button("刷新", systemImage: "arrow.clockwise") { page?.reload() }
                             Button("前进", systemImage: "chevron.right") { page?.goForward() }.disabled(page?.canGoForward != true)
                             Divider()
@@ -96,8 +103,8 @@ private struct WebPageBody: View {
                     }
                 }
         }
+        .accessibilityAction(.escape, close)
         .sheet(isPresented: $reviewsTrace) { TraceReview() }
-        .overlay(alignment: .top) { NoticeBanner() }
         .onDisappear {
             guard let page else { return }
             page.close()
@@ -106,6 +113,11 @@ private struct WebPageBody: View {
         .onChange(of: page?.notice) { _, notice in
             if let notice { model.notice = notice; page?.notice = nil }
         }
+    }
+
+    private var browserBack: some View {
+        Button("网页后退", systemImage: "chevron.left") { page?.goBack() }
+            .disabled(page?.canGoBack != true)
     }
 
     private func startRecording() async {

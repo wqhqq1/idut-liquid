@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
@@ -8,9 +9,16 @@ struct HomeView: View {
         @Bindable var bindable = model
         NavigationStack(path: $bindable.homePath) {
             GeometryReader { proxy in
-                page(topInset: proxy.safeAreaInsets.top)
+                // iPad 保留系统侧栏的布局边界，让 SwiftUI 自己延伸横向滚动内容。
+                // Duo 的状态栏在屏幕侧边，仍需为它单独留出操作区。
+                let isPad = UIDevice.current.userInterfaceIdiom == .pad
+                let insets = proxy.safeAreaInsets
+                let margins = isPad ? EdgeInsets(top: insets.top, leading: 0, bottom: 0, trailing: 0) : insets
+                page(insets: margins, width: proxy.size.width, isPad: isPad)
+                    .ignoresSafeArea(.container, edges: isPad ? .top : [.top, .horizontal])
             }
             .navigationTitle("首页")
+            .toolbarBackground(.hidden, for: .navigationBar)
             .softTopEdge()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
@@ -49,21 +57,23 @@ struct HomeView: View {
         }
     }
 
-    private func page(topInset: CGFloat) -> some View {
+    private func page(insets: EdgeInsets, width: CGFloat, isPad: Bool) -> some View {
         TimelineView(.everyMinute) { context in
             let now = AppClock.adjust(context.date)
             ScrollView {
                 VStack(spacing: 0) {
-                    HomeHeader(now: now, topInset: topInset)
+                    HomeHeader(now: now, insets: insets, width: width, isPad: isPad)
                     content(now: now)
                         .padding(.horizontal, 16)
                         .padding(.top, 20)
                         .padding(.bottom, 24)
                         .frame(maxWidth: 1100)
+                        .padding(.leading, insets.leading)
+                        .padding(.trailing, insets.trailing)
                 }
             }
             .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
-            .ignoresSafeArea(edges: .top)
+            .contentMargins(.top, 0, for: .scrollContent)
             .background(Palette.page)
             .refreshable { await model.pullToRefresh { await $0.refreshAll() } }
         }
@@ -127,15 +137,26 @@ struct HomeView: View {
 
 private struct HomeHeader: View {
     var now: Date
-    /// 状态栏和导航栏的高度，海面从它们下面开始铺。
-    var topInset: CGFloat
+    var insets: EdgeInsets
+    var width: CGFloat
+    var isPad: Bool
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
 
     var body: some View {
+        if isPad {
+            header
+        } else {
+            header.sideRails(insets).clipped()
+        }
+    }
+
+    private var header: some View {
         ZStack(alignment: .bottomLeading) {
             HomeSky()
+                .backgroundExtensionEffect(isEnabled: isPad)
+                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(greeting)
@@ -145,20 +166,30 @@ private struct HomeHeader: View {
                     Text(dateLine).font(.headline.weight(.medium)).opacity(0.92).minimumScaleFactor(0.75)
                 }
                 .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                .padding(.trailing, 92)
+                .padding(.leading, sideMargin + insets.leading)
+                .padding(.trailing, sideMargin + 92 + insets.trailing)
                 .foregroundStyle(.white)
                 Spacer(minLength: 12)
-                actions
+                if isPad {
+                    actions
+                } else {
+                    actions
+                        .safeAreaPadding(.leading, 20 + insets.leading)
+                        .safeAreaPadding(.trailing, 20 + insets.trailing)
+                        .scrollClipDisabled()
+                        .railContentArea(insets)
+                }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, topInset + 4)
+            .padding(.top, insets.top + 4)
             .padding(.bottom, 20)
-            .frame(maxWidth: 1100, alignment: .leading)
+            .frame(maxWidth: isPad ? .infinity : 1100 + insets.leading + insets.trailing, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .frame(height: min(height, 380) + topInset)
-        .clipped()
+        .frame(height: min(height, 380) + insets.top)
     }
+
+    // 宽屏上只收进首尾内容，滚动视图本身始终贴着两侧。
+    private var sideMargin: CGFloat { isPad ? 20 + max(0, (width - 1100) / 2) : 20 }
 
     private var greeting: String { "\(DayPhase.greeting(now))，\(model.name)" }
 
@@ -188,6 +219,11 @@ private struct HomeHeader: View {
             HStack(spacing: 10) {
                 ForEach(model.actions(in: .home)) { action in
                     chip(action).contextMenu {
+                        #if DEBUG
+                        if model.mode == .demo {
+                            Button("预览网页分栏", systemImage: "rectangle.split.2x1") { model.web = .expiredLogin }
+                        }
+                        #endif
                         Button("编辑快捷按钮", systemImage: "slider.horizontal.3") { model.homePath.append(.homeActions) }
                         Button("移出首页", systemImage: "minus.circle", role: .destructive) { withAnimation { model.toggle(action, in: .home) } }
                     }
@@ -200,9 +236,9 @@ private struct HomeHeader: View {
             .tint(Color.primary)
             .controlSize(.large)
             .padding(.vertical, 6)
+            .padding(.horizontal, isPad ? sideMargin : 0)
         }
         .scrollIndicators(.hidden)
-        .scrollClipDisabled()
     }
 }
 

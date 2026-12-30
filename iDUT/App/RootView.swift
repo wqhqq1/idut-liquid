@@ -17,10 +17,9 @@ struct RootView: View {
         }
         .environment(\.chartCycle, replay.cycle)
         .animation(.smooth(duration: 0.35), value: model.mode)
-        .overlay(alignment: .top) { NoticeBanner() }
+        .webNavigation($bindable.web)
         .sheet(isPresented: $bindable.isSigningIn) { SignInView() }
         .sheet(item: $bindable.sheet) { SheetPage(sheet: $0, fullHeight: sheetSize.fullHeight) }
-        .fullScreenCover(item: $bindable.web) { route in WebPageView(route: route) }
         .task { await model.start() }
         .onOpenURL { model.follow($0) }
         .onChange(of: QuickActionRelay.shared.pending, initial: true) { _, id in

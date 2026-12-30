@@ -6,7 +6,6 @@ struct TimetableView: View {
     @AppStorage(Preference.timetableAsList) private var prefersList = false
     @AppStorage(Preference.showWeekend) private var showWeekend = false
     @State private var week: Int?
-    @State private var fold: CGRect?
     @State private var selected: CourseMeeting?
     @State private var editing: OwnCourse?
 
@@ -49,14 +48,16 @@ struct TimetableView: View {
             if asList {
                 WeekList(table: table, week: shown, now: now, select: { selected = $0 })
             } else {
-                WeekPager(table: table, days: days, fold: fold, week: $week, initial: shown, select: { selected = $0 })
-                    .onGeometryChange(for: CGRect?.self) { proxy in
-                        guard let region = proxy.activeFold, region.height > region.width else { return nil }
-                        return CGRect(x: region.minX - GridMetrics.rail, y: 0, width: region.width, height: 0)
-                    } action: { fold = $0 }
-                    .safeAreaBar(edge: .top, spacing: 0) {
-                        WeekdayHeader(table: table, week: shown, days: days, fold: fold, now: now)
-                    }
+                GeometryReader { proxy in
+                    // 同一帧内算出日期、课程和时间线的共同列宽，避免横屏的旧宽度撑开竖屏。
+                    let columns = DayColumns(timetableWidth: proxy.size.width, days: days, fold: proxy.activeFold)
+                    WeekPager(table: table, columns: columns, insets: proxy.safeAreaInsets,
+                              week: $week, initial: shown, select: { selected = $0 })
+                        .ignoresSafeArea(.container, edges: .horizontal)
+                        .safeAreaBar(edge: .top, spacing: 0) {
+                            WeekdayHeader(table: table, week: shown, columns: columns, now: now)
+                        }
+                }
             }
         }
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
@@ -127,13 +128,21 @@ struct TimetableView: View {
 
 private struct WeekPager: View {
     var table: Timetable
-    var days: Int
-    var fold: CGRect?
+    var columns: DayColumns
+    var insets: EdgeInsets
     @Binding var week: Int?
     var initial: Int
     var select: (CourseMeeting) -> Void
 
     @ScaledMetric(relativeTo: .caption) private var unit: CGFloat = 62
+
+    // 转屏后旧的横向偏移仍可能包含上一块屏幕的侧栏宽度。
+    // 只重新定位横向分页，当前周保存在父视图，垂直滚动不受影响。
+    private struct Viewport: Hashable {
+        var width: CGFloat
+        var leading: CGFloat
+        var trailing: CGFloat
+    }
 
     /// 第一次显示就停在 `initial` 这一周，不用等出现后再滚过去。
     private var position: Binding<Int?> {
@@ -143,26 +152,33 @@ private struct WeekPager: View {
     var body: some View {
         let metrics = GridMetrics(slots: table.slots, unit: unit)
         ScrollView(.vertical) {
-            HStack(alignment: .top, spacing: 0) {
-                TimeRail(metrics: metrics)
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 0) {
-                        ForEach(1...table.weekCount, id: \.self) { number in
-                            WeekGrid(table: table, week: number, days: days, fold: fold, metrics: metrics, select: select)
-                                .containerRelativeFrame(.horizontal)
-                                .id(number)
-                        }
+            // 让翻周动画延伸到两侧。每周的实际列宽仍和安全区里的星期标题一致。
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 0) {
+                    ForEach(1...table.weekCount, id: \.self) { number in
+                        WeekGrid(table: table, week: number, columns: columns, metrics: metrics, select: select)
+                            .padding(.trailing, DayColumns.trailingMargin)
+                            .id(number)
                     }
-                    .scrollTargetLayout()
                 }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: position)
-                .scrollIndicators(.hidden)
-                .frame(height: metrics.total)
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+            .scrollPosition(id: position, anchor: .leading)
+            .scrollIndicators(.hidden)
+            .safeAreaPadding(.leading, insets.leading + GridMetrics.rail)
+            .safeAreaPadding(.trailing, insets.trailing)
+            .frame(height: metrics.total)
+            .railContentArea(insets)
+            .id(Viewport(width: columns.width, leading: insets.leading, trailing: insets.trailing))
+            .overlay(alignment: .leading) {
+                TimeRail(metrics: metrics)
+                    .background(Palette.page)
+                    .padding(.leading, insets.leading)
             }
             .padding(.vertical, 8)
-            .padding(.trailing, 6)
         }
+        .sideRails(insets)
     }
 }
 
@@ -192,38 +208,35 @@ private struct TimeRail: View {
 private struct WeekGrid: View {
     var table: Timetable
     var week: Int
-    var days: Int
-    var fold: CGRect?
+    var columns: DayColumns
     var metrics: GridMetrics
     var select: (CourseMeeting) -> Void
 
     var body: some View {
-        GeometryReader { proxy in
-            let columns = DayColumns(width: proxy.size.width, days: days, fold: fold)
-            ZStack(alignment: .topLeading) {
-                ForEach(metrics.slots, id: \.index) { slot in
-                    Rectangle()
-                        .fill(Color(uiColor: .separator).opacity(0.35))
-                        .frame(height: 0.5)
-                        .offset(y: metrics.top(slot.index))
-                }
-                // 线画在课程下面，圆点画在上面，这样不会划掉课程里的字。
-                NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics)
-                ForEach(table.lanes(inWeek: week).filter { $0.meeting.weekday <= days }) { lane in
-                    let meeting = lane.meeting
-                    let column = columns.range(meeting.weekday)
-                    let width = max(1, (column.width - 4) / CGFloat(lane.count))
-                    Button { select(meeting) } label: {
-                        CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: width > 88)
-                    }
-                    .buttonStyle(PressScale())
-                    .frame(width: lane.count > 1 ? width - 1 : width, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
-                    .offset(x: column.minX + 2 + CGFloat(lane.index) * width, y: metrics.top(meeting.startUnit) + 2)
-                }
-                NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics, onlyDot: true)
+        let days = columns.days
+        ZStack(alignment: .topLeading) {
+            ForEach(metrics.slots, id: \.index) { slot in
+                Rectangle()
+                    .fill(Color(uiColor: .separator).opacity(0.35))
+                    .frame(height: 0.5)
+                    .offset(y: metrics.top(slot.index))
             }
+            // 线画在课程下面，圆点画在上面，这样不会划掉课程里的字。
+            NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics)
+            ForEach(table.lanes(inWeek: week).filter { $0.meeting.weekday <= days }) { lane in
+                let meeting = lane.meeting
+                let column = columns.range(meeting.weekday)
+                let width = max(1, (column.width - 4) / CGFloat(lane.count))
+                Button { select(meeting) } label: {
+                    CourseBlock(meeting: meeting, tint: table.tint(for: meeting.name), roomy: width > 88)
+                }
+                .buttonStyle(PressScale())
+                .frame(width: lane.count > 1 ? width - 1 : width, height: metrics.height(from: meeting.startUnit, to: meeting.endUnit) - 4)
+                .offset(x: column.minX + 2 + CGFloat(lane.index) * width, y: metrics.top(meeting.startUnit) + 2)
+            }
+            NowLine(table: table, week: week, days: days, columns: columns, metrics: metrics, onlyDot: true)
         }
-        .frame(height: metrics.total)
+        .frame(width: columns.width, height: metrics.total, alignment: .topLeading)
     }
 }
 
@@ -290,16 +303,13 @@ private struct NowLine: View {
 private struct WeekdayHeader: View {
     var table: Timetable
     var week: Int
-    var days: Int
-    var fold: CGRect?
+    var columns: DayColumns
     var now: Date
-    @State private var width: CGFloat = 0
 
     var body: some View {
-        let columns = DayColumns(width: width - GridMetrics.rail, days: days, fold: fold)
         HStack(spacing: 0) {
             Color.clear.frame(width: GridMetrics.rail, height: 1)
-            ForEach(1...days, id: \.self) { weekday in
+            ForEach(1...columns.days, id: \.self) { weekday in
                 let column = columns.range(weekday)
                 let gap = weekday > 1 ? column.minX - columns.range(weekday - 1).maxX : 0
                 let date = table.date(week: week, weekday: weekday)
@@ -314,14 +324,13 @@ private struct WeekdayHeader: View {
                             .background(isToday ? AnyShapeStyle(Color(red: 0.043, green: 0.373, blue: 0.745)) : AnyShapeStyle(.clear), in: .circle)
                     }
                 }
-                .frame(width: width > GridMetrics.rail ? column.width : nil)
+                .frame(width: column.width)
                 .padding(.leading, max(0, gap))
                 .accessibilityElement(children: .combine)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-        .padding(.trailing, 6)
+        .padding(.trailing, DayColumns.trailingMargin)
         .padding(.bottom, 6)
     }
 }

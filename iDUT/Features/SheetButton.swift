@@ -57,6 +57,7 @@ private struct PaymentHalf: CustomPresentationDetent {
 struct SheetPage: View {
     var sheet: AppSheet
     var fullHeight: Bool
+    @State private var web: WebRoute?
     @State private var expanded = UserDefaults.standard.bool(forKey: Preference.startExpanded)
 
     private var detent: Binding<PresentationDetent> {
@@ -67,12 +68,26 @@ struct SheetPage: View {
     var body: some View {
         Group {
             switch sheet {
-            case .payCode: PayCodeView(isExpanded: fullHeight || expanded)
-            case .recharge: RechargeView(kind: .card, detent: detent)
-            case .network: RechargeView(kind: .network, detent: detent)
-            case .electricity: RechargeView(kind: .electricity, detent: detent)
+            case .payCode: PayCodeView(web: $web, isExpanded: fullHeight || expanded)
+            case .recharge: RechargeView(kind: .card, detent: detent, web: $web)
+            case .network: RechargeView(kind: .network, detent: detent, web: $web)
+            case .electricity: RechargeView(kind: .electricity, detent: detent, web: $web)
             }
         }
+        .presentationSizing(PaymentSizing(showsWeb: web != nil))
+        .interactiveDismissDisabled(web != nil)
+        .onChange(of: web) { if web != nil { expanded = true } }
         .presentationDetents(fullHeight ? [.large] : [.custom(PaymentHalf.self), .large], selection: detent)
+    }
+}
+
+/// iPad 默认表单通常只够一栏。打开网页时向系统申请双栏宽度，实际分栏仍以窗口为准。
+private struct PaymentSizing: PresentationSizing {
+    var showsWeb: Bool
+
+    func proposedSize(for root: PresentationSizingRoot, context: PresentationSizingContext) -> ProposedViewSize {
+        var size = AutomaticPresentationSizing.automatic.proposedSize(for: root, context: context)
+        if showsWeb { size.width = max(size.width ?? 0, 820) }
+        return size
     }
 }

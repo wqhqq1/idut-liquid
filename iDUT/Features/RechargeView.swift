@@ -26,11 +26,12 @@ struct RechargeView: View {
     @State private var asksCampus: Bool?
     /// 去过付款应用了，回来就该查结果。
     @State private var hasLeft = false
-    @State private var web: WebRoute?
+    @Binding private var web: WebRoute?
     @Binding private var detent: PresentationDetent
     @FocusState private var isTyping: Bool
 
-    init(kind: RechargeKind, detent: Binding<PresentationDetent>) {
+    init(kind: RechargeKind, detent: Binding<PresentationDetent>, web: Binding<WebRoute?>) {
+        _web = web
         _detent = detent
         self.kind = kind
         _way = AppStorage(wrappedValue: kind == .card ? PayWay.wechat : .campusCard, Self.wayKey(kind))
@@ -110,11 +111,12 @@ struct RechargeView: View {
                 }
             }
         }
-        .overlay(alignment: .top) { NoticeBanner() }
+        .disabled(web != nil)
+        .webNavigation($web)
         .animation(.smooth(duration: 0.3), value: step)
         .animation(.smooth(duration: 0.3), value: isExpanded)
         .task { await load() }
-        .fullScreenCover(item: $web, onDismiss: afterWeb) { WebPageView(route: $0) }
+        .onChange(of: web) { if web == nil { afterWeb() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { hasLeft = true }
             // 离开的时候可能已经到了开放时间。

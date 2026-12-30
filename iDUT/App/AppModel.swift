@@ -248,6 +248,7 @@ final class AppModel {
     }
 
     func signOut() async {
+        web = nil
         if mode == .signedIn {
             await client.signOut()
             cache.clear()
@@ -1532,6 +1533,10 @@ final class AppModel {
 
     /// 网页关闭后调用：网页里新产生的登录状态给原生请求接着用。
     func finishWeb(_ web: WKWebView) async {
-        await client.absorb(await WebSession.pull(from: web))
+        // 并排浏览时可以从主栏退出账号，旧页不能把登录状态写回新会话。
+        guard web.configuration.websiteDataStore === WebSession.store else { return }
+        let cookies = await WebSession.pull(from: web)
+        guard web.configuration.websiteDataStore === WebSession.store else { return }
+        await client.absorb(cookies)
     }
 }
