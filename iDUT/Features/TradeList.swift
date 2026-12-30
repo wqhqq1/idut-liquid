@@ -110,6 +110,7 @@ struct TradeFilter: View {
                 .opacity(isOpen ? 1 : 0)
                 .allowsHitTesting(isOpen)
                 .accessibilityHidden(!isOpen)
+                .padding(.bottom, 2)
             Button { isOpen = true } label: {
                 Label("筛选", systemImage: "line.3.horizontal.decrease")
                     .font(.body.weight(.medium))

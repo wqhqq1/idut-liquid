@@ -2,10 +2,14 @@ import SwiftUI
 import UIKit
 
 extension View {
-    func sideRails(_ insets: EdgeInsets) -> some View {
+    func sideRails(_ insets: EdgeInsets, extendingTopBy topExtension: CGFloat = 0) -> some View {
         self
-            .overlay(alignment: .trailing) { railBackground(width: insets.trailing, trailing: true) }
-            .overlay(alignment: .leading) { railBackground(width: insets.leading, trailing: false) }
+            .overlay(alignment: .trailing) {
+                railBackground(width: insets.trailing, trailing: true, topExtension: topExtension)
+            }
+            .overlay(alignment: .leading) {
+                railBackground(width: insets.leading, trailing: false, topExtension: topExtension)
+            }
     }
 
     func railContentArea(_ insets: EdgeInsets) -> some View {
@@ -14,7 +18,7 @@ extension View {
 
     // 侧栏位于滚动内容上方、系统工具栏下方。渐隐只影响绘制，整条侧栏都参与命中测试。
     @ViewBuilder
-    private func railBackground(width: CGFloat, trailing: Bool) -> some View {
+    private func railBackground(width: CGFloat, trailing: Bool, topExtension: CGFloat) -> some View {
         if width > 0 {
             Rectangle()
                 .fill(.ultraThinMaterial)
@@ -26,6 +30,9 @@ extension View {
                         .init(color: .black, location: 1)
                     ], startPoint: trailing ? .leading : .trailing, endPoint: trailing ? .trailing : .leading)
                 }
+                // 只有模糊和渐变随背景延伸，触控拦截仍限于原来的内容区域。
+                .padding(.top, -topExtension)
+                .allowsHitTesting(false)
                 .overlay { RailTouchShield() }
                 .accessibilityHidden(true)
         }

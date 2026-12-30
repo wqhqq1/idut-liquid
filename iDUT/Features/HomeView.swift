@@ -159,7 +159,7 @@ private struct HomeHeader: View {
         if isPad {
             header
         } else {
-            header.sideRails(insets)
+            header.sideRails(insets, extendingTopBy: insets.top)
         }
     }
 

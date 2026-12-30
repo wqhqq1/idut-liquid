@@ -13,39 +13,127 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		1D0000000000000000000081 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 1D0000000000000000000050 /* Project object */; proxyType = 1; remoteGlobalIDString = 1D0000000000000000000041; remoteInfo = iDUTWidgets; };
-		1D0000000000000000000091 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 1D0000000000000000000050 /* Project object */; proxyType = 1; remoteGlobalIDString = 1D0000000000000000000042; remoteInfo = iDUTLockWidgets; };
-		1D00000000000000000000A1 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 1D0000000000000000000050 /* Project object */; proxyType = 1; remoteGlobalIDString = 1D0000000000000000000043; remoteInfo = iDUTProtectedWidgets; };
-		1D00000000000000000000B1 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 1D0000000000000000000050 /* Project object */; proxyType = 1; remoteGlobalIDString = 1D0000000000000000000040; remoteInfo = iDUT; };
+		1D0000000000000000000081 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1D0000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D0000000000000000000041;
+			remoteInfo = iDUTWidgets;
+		};
+		1D0000000000000000000091 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1D0000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D0000000000000000000042;
+			remoteInfo = iDUTLockWidgets;
+		};
+		1D00000000000000000000A1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1D0000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D0000000000000000000043;
+			remoteInfo = iDUTProtectedWidgets;
+		};
+		1D00000000000000000000B1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1D0000000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1D0000000000000000000040;
+			remoteInfo = iDUT;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		1D0000000000000000000082 /* Embed Foundation Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (1D0000000000000000000080 /* iDUTWidgets.appex in Embed Foundation Extensions */, 1D0000000000000000000090 /* iDUTLockWidgets.appex in Embed Foundation Extensions */, 1D00000000000000000000A0 /* iDUTProtectedWidgets.appex in Embed Foundation Extensions */, ); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		1D0000000000000000000082 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1D0000000000000000000080 /* iDUTWidgets.appex in Embed Foundation Extensions */,
+				1D0000000000000000000090 /* iDUTLockWidgets.appex in Embed Foundation Extensions */,
+				1D00000000000000000000A0 /* iDUTProtectedWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		1D0000000000000000000010 /* iDUT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iDUT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D0000000000000000000011 /* iDUTWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = iDUTWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D0000000000000000000012 /* iDUTLockWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = iDUTLockWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D0000000000000000000013 /* iDUTProtectedWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = iDUTProtectedWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		1D0000000000000000000010 /* iDUT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iDUT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1D0000000000000000000014 /* DuoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DuoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		1D0000000000000000000020 /* iDUT */ = {isa = PBXFileSystemSynchronizedRootGroup; path = iDUT; sourceTree = "<group>"; };
-		1D0000000000000000000021 /* Config */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Config; sourceTree = "<group>"; };
-		1D0000000000000000000022 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
-		1D0000000000000000000023 /* Widgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widgets; sourceTree = "<group>"; };
-		1D0000000000000000000024 /* LockWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LockWidgets; sourceTree = "<group>"; };
-		1D0000000000000000000025 /* ProtectedWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = ProtectedWidgets; sourceTree = "<group>"; };
-		1D0000000000000000000026 /* DuoTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DuoTests; sourceTree = "<group>"; };
+		1D0000000000000000000020 /* iDUT */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iDUT;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000021 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000022 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000023 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000024 /* LockWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LockWidgets;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000025 /* ProtectedWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ProtectedWidgets;
+			sourceTree = "<group>";
+		};
+		1D0000000000000000000026 /* DuoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DuoTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		1D0000000000000000000031 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000034 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000037 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D000000000000000000003A /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		1D0000000000000000000031 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000034 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000037 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D000000000000000000003A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -168,11 +256,18 @@
 		};
 		1D0000000000000000000044 /* DuoTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 1D0000000000000000000065 /* DuoTests */;
-			buildPhases = (1D000000000000000000003C /* Sources */, );
-			buildRules = ();
-			dependencies = (1D00000000000000000000B2 /* PBXTargetDependency */, );
-			fileSystemSynchronizedGroups = (1D0000000000000000000026 /* DuoTests */, );
+			buildConfigurationList = 1D0000000000000000000065 /* Build configuration list for PBXNativeTarget "DuoTests" */;
+			buildPhases = (
+				1D000000000000000000003C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1D00000000000000000000B2 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				1D0000000000000000000026 /* DuoTests */,
+			);
 			name = DuoTests;
 			productName = DuoTests;
 			productReference = 1D0000000000000000000014 /* DuoTests.xctest */;
@@ -212,25 +307,95 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		1D0000000000000000000032 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000035 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000038 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D000000000000000000003B /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		1D0000000000000000000032 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000035 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000038 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D000000000000000000003B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		1D0000000000000000000030 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000033 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000036 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D0000000000000000000039 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		1D000000000000000000003C /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		1D0000000000000000000030 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000033 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000036 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D0000000000000000000039 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D000000000000000000003C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		1D0000000000000000000083 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 1D0000000000000000000041 /* iDUTWidgets */; targetProxy = 1D0000000000000000000081 /* PBXContainerItemProxy */; };
-		1D0000000000000000000093 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 1D0000000000000000000042 /* iDUTLockWidgets */; targetProxy = 1D0000000000000000000091 /* PBXContainerItemProxy */; };
-		1D00000000000000000000A3 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 1D0000000000000000000043 /* iDUTProtectedWidgets */; targetProxy = 1D00000000000000000000A1 /* PBXContainerItemProxy */; };
-		1D00000000000000000000B2 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 1D0000000000000000000040 /* iDUT */; targetProxy = 1D00000000000000000000B1 /* PBXContainerItemProxy */; };
+		1D0000000000000000000083 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1D0000000000000000000041 /* iDUTWidgets */;
+			targetProxy = 1D0000000000000000000081 /* PBXContainerItemProxy */;
+		};
+		1D0000000000000000000093 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1D0000000000000000000042 /* iDUTLockWidgets */;
+			targetProxy = 1D0000000000000000000091 /* PBXContainerItemProxy */;
+		};
+		1D00000000000000000000A3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1D0000000000000000000043 /* iDUTProtectedWidgets */;
+			targetProxy = 1D00000000000000000000A1 /* PBXContainerItemProxy */;
+		};
+		1D00000000000000000000B2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1D0000000000000000000040 /* iDUT */;
+			targetProxy = 1D00000000000000000000B1 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -275,8 +440,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -295,9 +462,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) LEGACY_SDK";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.0*]" = "$(inherited) LEGACY_SDK";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -311,8 +479,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -331,9 +501,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*26.*]" = "$(inherited) LEGACY_SDK";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphone*27.0*]" = "$(inherited) LEGACY_SDK";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -344,9 +515,11 @@
 		1D0000000000000000000074 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -355,58 +528,9 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		1D0000000000000000000076 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/LockWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.8.30;
-				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.lock;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				SKIP_INSTALL = YES;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
-		1D0000000000000000000078 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/ProtectedWidgets.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/Widgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = 0.8.30;
-				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.protected;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				APPLICATION_EXTENSION_API_ONLY = YES;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -416,9 +540,11 @@
 		1D0000000000000000000075 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Config/Widgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -427,22 +553,48 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				APPLICATION_EXTENSION_API_ONLY = YES;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		1D0000000000000000000076 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/LockWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.31;
+				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.lock;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		1D0000000000000000000077 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Config/LockWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -451,22 +603,23 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.lock;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				APPLICATION_EXTENSION_API_ONLY = YES;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
-		1D0000000000000000000079 /* Release */ = {
+		1D0000000000000000000078 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Config/ProtectedWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 52;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/Widgets-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
@@ -475,10 +628,34 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.8.30;
+				MARKETING_VERSION = 0.8.31;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.protected;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1D0000000000000000000079 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/ProtectedWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 53;
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "i大工";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.31;
+				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.protected;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -488,6 +665,7 @@
 		1D000000000000000000007A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.DuoTests;
@@ -500,6 +678,7 @@
 		1D000000000000000000007B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				DEVELOPMENT_TEAM = 4LR3WUU8Y4;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
 				PRODUCT_BUNDLE_IDENTIFIER = local.idut.liquid.DuoTests;
@@ -557,9 +736,12 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1D0000000000000000000065 /* DuoTests */ = {
+		1D0000000000000000000065 /* Build configuration list for PBXNativeTarget "DuoTests" */ = {
 			isa = XCConfigurationList;
-			buildConfigurations = (1D000000000000000000007A /* Debug */, 1D000000000000000000007B /* Release */, );
+			buildConfigurations = (
+				1D000000000000000000007A /* Debug */,
+				1D000000000000000000007B /* Release */,
+			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
