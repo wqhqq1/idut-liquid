@@ -74,6 +74,16 @@ final class OwnCourseTests: XCTestCase {
         XCTAssertEqual(IslandName.fontSize(["下课了"]), 12); XCTAssertEqual(IslandName.fontSize([""]), 12)
     }
 
+    func testNarrowIslandUsesThreeCharactersPerLine() {
+        let trial = IslandName.lines("灵动岛测试", words: [0, 2, 3], limitedWidth: true)
+        XCTAssertEqual(trial, "灵动岛\n测试")
+        XCTAssertEqual(IslandName.fontSize(trial.components(separatedBy: "\n"), limitedWidth: true), 9)
+        XCTAssertEqual(IslandName.fontSize(["下课了"], limitedWidth: true), 9)
+        XCTAssertEqual(IslandName.fontSize(["体育"], limitedWidth: true), 12)
+        XCTAssertEqual(IslandName.lines("计算机基础课", words: [0, 3, 5], limitedWidth: true), "计算机\n基础课")
+        XCTAssertEqual(IslandName.lines("计算机网络实验", limitedWidth: true), "计算机\n网络…")
+    }
+
     func testClassAlerts() {
         // 周三：1-2 节 8:00–9:35，3-4 节 10:05–11:40，5 节 13:30–14:15，6 节 14:20–15:05。周四没课，周五 1 节。
         let all = table([meeting("甲", 3, 1, 2), meeting("乙", 3, 3, 4), meeting("丙", 3, 5, 5), meeting("丁", 3, 6, 6), meeting("戊", 5, 1, 1)])

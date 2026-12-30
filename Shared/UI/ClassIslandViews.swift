@@ -29,20 +29,34 @@ struct ClassCountdown: View {
     }
 }
 
+private extension EnvironmentValues {
+    var classIslandHasLimitedWidth: Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { return isDynamicIslandLimitedInWidth }
+        #endif
+        return false
+    }
+}
+
 /// 灵动岛收起时的课名，排成两行，圆环那侧才不会被撑宽。
 struct ClassIslandName: View {
     var name: String
+    @Environment(\.classIslandHasLimitedWidth) private var limitedWidth
 
     var body: some View {
-        let lines = IslandName.lines(name, words: words).components(separatedBy: "\n")
-        // 系统给的高度只够一行，写成一段会被截掉，所以分成两段，按内容自己的大小排。
-        VStack(alignment: .leading, spacing: -1) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { Text($0.element) }
+        let lines = IslandName.lines(name, words: words, limitedWidth: limitedWidth).components(separatedBy: "\n")
+        let size = IslandName.fontSize(lines, limitedWidth: limitedWidth)
+        VStack(alignment: limitedWidth ? .center : .leading, spacing: -1) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { line in
+                Text(line.element).lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
-        // 岛的两头是圆的，两行时往里让一点，角上的笔画才不会被切掉。
-        .padding(.leading, lines.count > 1 ? 4 : 0)
-        .font(.system(size: IslandName.fontSize(lines), weight: .semibold))
-        .fixedSize()
+        .font(.system(size: size, weight: .semibold))
+        // 保留两行的高度。Duo 竖向灵动岛按系统给出的宽度收窄，两侧对称留白。
+        .fixedSize(horizontal: !limitedWidth, vertical: true)
+        .frame(maxWidth: limitedWidth ? IslandName.narrowTextWidth : nil)
+        .padding(.horizontal, limitedWidth ? 2 : 0)
+        .padding(.leading, !limitedWidth && lines.count > 1 ? 4 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
     }
