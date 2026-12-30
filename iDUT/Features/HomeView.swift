@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct HomeView: View {
+    @State private var atTop = true
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -9,13 +10,13 @@ struct HomeView: View {
         @Bindable var bindable = model
         NavigationStack(path: $bindable.homePath) {
             GeometryReader { proxy in
-                // iPad 保留系统侧栏的布局边界，让 SwiftUI 自己延伸横向滚动内容。
-                // Duo 的状态栏在屏幕侧边，仍需为它单独留出操作区。
+                // 顶部由系统为 ScrollView 留出导航栏和状态栏的安全区。
+                // 只有 Duo 的侧边栏需要横向延伸和单独的触控保护。
                 let isPad = UIDevice.current.userInterfaceIdiom == .pad
                 let insets = proxy.safeAreaInsets
                 let margins = isPad ? EdgeInsets(top: insets.top, leading: 0, bottom: 0, trailing: 0) : insets
                 page(insets: margins, width: proxy.size.width, isPad: isPad)
-                    .ignoresSafeArea(.container, edges: isPad ? .top : [.top, .horizontal])
+                    .ignoresSafeArea(.container, edges: isPad ? [] : .horizontal)
             }
             .navigationTitle("首页")
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -73,7 +74,13 @@ struct HomeView: View {
                 }
             }
             .defaultScrollAnchor(UserDefaults.standard.bool(forKey: Preference.startAtBottom) ? .bottom : nil)
-            .contentMargins(.top, 0, for: .scrollContent)
+            .scrollEdgeEffectHidden(atTop, for: .top)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                // 内容起点要包括系统 inset，下拉刷新时也保持清晰。
+                geometry.contentOffset.y + geometry.contentInsets.top <= 0.5
+            } action: { _, isAtTop in
+                atTop = isAtTop
+            }
             .background(Palette.page)
             .refreshable { await model.pullToRefresh { await $0.refreshAll() } }
         }
@@ -148,45 +155,46 @@ private struct HomeHeader: View {
         if isPad {
             header
         } else {
-            header.sideRails(insets).clipped()
+            header.sideRails(insets)
         }
     }
 
     private var header: some View {
-        ZStack(alignment: .bottomLeading) {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(greeting)
+                    .font(.largeTitle.weight(.bold))
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Text(dateLine).font(.headline.weight(.medium)).opacity(0.92).minimumScaleFactor(0.75)
+            }
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .padding(.leading, sideMargin + insets.leading)
+            .padding(.trailing, sideMargin + 92 + insets.trailing)
+            .foregroundStyle(.white)
+            Spacer(minLength: 12)
+            if isPad {
+                actions
+            } else {
+                actions
+                    .safeAreaPadding(.leading, 20 + insets.leading)
+                    .safeAreaPadding(.trailing, 20 + insets.trailing)
+                    .scrollClipDisabled()
+                    .railContentArea(insets)
+            }
+        }
+        .padding(.top)
+        .padding(.bottom, 20)
+        .frame(maxWidth: isPad ? .infinity : 1100 + insets.leading + insets.trailing, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .frame(height: min(height, 380))
+        .background {
+            // 只向上延展画布，不改文字和按钮的布局边界。
             HomeSky()
                 .backgroundExtensionEffect(isEnabled: isPad)
+                .padding(.top, -insets.top)
                 .allowsHitTesting(false)
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(greeting)
-                        .font(.largeTitle.weight(.bold))
-                        .minimumScaleFactor(0.7)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(dateLine).font(.headline.weight(.medium)).opacity(0.92).minimumScaleFactor(0.75)
-                }
-                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                .padding(.leading, sideMargin + insets.leading)
-                .padding(.trailing, sideMargin + 92 + insets.trailing)
-                .foregroundStyle(.white)
-                Spacer(minLength: 12)
-                if isPad {
-                    actions
-                } else {
-                    actions
-                        .safeAreaPadding(.leading, 20 + insets.leading)
-                        .safeAreaPadding(.trailing, 20 + insets.trailing)
-                        .scrollClipDisabled()
-                        .railContentArea(insets)
-                }
-            }
-            // 顶栏的柔化效果会越过安全区边界，给问候语和日期多留一点间距。
-            .padding(.top, insets.top + 16)
-            .padding(.bottom, 20)
-            .frame(maxWidth: isPad ? .infinity : 1100 + insets.leading + insets.trailing, alignment: .leading)
-            .frame(maxWidth: .infinity)
         }
-        .frame(height: min(height, 380) + insets.top)
     }
 
     // 宽屏上只收进首尾内容，滚动视图本身始终贴着两侧。
