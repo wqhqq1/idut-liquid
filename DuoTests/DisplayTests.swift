@@ -66,15 +66,20 @@ final class DisplayTests: XCTestCase {
         let app = XCUIApplication()
         let demo = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-demo", "YES", "-demoNow", "2026-12-22T09:20"]
 
+        // 系统切换显示器后，XCTest 的取屏对象可能仍绑定上次启动时的屏幕。
+        // 连续开合用当前应用和控件做断言，内屏图片另从内屏启动后截取。
+        func settle(_ name: String) {
+            RunLoop.current.run(until: Date().addingTimeInterval(5))
+            XCTAssertEqual(app.state, .runningForeground)
+            print("\(name) angle=\(hinge.angle) frame=\(app.frame)")
+        }
+
         func capture(_ name: String) {
-            // 让系统完成屏幕切换、玻璃栏重新布局和图表入场。
-            sleep(3)
+            settle(name)
             let image = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
             image.name = name
             image.lifetime = .keepAlways
             add(image)
-            print("\(name) angle=\(hinge.angle) frame=\(app.frame)")
-            XCTAssertEqual(app.state, .runningForeground)
         }
 
         hinge.angle = 0
@@ -86,11 +91,12 @@ final class DisplayTests: XCTestCase {
         XCTAssertTrue(monthly.waitForExistence(timeout: 15))
         if monthly.isHittable { monthly.tap() }
         hinge.angle = .pi
-        capture("102-duo-open")
+        settle("102-duo-open")
         XCTAssertGreaterThan(app.frame.width * app.frame.height, closed.width * closed.height)
         XCTAssertTrue(monthly.isSelected)
         hinge.angle = .pi / 2
-        capture("103-duo-fold")
+        settle("103-duo-fold")
+        XCTAssertTrue(monthly.isSelected)
         hinge.angle = 0
         capture("104-duo-return")
         XCTAssertTrue(monthly.isSelected)
@@ -99,8 +105,20 @@ final class DisplayTests: XCTestCase {
         app.launch()
         capture("105-duo-code")
         hinge.angle = .pi
-        capture("106-duo-code-open")
+        settle("106-duo-code-open")
         XCTAssertTrue(app.buttons["关闭"].firstMatch.exists)
+        // 另测直接在内屏启动，与不重启的开合断言分开。
+        app.launch()
+        capture("116-duo-wide-code")
+        app.launchArguments = demo
+        app.launch()
+        capture("117-duo-wide-home")
+        hinge.angle = .pi / 2
+        capture("118-duo-book-home")
+        device.orientation = .landscapeLeft
+        capture("119-duo-desk-home")
+        device.orientation = .portrait
+        hinge.angle = .pi
         app.launchArguments = demo + ["-startTab", "timetable"]
         app.launch()
         capture("107-duo-timetable")
@@ -109,9 +127,9 @@ final class DisplayTests: XCTestCase {
         hinge.angle = 0
         capture("108-duo-timetable-closed")
 
+        hinge.angle = .pi
         app.launchArguments = demo + ["-startPage", "card"]
         app.launch()
-        hinge.angle = .pi
         capture("112-duo-card")
         hinge.angle = .pi / 2
         capture("113-duo-card-book")

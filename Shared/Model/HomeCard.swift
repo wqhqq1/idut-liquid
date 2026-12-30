@@ -45,9 +45,13 @@ enum HomeCard: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// 宽屏分左右两栏：有课程就让它独占左边，没有就左右轮着放。
+    /// 宽屏优先把课程和图表并排，卡片较多时把末尾几行放到课程下方。
     static func columns(_ cards: [HomeCard]) -> [[[HomeCard]]] {
-        if cards.contains(.today) { return [[[.today]], rows(cards.filter { $0 != .today })].filter { !$0.isEmpty } }
+        if cards.contains(.today) {
+            let rest = rows(cards.filter { $0 != .today })
+            let extra = max(0, (rest.count - 1) / 2)
+            return [[[.today]] + Array(rest.suffix(extra)), Array(rest.dropLast(extra))].filter { !$0.isEmpty }
+        }
         let rows = rows(cards)
         return [0, 1].map { side in rows.enumerated().filter { $0.offset % 2 == side }.map(\.element) }.filter { !$0.isEmpty }
     }

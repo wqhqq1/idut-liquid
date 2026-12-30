@@ -11,6 +11,10 @@ extension GeometryProxy {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var compactOverview = false
+}
+
 /// 窄窗顺序阅读，宽窗把概览和明细并排。沿用原来的滚动视图，开合时不重建图表和弹窗。
 struct DetailPanels<Overview: View, Details: View>: View {
     var spacing: CGFloat = 16
@@ -22,12 +26,14 @@ struct DetailPanels<Overview: View, Details: View>: View {
         GeometryReader { proxy in
             let panels = PanelLayout(width: proxy.size.width, fold: proxy.activeFold,
                                      accessibility: typeSize.isAccessibilitySize, spacing: spacing)
+            let compact = !typeSize.isAccessibilitySize && (panels.topHeight != nil || (panels.sideBySide && proxy.size.height < 700))
             let layout = panels.sideBySide
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: panels.gap))
                 : AnyLayout(VStackLayout(spacing: panels.gap))
             ScrollView {
                 layout {
-                    VStack(spacing: spacing) { overview }
+                    VStack(spacing: compact ? 12 : spacing) { overview }
+                        .environment(\.compactOverview, compact)
                         .frame(width: panels.leading)
                         .frame(minHeight: panels.topHeight, alignment: .top)
                     VStack(spacing: spacing) { details }

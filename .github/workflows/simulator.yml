@@ -1,0 +1,52 @@
+# 单独打包，允许从 Actions 手动重建，不触发截图工作流。
+name: 打包 ARM64 模拟器应用
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/simulator.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: 编译模拟器 Release 版
+        run: |
+          xcodebuild -version
+          xcodebuild -project iDUT.xcodeproj -scheme iDUT -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" build -quiet
+      - name: 校验主程序和扩展，保留应用目录与可执行权限
+        run: |
+          cd build/Build/Products/Release-iphonesimulator
+          for bundle in iDUT.app iDUT.app/PlugIns/*.appex; do
+            binary="$bundle/$(plutil -extract CFBundleExecutable raw "$bundle/Info.plist")"
+            test -x "$binary"
+            test "$(lipo -archs "$binary")" = arm64
+            xcrun vtool -show-build "$binary" | grep -w IOSSIMULATOR
+          done
+          zip -qry "$GITHUB_WORKSPACE/iDUT-simulator.zip" iDUT.app
+          shasum -a 256 "$GITHUB_WORKSPACE/iDUT-simulator.zip"
+      - name: 从 ZIP 解压并在 iPhone Duo 模拟器试启动
+        run: |
+          device=$(xcrun simctl list devices available | grep 'iPhone Duo (' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$device" -b
+          unzip -q iDUT-simulator.zip -d "$RUNNER_TEMP/check"
+          app="$RUNNER_TEMP/check/iDUT.app"
+          bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" "$bundle" -demo YES
+          sleep 10
+          xcrun simctl spawn "$device" launchctl list | grep -F "$bundle"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: iDUT-simulator.zip
+          archive: false
+          if-no-files-found: error

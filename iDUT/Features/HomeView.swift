@@ -15,7 +15,8 @@ struct HomeView: View {
                 let isPad = UIDevice.current.userInterfaceIdiom == .pad
                 let insets = proxy.safeAreaInsets
                 let margins = isPad ? EdgeInsets(top: insets.top, leading: 0, bottom: 0, trailing: 0) : insets
-                page(insets: margins, width: proxy.size.width, isPad: isPad)
+                let horizontalFold = proxy.activeFold.flatMap { $0.width > $0.height ? $0 : nil }
+                page(insets: margins, width: proxy.size.width, isPad: isPad, horizontalFold: horizontalFold)
                     .ignoresSafeArea(.container, edges: isPad ? [] : .horizontal)
             }
             .navigationTitle("首页")
@@ -58,15 +59,16 @@ struct HomeView: View {
         }
     }
 
-    private func page(insets: EdgeInsets, width: CGFloat, isPad: Bool) -> some View {
+    private func page(insets: EdgeInsets, width: CGFloat, isPad: Bool, horizontalFold: CGRect?) -> some View {
         TimelineView(.everyMinute) { context in
             let now = AppClock.adjust(context.date)
             ScrollView {
                 VStack(spacing: 0) {
-                    HomeHeader(now: now, insets: insets, width: width, isPad: isPad)
+                    HomeHeader(now: now, insets: insets, width: width, isPad: isPad,
+                               minimumHeight: horizontalFold?.minY ?? 0)
                     content(now: now)
                         .padding(.horizontal, 16)
-                        .padding(.top, 20)
+                        .padding(.top, max(20, horizontalFold?.height ?? 0))
                         .padding(.bottom, 24)
                         .frame(maxWidth: 1100)
                         .padding(.leading, insets.leading)
@@ -147,6 +149,8 @@ private struct HomeHeader: View {
     var insets: EdgeInsets
     var width: CGFloat
     var isPad: Bool
+    /// 桌面姿态让快捷按钮停在横向折痕上方。折痕坐标已相对安全区，无需再加顶栏高度。
+    var minimumHeight: CGFloat
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 236
@@ -187,7 +191,7 @@ private struct HomeHeader: View {
         .padding(.bottom, 20)
         .frame(maxWidth: isPad ? .infinity : 1100 + insets.leading + insets.trailing, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .frame(height: min(height, 380))
+        .frame(height: max(min(height, 380), minimumHeight))
         .background {
             // 只向上延展画布，不改文字和按钮的布局边界。
             HomeSky()

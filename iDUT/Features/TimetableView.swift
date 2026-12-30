@@ -307,11 +307,8 @@ private struct WeekdayHeader: View {
     var now: Date
 
     var body: some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(width: GridMetrics.rail, height: 1)
+        WeekdayLayout(columns: columns) {
             ForEach(1...columns.days, id: \.self) { weekday in
-                let column = columns.range(weekday)
-                let gap = weekday > 1 ? column.minX - columns.range(weekday - 1).maxX : 0
                 let date = table.date(week: week, weekday: weekday)
                 let isToday = date.map { SchoolCalendar.days(from: $0, to: now) == 0 } ?? false
                 VStack(spacing: 3) {
@@ -324,14 +321,32 @@ private struct WeekdayHeader: View {
                             .background(isToday ? AnyShapeStyle(Color(red: 0.043, green: 0.373, blue: 0.745)) : AnyShapeStyle(.clear), in: .circle)
                     }
                 }
-                .frame(width: column.width)
-                .padding(.leading, max(0, gap))
+                .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, GridMetrics.rail)
         .padding(.trailing, DayColumns.trailingMargin)
         .padding(.bottom, 6)
+    }
+}
+
+/// 在同一次布局里按新宽度分配日期，避免收起屏幕后旧列宽把整个课表撑开。
+private struct WeekdayLayout: Layout {
+    var columns: DayColumns
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? columns.width
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, view) in subviews.enumerated() {
+            let column = columns.range(index + 1)
+            view.place(at: CGPoint(x: bounds.minX + column.minX, y: bounds.minY), anchor: .topLeading,
+                       proposal: ProposedViewSize(width: column.width, height: bounds.height))
+        }
     }
 }
 

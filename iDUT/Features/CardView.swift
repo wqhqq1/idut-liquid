@@ -138,6 +138,7 @@ private struct WaterCodePanel: View {
 
 /// 一张画着白玉兰的卡面，图案是代码画的。
 private struct MagnoliaCard: View {
+    @Environment(\.compactOverview) private var compact
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -154,9 +155,9 @@ private struct MagnoliaCard: View {
                 Text(model.name + "  " + model.studentNumber).font(.footnote).opacity(0.85)
             }
             .foregroundStyle(.white)
-            .padding(22)
+            .padding(compact ? 16 : 22)
         }
-        .aspectRatio(1.586, contentMode: .fit)
+        .aspectRatio(compact ? 2.8 : 1.586, contentMode: .fit)
         .clipShape(.rect(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .combine)
     }

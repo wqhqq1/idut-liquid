@@ -26,7 +26,12 @@ shot() { # 设备 文件名 时间 其余为启动参数
   sim 60 launch --terminate-running-process "$device" "$bundle" \
     -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -demoNow "${day}T$time" "$@" > /dev/null || echo "启动失败: $name" | tee -a out/problems.txt
   sleep "${WAIT:-5}"
-  sim 40 io "$device" screenshot --type=png "out/$name.png" > /dev/null 2>&1
+  # 系统繁忙时截图可能超时，重试后再检查文件，避免误把旧图当成本次结果。
+  if ! sim 50 io "$device" screenshot --type=png "out/$name.png" > /dev/null 2>&1; then
+    sleep 6
+    sim 60 io "$device" screenshot --type=png "out/$name.png"
+  fi
+  test -s "out/$name.png" || echo "截图缺失: $name" | tee -a out/problems.txt
   # 应用还活着才算正常。
   sim 20 spawn "$device" launchctl list 2>/dev/null | grep -q "$bundle" || echo "闪退: $name" | tee -a out/problems.txt
   note "$name"
@@ -130,7 +135,7 @@ phone_shots() {
   shot "$phone" 48-sports-reads 09:20 -demo YES -startPage sportsReads
   shot "$phone" 49-widget-reads 09:20 -demo YES -startPage widgetReads
   shot "$phone" 01-welcome 17:30
-  shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
+  WAIT=16 shot "$phone" 41-recharge 09:20 -demo YES -startSheet recharge
   shot "$phone" 81-recharge-icons 09:20 -demo YES -startSheet network -startExpanded YES -startWayIcons YES
   shot "$phone" 82-recharge-icons-dark 20:10 -demo YES -startSheet network -startExpanded YES -startWayIcons YES -appearance dark
   shot "$phone" 85-recharge-closed 00:12 -demo YES -startSheet recharge -startClosed YES
@@ -224,7 +229,7 @@ phone_shots() {
 
 pad_shots() {
   local pad; pad=$(pick 'iPad Pro 11-inch'); prepare "$pad"
-  shot "$pad" 109-ipad-card 09:20 -demo YES -startPage card
+  WAIT=15 shot "$pad" 109-ipad-card 09:20 -demo YES -startPage card
   shot "$pad" 110-ipad-electricity 09:20 -demo YES -startPage electricity
   shot "$pad" 21-ipad-home 09:20 -demo YES
   shot "$pad" 31-ipad-network 09:20 -demo YES -startPage network
