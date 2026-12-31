@@ -39,16 +39,30 @@ struct SpendingHistory: Equatable, Sendable {
         }
     }
 
-    func series(at now: Date, monthly: Bool, count: Int = 14) -> [DailyUse.Day] {
-        if monthly {
-            return Self.months(at: now).map { month in
-                let dates = Self.dates(in: month, through: now)
-                let values = dates.compactMap { totals[$0] }
-                let sum = values.count == dates.count ? Double(values.reduce(0, +)) / 100 : nil
-                return DailyUse.Day(date: month.start, used: sum)
-            }
+    struct Year: Equatable, Sendable {
+        let months: [DailyUse.Day]
+        let totalCents: Int?
+
+        var totalText: String { totalCents.map { "¥" + Money.yuan($0) } ?? "待补齐" }
+    }
+
+    /// 总额和柱图使用同一批流水，按分累加。缺少任意一天时先显示已读完整的月份。
+    func year(at now: Date) -> Year {
+        var total = 0
+        let months = Self.months(at: now).map { month -> DailyUse.Day in
+            let dates = Self.dates(in: month, through: now)
+            let values = dates.compactMap { totals[$0] }
+            guard values.count == dates.count else { return DailyUse.Day(date: month.start) }
+            let cents = values.reduce(0, +)
+            total += cents
+            return DailyUse.Day(date: month.start, used: Double(cents) / 100)
         }
-        return DailyUse(now: now, count: count).days.map { day in
+        let complete = months.count == Self.monthCount && months.allSatisfy { $0.used != nil }
+        return Year(months: months, totalCents: complete ? total : nil)
+    }
+
+    func days(at now: Date, count: Int = 14) -> [DailyUse.Day] {
+        DailyUse(now: now, count: count).days.map { day in
             DailyUse.Day(date: day.date, used: totals[day.date].map { Double($0) / 100 })
         }
     }

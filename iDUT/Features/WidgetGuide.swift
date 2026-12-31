@@ -44,7 +44,7 @@ struct WidgetGuide: View {
                         tile(.systemMedium, art: true) { balance(.systemMedium, now) }
                         tile(.systemLarge) { schedule(.systemLarge, now) }
                     }
-                    section("玉兰卡支出和校园看板", "长按“玉兰卡支出”可切换日支出和月支出。长按“校园看板”可选择四格内容和底部按钮，同一行只选一项会自动铺满。") {
+                    section("玉兰卡支出和校园看板", "长按“玉兰卡支出”可切换日支出和年支出。年支出显示过去 12 个月的总额，每根柱子代表一个月。长按“校园看板”可选择四格内容和底部按钮，同一行只选一项会自动铺满。") {
                         charts(now)
                     }
                     section("锁屏", "长按锁屏，轻点“自定”，再轻点时间下方的区域。锁屏底部的按钮也可换成用水码。\n\n" + lockHint) {
@@ -163,7 +163,7 @@ struct WidgetGuide: View {
             }
             HStack(spacing: 14) {
                 tile(.systemSmall) { ChartTile(item: .daily, data: data, now: now, wide: false, standalone: true) }
-                tile(.systemSmall) { ChartTile(item: .monthly, data: data, now: now, wide: false, standalone: true) }
+                tile(.systemSmall) { ChartTile(item: .annual, data: data, now: now, wide: false, standalone: true) }
             }
             tile(.systemMedium) { ChartTile(item: .daily, data: data, now: now, wide: true, standalone: true) }
         }

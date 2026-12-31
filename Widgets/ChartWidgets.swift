@@ -10,7 +10,7 @@ struct SpendingWidget: Widget {
                 .widgetURL(AppLink.card.url)
         }
         .configurationDisplayName("玉兰卡支出")
-        .description("长按编辑，切换日支出和月支出。轻点查看流水。")
+        .description("长按编辑，切换日支出和年支出。年支出显示过去 12 个月的总额。轻点查看流水。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -51,7 +51,7 @@ private struct ChartProvider<Options: WidgetConfigurationIntent & ChartOptions>:
         if saved?.isDemo == true || (context.isPreview && saved == nil) {
             data = .sample(at: now)
         } else if let saved {
-            data = ChartData(snapshot: saved, history: items.contains(.daily) || items.contains(.monthly) ? .load() : SpendingHistory(),
+            data = ChartData(snapshot: saved, history: items.contains(.daily) || items.contains(.annual) ? .load() : SpendingHistory(),
                              power: items.contains(.power) || items.contains(.powerLeft) ? PowerLog().load() : [],
                              traffic: items.contains(.traffic) || items.contains(.fee) ? TrafficLog().load() : [])
         } else {
@@ -69,7 +69,7 @@ private struct ChartProvider<Options: WidgetConfigurationIntent & ChartOptions>:
         if !quick {
             if items.contains(where: { $0 != .none && $0.destination == .card }) {
                 _ = await BalanceFeed.shared.latest(isAutomatic: log.begin(.balance, widget: widget, next: next))
-                if items.contains(.monthly) { await MonthlyFeed.shared.fillOneMonth() }
+                if items.contains(.annual) { await MonthlyFeed.shared.fillOneMonth() }
             }
             if items.contains(where: { $0.destination == .electricity }) {
                 _ = await ElectricityFeed.shared.latest(isAutomatic: log.begin(.electricity, widget: widget, next: next))
@@ -95,7 +95,7 @@ private struct ChartProvider<Options: WidgetConfigurationIntent & ChartOptions>:
     }
 }
 
-/// 只有选了月图时才补历史，每轮最多读一个月。应用里打开玉兰卡可一次补齐。
+/// 只有选了年支出才补历史，每轮最多读一个月。应用里打开玉兰卡可一次补齐。
 private actor MonthlyFeed {
     static let shared = MonthlyFeed()
     private var lastRead = Date.distantPast

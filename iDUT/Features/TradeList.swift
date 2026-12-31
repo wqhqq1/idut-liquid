@@ -80,7 +80,7 @@ private struct TradeHeader: View {
             let title = range.title(now: now)
             return model.rangedTrades.value.map { "\(title)支出 ¥\(Money.yuan(TradeLog.spent($0.trades)))" } ?? title
         }
-        return model.trades.value.map { "本月支出 ¥\(Money.yuan($0.spentThisMonth(now: now)))" } ?? "最近一个月"
+        return "年支出 " + model.spendingHistory.year(at: now).totalText
     }
 }
 

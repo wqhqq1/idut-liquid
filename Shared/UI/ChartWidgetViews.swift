@@ -15,7 +15,7 @@ struct ChartData {
     }
 }
 
-/// 单独的支出小组件和看板中的每一格。宽的格子能放两周，窄的只放一周。
+/// 年支出始终显示 12 个月。按天统计时，宽格放两周，窄格放一周。
 struct ChartTile: View {
     var item: DashboardItem
     var data: ChartData
@@ -28,10 +28,12 @@ struct ChartTile: View {
 
     @ViewBuilder var body: some View {
         switch item {
-        case .daily, .monthly:
-            let monthly = item == .monthly
-            let days = data.history.series(at: now, monthly: monthly, count: count)
-            chart(monthly ? "本月支出" : "今日支出", "creditcard.fill", days, monthly ? .monthlySpending : .spending, Palette.accent)
+        case .daily:
+            chart("今日支出", "creditcard.fill", data.history.days(at: now, count: count), .spending, Palette.accent)
+                .privacySensitive()
+        case .annual:
+            let year = data.history.year(at: now)
+            chart("年支出", "creditcard.fill", year.months, .annualSpending, Palette.accent, total: year.totalText)
                 .privacySensitive()
         case .power:
             chart("今日用电", "bolt.fill", PowerUse(data.power, now: now, count: count).days, .power, Palette.power)
@@ -72,19 +74,19 @@ struct ChartTile: View {
             .lineLimit(1).minimumScaleFactor(0.55).monospacedDigit()
     }
 
-    private func chart(_ title: String, _ symbol: String, _ series: [DailyUse.Day], _ metric: UsageMetric, _ tint: Color) -> some View {
+    private func chart(_ title: String, _ symbol: String, _ series: [DailyUse.Day], _ metric: UsageMetric, _ tint: Color, total: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
                 heading(title, symbol, tint)
                 Spacer(minLength: 0)
                 if wide {
-                    Text(metric == .monthlySpending ? "近\(series.count)个月" : "近两周").font(.caption).foregroundStyle(.secondary)
+                    Text(metric == .annualSpending ? "过去\(series.count)个月" : "近两周").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            figure(metric.text(series.last?.used))
+            figure(total ?? metric.text(series.last?.used))
             if series.contains(where: { $0.used != nil }) {
                 // 窄格也保留全部月份，从本月往前隔月标注，给两位数的月份留空间。
-                let compactMonths = !wide && metric == .monthlySpending
+                let compactMonths = !wide && metric == .annualSpending
                 DailyBars(days: series, metric: metric, tint: tint, spacing: wide ? 6 : compactMonths ? 2 : 4,
                           showsDays: true, labelStride: compactMonths ? 2 : 1)
                     .frame(maxHeight: .infinity)

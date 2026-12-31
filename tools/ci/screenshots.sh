@@ -148,7 +148,7 @@ phone_shots() {
   shot "$phone" 02-home 09:20 -demo YES
   sky_return "$phone"
   shot "$phone" 03-home-dark 20:10 -demo YES -appearance dark
-  shot "$phone" 92-home-monthly 09:20 -demo YES -homeMetric monthlySpending
+  shot "$phone" 92-home-annual 09:20 -demo YES -homeMetric monthlySpending
   shot "$phone" 93-home-traffic 20:10 -demo YES -homeMetric traffic -appearance dark
   # 周末没有课，下面的卡片能露出来。
   day=2026-12-26
@@ -162,7 +162,7 @@ phone_shots() {
   shot "$phone" 06-services 09:20 -demo YES -startTab services
   shot "$phone" 07-exams 09:20 -demo YES -startPage exams
   shot "$phone" 08-card 09:20 -demo YES -startPage card
-  shot "$phone" 88-monthly-spending 20:10 -demo YES -startPage card -startMonthlySpending YES -appearance dark
+  shot "$phone" 88-annual-spending 20:10 -demo YES -startPage card -startAnnualSpending YES -appearance dark
   shot "$phone" 89-dashboard 09:20 -demo YES -startPage widgets -startWidgetButtons charts
   shot "$phone" 90-dashboard-dark 20:10 -demo YES -startPage widgets -startWidgetButtons charts -appearance dark
   shot "$phone" 09-profile 09:20 -demo YES -startTab profile

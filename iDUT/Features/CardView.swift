@@ -67,11 +67,11 @@ struct CardView: View {
             }
             TimelineView(.everyMinute) { context in
                 let now = AppClock.adjust(context.date)
-                UsageHistory(days: model.spendingHistory.series(at: now, monthly: false),
-                             months: model.spendingHistory.series(at: now, monthly: true), tint: Palette.accent)
+                UsageHistory(days: model.spendingHistory.days(at: now),
+                             year: model.spendingHistory.year(at: now), tint: Palette.accent)
             }
             if model.readingMonths {
-                ProgressView("正在补齐月支出").font(.footnote)
+                ProgressView("正在补齐年支出").font(.footnote)
             } else if let error = model.monthsError {
                 HStack {
                     Text("部分月份未更新，" + error).font(.footnote).foregroundStyle(.secondary)

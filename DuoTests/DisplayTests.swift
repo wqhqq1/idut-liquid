@@ -87,19 +87,19 @@ final class DisplayTests: XCTestCase {
         app.launch()
         capture("101-duo-closed")
         let closed = app.frame.size
-        let monthly = app.buttons["月支出"].firstMatch
-        XCTAssertTrue(monthly.waitForExistence(timeout: 15))
-        if monthly.isHittable { monthly.tap() }
+        let annual = app.buttons["年支出"].firstMatch
+        XCTAssertTrue(annual.waitForExistence(timeout: 15))
+        if annual.isHittable { annual.tap() }
         hinge.angle = .pi
         settle("102-duo-open")
         XCTAssertGreaterThan(app.frame.width * app.frame.height, closed.width * closed.height)
-        XCTAssertTrue(monthly.isSelected)
+        XCTAssertTrue(annual.isSelected)
         hinge.angle = .pi / 2
         settle("103-duo-fold")
-        XCTAssertTrue(monthly.isSelected)
+        XCTAssertTrue(annual.isSelected)
         hinge.angle = 0
         capture("104-duo-return")
-        XCTAssertTrue(monthly.isSelected)
+        XCTAssertTrue(annual.isSelected)
 
         app.launchArguments = demo + ["-startSheet", "payCode"]
         app.launch()

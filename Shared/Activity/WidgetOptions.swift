@@ -100,17 +100,18 @@ struct ElectricityOptions: WidgetConfigurationIntent {
 }
 
 enum SpendingPeriod: String, AppEnum {
-    case day, month
+    // 统计周期和看板保留已添加小组件保存的原始值。
+    case day, year = "month"
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "统计周期"
-    static let caseDisplayRepresentations: [SpendingPeriod: DisplayRepresentation] = [.day: "日支出", .month: "月支出"]
+    static let caseDisplayRepresentations: [SpendingPeriod: DisplayRepresentation] = [.day: "日支出", .year: "年支出"]
 }
 
 enum DashboardItem: String, AppEnum {
-    case daily, monthly, power, traffic, fee, cardBalance, powerLeft, networkLeft, networkBalance, sports, none
+    case daily, annual = "monthly", power, traffic, fee, cardBalance, powerLeft, networkLeft, networkBalance, sports, none
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "内容"
     static let caseDisplayRepresentations: [DashboardItem: DisplayRepresentation] = [
-        .daily: "图表 · 日支出", .monthly: "图表 · 月支出", .power: "图表 · 用电量",
+        .daily: "图表 · 日支出", .annual: "图表 · 年支出", .power: "图表 · 用电量",
         .traffic: "图表 · 流量", .fee: "图表 · 网费", .cardBalance: "玉兰卡余额",
         .powerLeft: "剩余电量", .networkLeft: "剩余流量", .networkBalance: "网费余额",
         .sports: "体育打卡", .none: "不显示"
@@ -130,7 +131,7 @@ struct SpendingOptions: WidgetConfigurationIntent, ChartOptions {
     @Parameter(title: "统计周期", default: .day) var period: SpendingPeriod
     static var parameterSummary: some ParameterSummary { Summary { \.$period } }
 
-    var items: [DashboardItem] { [period == .day ? .daily : .monthly] }
+    var items: [DashboardItem] { [period == .day ? .daily : .annual] }
     var buttons: [WidgetButton] { [] }
 }
 

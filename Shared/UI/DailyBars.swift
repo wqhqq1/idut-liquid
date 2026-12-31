@@ -6,19 +6,21 @@ extension EnvironmentValues {
 }
 
 enum UsageMetric: String {
-    case power, traffic, fee, spending, monthlySpending
+    case power, traffic, fee, spending
+    // 保留旧的首页偏好值，升级后仍选中原来的图表。
+    case annualSpending = "monthlySpending"
 
     var title: String {
         switch self {
         case .power: "用电"
         case .traffic: "流量"
         case .fee: "网费"
-        case .spending, .monthlySpending: "支出"
+        case .spending, .annualSpending: "支出"
         }
     }
 
     func dateName(_ date: Date, short: Bool = false) -> String {
-        if self == .monthlySpending {
+        if self == .annualSpending {
             let calendar = SchoolCalendar.calendar
             let month = String(calendar.component(.month, from: date))
             return short ? month : "\(calendar.component(.year, from: date))年" + month + "月"
@@ -29,7 +31,7 @@ enum UsageMetric: String {
     func text(_ amount: Double?) -> String {
         guard let amount else { return "暂无记录" }
         switch self {
-        case .spending, .monthlySpending: return String(format: "¥%.2f", amount)
+        case .spending, .annualSpending: return String(format: "¥%.2f", amount)
         case .power: return String(format: "%.2f 度", amount)
         case .traffic: return TrafficUse.text(amount)
         case .fee: return String(format: "约 ¥%.2f", amount)
@@ -108,6 +110,6 @@ struct DailyBars: View {
             withAnimation(.smooth(duration: 0.52)) { appeared = cycle }
         }
         .accessibilityElement()
-        .accessibilityLabel("最近 \(days.count) \(metric == .monthlySpending ? "个月" : "天")的\(metric.title)：" + days.map { "\(metric.dateName($0.date)) \(metric.text($0.used))" }.joined(separator: "，"))
+        .accessibilityLabel("最近 \(days.count) \(metric == .annualSpending ? "个月" : "天")的\(metric.title)：" + days.map { "\(metric.dateName($0.date)) \(metric.text($0.used))" }.joined(separator: "，"))
     }
 }
