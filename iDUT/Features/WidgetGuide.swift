@@ -85,14 +85,15 @@ struct WidgetGuide: View {
                             .card()
                             .onChange(of: alwaysShowsLockBalance) { model.publish() }
                     }
-                    section("用水码", "设置常用浴室后，锁屏和 Apple Watch 上的横条表示空位占比。灵动岛收起后显示圆环，环内是空位数。" + (model.waterCode == nil ? "图中用水码为示例。" : "")) {
+                    section("用水码", "设置常用浴室后，锁屏和 Apple Watch 上的横条表示占用比例。灵动岛收起后，圆环中心显示已占用的位置数。" + (model.waterCode == nil ? "图中用水码为示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
                         WaterCodeBanner(code: code, bath: model.baths.forActivity)
                             .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
+                        // 以手表智能叠放中 352 × 144 像素的卡片为参照，实际布局随系统给出的尺寸调整。
                         WaterCodeCompactCard(code: code, bath: model.baths.forActivity)
-                            .frame(width: 176, height: 84)
-                            .background(.black, in: .rect(cornerRadius: 20, style: .continuous))
-                            .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.18)) }
+                            .frame(width: 176, height: 72)
+                            .background(Color(white: 0.1), in: .rect(cornerRadius: 13, style: .continuous))
+                            .overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white.opacity(0.12)) }
                             .environment(\.colorScheme, .dark)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }

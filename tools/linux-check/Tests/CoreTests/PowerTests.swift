@@ -47,19 +47,28 @@ final class PowerTests: XCTestCase {
         XCTAssertNil(hall(["总数 18", "剩余 15"], status: "暂停营业").available)
     }
 
-    func testWaterActivityShowsShareOfFreePlaces() {
-        func fraction(_ free: Int?, _ total: Int?, closed: Bool = false) -> Double? {
-            BathReading(name: "示例浴室", free: free, total: total, isClosed: closed, readAt: now).availability?.fraction
+    func testWaterActivityShowsOccupiedPlacesAndShare() {
+        func reading(_ free: Int?, _ total: Int?, closed: Bool = false) -> BathReading {
+            BathReading(name: "示例浴室", free: free, total: total, isClosed: closed, readAt: now)
         }
-        XCTAssertEqual(fraction(8, 20), 0.4)
-        XCTAssertEqual(fraction(0, 20), 0)
-        XCTAssertEqual(fraction(20, 20), 1)
-        XCTAssertNil(fraction(8, nil))
-        XCTAssertNil(fraction(nil, 20))
-        XCTAssertNil(fraction(0, 0))
-        XCTAssertNil(fraction(-1, 20))
-        XCTAssertNil(fraction(21, 20))
-        XCTAssertNil(fraction(8, 20, closed: true))
+        let partial = reading(8, 20)
+        XCTAssertEqual(partial.occupancy?.used, 12)
+        XCTAssertEqual(partial.occupancy?.fraction, 0.6)
+        XCTAssertEqual(partial.occupancyText, "占用 12/20")
+        XCTAssertEqual(partial.summary, "空余 8 位")
+        XCTAssertEqual(reading(23, 25).occupancyText, "占用 2/25")
+        XCTAssertEqual(reading(23, 25).occupancy?.fraction, 0.08)
+        XCTAssertEqual(reading(0, 20).occupancy?.fraction, 1)
+        XCTAssertEqual(reading(0, 20).occupancy?.used, 20)
+        XCTAssertEqual(reading(20, 20).occupancy?.fraction, 0)
+        XCTAssertEqual(reading(20, 20).occupancy?.used, 0)
+        XCTAssertEqual(reading(8, nil).occupancyText, "占用数未知")
+        XCTAssertNil(reading(8, nil).occupancy)
+        XCTAssertNil(reading(nil, 20).occupancy)
+        XCTAssertNil(reading(0, 0).occupancy)
+        XCTAssertNil(reading(-1, 20).occupancy)
+        XCTAssertNil(reading(21, 20).occupancy)
+        XCTAssertNil(reading(8, 20, closed: true).occupancy)
     }
 
     // MARK: 用量

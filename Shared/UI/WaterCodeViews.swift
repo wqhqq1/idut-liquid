@@ -40,7 +40,7 @@ struct WaterCodeBanner: View {
     }
 }
 
-/// Apple Watch 智能叠放和 CarPlay 共用小尺寸布局，给空位横条留出一行。
+/// Apple Watch 智能叠放和 CarPlay 共用小尺寸布局。上下各留一行，中间优先显示用水码。
 struct WaterCodeCompactCard: View {
     var code: WaterCode
     var bath: BathReading?
@@ -48,21 +48,44 @@ struct WaterCodeCompactCard: View {
 
     var body: some View {
         let reading = isExpired ? nil : bath
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
-                Image(systemName: "shower.fill").foregroundStyle(Palette.water)
-                Text("用水码").fontWeight(.semibold)
+        GeometryReader { proxy in
+            // 小尺寸实时活动在实机上可能只有 72 点高。按实际高度分配字级，
+            // 让数字独立居中，避免上下两行的行高把用水码压到最小字号。
+            let labelSize = min(11, proxy.size.height * 0.155)
+            let digitSize = min(42, proxy.size.height * 0.58)
+            VStack(spacing: 0) {
+                HStack(spacing: 4) {
+                    Image(systemName: "shower.fill").foregroundStyle(Palette.water).accessibilityHidden(true)
+                    Text(reading?.name ?? "用水码").fontWeight(.semibold).truncationMode(.middle)
+                        .accessibilityHidden(reading != nil)
+                    Spacer(minLength: 0)
+                    Text(isExpired ? "已停用" : code.validityText).foregroundStyle(.secondary).layoutPriority(1)
+                }
                 Spacer(minLength: 0)
-                Text(isExpired ? "已停用" : code.validityText).foregroundStyle(.secondary)
+                if let reading {
+                    HStack(spacing: 7) {
+                        if let values = reading.occupancy {
+                            WaterOccupancyBar(fraction: values.fraction).frame(height: 5)
+                        }
+                        Text(reading.occupancyText)
+                            .fontWeight(.semibold).monospacedDigit()
+                            .foregroundStyle(Palette.water).layoutPriority(1)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(reading.activityLabel(includeTime: false))
+                }
             }
-            .font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-            WaterCodeDigits(code: code, size: reading == nil ? 34 : 28)
-                .opacity(isExpired ? 0.4 : 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            if let reading { WaterBathLine(bath: reading, compact: true) }
+            .font(.system(size: labelSize))
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .overlay {
+                WaterCodeDigits(code: code, size: digitSize, narrowSpacing: true)
+                    .opacity(isExpired ? 0.4 : 1)
+                    .padding(.top, reading == nil ? labelSize : 0)
+                    .accessibilitySortPriority(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, min(4, proxy.size.height * 0.055))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, reading == nil ? 8 : 6)
     }
 }
 
@@ -87,59 +110,58 @@ struct WaterCodeIslandBody: View {
 }
 
 extension BathReading {
-    var activityLabel: String {
-        let count = availability.map { "共 \($0.total) 位，空余 \($0.free) 位" } ?? summary
-        let updated = readAt.map { "，\(SchoolCalendar.time($0)) 更新" } ?? ""
-        return "\(name)，\(count)\(updated)"
+    func activityLabel(includeTime: Bool = true) -> String {
+        let count = occupancy.map { "共 \($0.total) 位，已占用 \($0.used) 位" } ?? occupancyText
+        if includeTime, let readAt { return "\(name)，\(count)，\(SchoolCalendar.time(readAt)) 更新" }
+        return "\(name)，\(count)"
+    }
+}
+
+private struct WaterOccupancyBar: View {
+    var fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.water.opacity(0.24))
+                if fraction > 0 {
+                    Capsule().fill(Palette.water)
+                        .frame(width: proxy.size.width * fraction)
+                        .widgetAccentable()
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
 private struct WaterBathLine: View {
     var bath: BathReading
-    var compact = false
 
     var body: some View {
         HStack(spacing: 10) {
-            VStack(spacing: compact ? 3 : 5) {
-                HStack(alignment: .firstTextBaseline, spacing: compact ? 4 : 8) {
+            VStack(spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(bath.name).foregroundStyle(.white.opacity(0.85))
                     Spacer(minLength: 0)
-                    Group {
-                        if let values = bath.availability {
-                            Text(compact ? "余 \(values.free)/\(values.total)" : "空余 \(values.free) / \(values.total)")
-                        } else {
-                            Text(bath.summary)
-                        }
-                    }
-                    .fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.water).layoutPriority(2)
+                    Text(bath.occupancyText).fontWeight(.semibold).monospacedDigit()
+                        .foregroundStyle(Palette.water).layoutPriority(2)
                     if let date = bath.readAt {
                         Text(SchoolCalendar.time(date)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).layoutPriority(1)
                     }
                 }
-                if let values = bath.availability {
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Palette.water.opacity(0.24))
-                            if values.free > 0 {
-                                Capsule().fill(Palette.water)
-                                    .frame(width: proxy.size.width * values.fraction)
-                                    .widgetAccentable()
-                            }
-                        }
-                    }
-                    .frame(height: compact ? 4 : 6)
+                if let values = bath.occupancy {
+                    WaterOccupancyBar(fraction: values.fraction).frame(height: 6)
                 }
             }
-            .font(compact ? .caption2 : .caption).lineLimit(1).minimumScaleFactor(0.8)
+            .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(bath.activityLabel)
-            if !compact {
-                Button(intent: RefreshBathIntent()) {
-                    Image(systemName: "arrow.clockwise").font(.caption).frame(width: 30, height: 30)
-                        .background(.white.opacity(0.16), in: .circle)
-                }
-                .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("刷新浴室空位")
+            .accessibilityLabel(bath.activityLabel())
+            Button(intent: RefreshBathIntent()) {
+                Image(systemName: "arrow.clockwise").font(.caption).frame(width: 30, height: 30)
+                    .background(.white.opacity(0.16), in: .circle)
             }
+            .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("刷新浴室空位")
         }
     }
 }
@@ -147,9 +169,10 @@ private struct WaterBathLine: View {
 struct WaterCodeDigits: View {
     var code: WaterCode
     var size: CGFloat
+    var narrowSpacing = false
 
     var body: some View {
-        Text(code.spaced)
+        Text(narrowSpacing ? code.spaced.replacingOccurrences(of: " ", with: "\u{2009}") : code.spaced)
             .font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.5)

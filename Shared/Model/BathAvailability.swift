@@ -44,10 +44,17 @@ struct BathReading: Codable, Hashable, Sendable {
     var isClosed: Bool
     var readAt: Date?
 
-    /// 实时活动的横条和圆环都表示空位占比。已满时进度为零，缺少总位数时不画比例。
-    var availability: (free: Int, total: Int, fraction: Double)? {
+    /// 实时活动显示占用情况，浴室列表继续用学校返回的空位数。
+    var occupancy: (used: Int, total: Int, fraction: Double)? {
         guard !isClosed, let free, let total, total > 0, (0...total).contains(free) else { return nil }
-        return (free, total, Double(free) / Double(total))
+        let used = total - free
+        return (used, total, Double(used) / Double(total))
+    }
+
+    var occupancyText: String {
+        if isClosed { return status ?? "未开放" }
+        guard let values = occupancy else { return "占用数未知" }
+        return "占用 \(values.used)/\(values.total)"
     }
 
     var summary: String {
