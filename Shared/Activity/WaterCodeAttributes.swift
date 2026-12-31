@@ -7,5 +7,7 @@ struct WaterCodeAttributes: ActivityAttributes {
         var code: WaterCode
         /// 什么时候放上去的。旧版本放的没有这一项。
         var since: Date?
+        /// 只放选定浴室的公共读数，旧版的活动没有这一项。
+        var bath: BathReading?
     }
 }

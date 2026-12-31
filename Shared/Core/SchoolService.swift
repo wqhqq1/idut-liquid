@@ -11,6 +11,17 @@ struct SchoolService: Codable, Hashable, Identifiable, Sendable {
 
     var canOpen: Bool { url.hasPrefix("http") }
 
+    static let baths = SchoolService(id: "idut.baths", name: "浴室空位", summary: "洗浴位置空余情况、营业状态和常用浴室", url: "", kind: "native")
+
+    var isBathQuery: Bool {
+        if id == Self.baths.id || ["公寓浴室智能水控", "浴室空位", "洗浴位置空余情况", "洗浴空位查询"].contains(name) { return true }
+        return URL(string: url).map(Self.isBathPage) == true
+    }
+
+    static func isBathPage(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host == "card.m.dlut.edu.cn" && url.path == "/waterpage/openMBathroomDevice"
+    }
+
     /// 学校的网页入口要带上当前令牌才能免登录。
     /// 规则移植自 my-dut（GPL-3.0）的 data/SportsPlatform.kt。
     func signedURL(verify: String?) -> String {
@@ -71,6 +82,7 @@ enum ServiceCategory: String, CaseIterable, Identifiable, Sendable {
     }
 
     static func of(_ service: SchoolService) -> ServiceCategory {
+        if service.isBathQuery { return .life }
         // 图书馆和体育的关键词更具体，先判断。
         let order: [ServiceCategory] = [.library, .sport, .study, .office, .life]
         return order.first { category in category.keywords.contains { service.name.contains($0) } } ?? .other

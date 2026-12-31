@@ -14,6 +14,7 @@ final class WebPageController: NSObject {
     private(set) var canGoForward = false
     private(set) var url: URL?
     private(set) var problem: String?
+    var showsBaths = false
     private(set) var agent: WebAgent
     /// 登录过期了，正在换新的登录状态。
     private(set) var isRenewing = false
@@ -194,7 +195,16 @@ final class WebPageController: NSObject {
         guard searchesCardPage, let target = route.cardPage?.rawValue, web.url?.host == "card.m.dlut.edu.cn" else { return }
         searchesCardPage = false
         for _ in 0..<8 {
-            if let found = await web.text(from: Self.linkScript(target)), let url = URL(string: found), url.scheme?.hasPrefix("http") == true {
+            if route.cardPage == .baths, web.url?.scheme == "https" {
+                if web.url.map(SchoolService.isBathPage) == true { return }
+                if let input = await web.text(from: "document.getElementById('openid')?.outerHTML"),
+                   let url = CardPass(home: input)?.bathURL {
+                    web.load(URLRequest(url: url))
+                    return
+                }
+            }
+            if let found = await web.text(from: Self.linkScript(target)), let url = URL(string: found),
+               url.scheme?.hasPrefix("http") == true, route.cardPage != .baths || SchoolService.isBathPage(url) {
                 web.load(URLRequest(url: url))
                 return
             }
@@ -298,6 +308,13 @@ extension WebPageController: WKNavigationDelegate {
     ) {
         let inside: Set<String> = ["http", "https", "about", "data", "blob", "javascript"]
         if navigationAction.targetFrame?.isMainFrame ?? true, let url = navigationAction.request.url {
+            // 录制和从原生页主动打开网页版时，保留校方页面，避免来回跳转。
+            if SchoolService.isBathPage(url), route.cardPage != .baths, route.page == nil,
+               recorder == nil, webView.url?.host == "card.m.dlut.edu.cn", navigationAction.request.httpMethod == "GET" {
+                decisionHandler(.cancel)
+                showsBaths = true
+                return
+            }
             recorder?.note("跳转", "\(navigationAction.request.httpMethod ?? "GET") \(url.absoluteString)")
             if url.path.lowercased().contains("logout") { hasSignedOut = true }
             if [.linkActivated, .backForward].contains(navigationAction.navigationType) { hasTapped = true }

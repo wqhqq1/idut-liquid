@@ -13,6 +13,7 @@ enum AppHooks {
     static var showWaterCode: (() async throws -> Void)?
     static var toggleWaterCode: ((_ closes: Bool) async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
+    static var refreshBath: (() async -> Void)?
     static var endClassIsland: (() async -> Void)?
 }
 
@@ -107,6 +108,17 @@ struct ShowLockBalanceIntent: AppIntent {
             store.save(snapshot)
         }
         ReloadLog().askedByPerson()
+        return .result()
+    }
+}
+
+struct RefreshBathIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "刷新浴室空位"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await AppHooks.refreshBath?()
         return .result()
     }
 }

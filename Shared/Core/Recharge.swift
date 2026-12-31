@@ -77,6 +77,7 @@ struct RechargeDesk: Equatable, Sendable {
     /// 电表号和是哪间宿舍，只有电费用。
     var meter: String?
     var room: String?
+    var building: String?
     /// 上次在学校网页里用的付款方式。
     var lastWay: PayWay?
     /// 学校给每种付款方式配的图。
@@ -153,7 +154,9 @@ struct RechargeDesk: Equatable, Sendable {
         lastWay = ways.first { $0.code(for: kind) == code }
     }
 
-    mutating func fill(_ found: ElectricMeter) { (balance, meter, room) = (found.left, found.number, found.room) }
+    mutating func fill(_ found: ElectricMeter) {
+        (balance, meter, room, building) = (found.left, found.number, found.room, found.building)
+    }
 
     /// 用户填的金额换成学校要的写法。规则和学校网页一致：大于 0，不超过上限，最多两位小数。
     static func amount(_ text: String, upTo largest: Int = RechargeKind.card.largest) -> String? {

@@ -87,9 +87,9 @@ struct WidgetGuide: View {
                     }
                     section("用水码", "获取后显示在灵动岛和锁屏，Apple Watch 使用下方第二种布局。" + (model.waterCode == nil ? "图中数字为示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
-                        WaterCodeBanner(code: code)
+                        WaterCodeBanner(code: code, bath: model.baths.forActivity)
                             .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))
-                        WaterCodeCompactCard(code: code)
+                        WaterCodeCompactCard(code: code, bath: model.baths.forActivity)
                             .frame(width: 176, height: 84)
                             .background(.black, in: .rect(cornerRadius: 20, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.18)) }

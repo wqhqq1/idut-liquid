@@ -69,6 +69,9 @@ private struct WebPageBody: View {
                     }
                 }
                 .navigationTitle(route.title)
+                .navigationDestination(isPresented: Binding(get: { page?.showsBaths == true }, set: { page?.showsBaths = $0 })) {
+                    BathroomView()
+                }
                 .softTopEdge()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -126,6 +129,7 @@ private struct WebPageBody: View {
     }
 
     private func endRecording() {
+        page?.recorder?.stop()
         model.stopRecordingPages()
         reviewsTrace = true
     }

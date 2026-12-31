@@ -19,6 +19,7 @@ struct IDUTApp: App {
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.toggleWaterCode = { closes in try await model.toggleWaterCodeFromWidget(closes: closes) }
         AppHooks.endWaterCode = { await model.endWaterCode() }
+        AppHooks.refreshBath = { await model.baths.refresh(in: model, force: true) }
         WaterCodeActivity.watch { model.checkWaterShown() }
         AppHooks.endClassIsland = { await ClassIslandKeeper.closeShown() }
         // 到点上岛和下课时系统也会在后台启动应用，趁这时把下课的收掉，再重新核对后面的课。

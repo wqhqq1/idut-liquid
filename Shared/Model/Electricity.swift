@@ -8,6 +8,8 @@ struct Electricity: Codable, Equatable, Sendable {
     /// 哪间宿舍。只在应用里显示，不交给小组件。
     var room: String?
     var readAt: Date
+    /// 只取学校明确返回的楼栋，不能从门牌号或楼层推算。
+    var building: String?
 
     var degrees: Double { Double(left) ?? 0 }
 

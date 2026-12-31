@@ -33,6 +33,9 @@ struct ProfileView: View {
                             NavigationLink(place.title) { QuickActionEditor(place: place) }
                         }
                         NavigationLink("小组件和灵动岛") { WidgetGuide() }
+                        NavigationLink { DormitoryView() } label: {
+                            LabeledContent("寝室与常用浴室", value: model.baths.dormitory.bath?.title ?? "未选择")
+                        }
                         NavigationLink { ClassIslandView() } label: {
                             LabeledContent("课程灵动岛", value: model.showsClassIsland ? "提前 \(model.classIslandMinutes) 分钟" : "关")
                         }
@@ -57,6 +60,7 @@ struct ProfileView: View {
                     Section {
                         Button("录制网络自助", systemImage: "record.circle") { Task { await model.recordNetworkHelp() } }
                         Button("录制玉兰卡", systemImage: "record.circle") { Task { await model.recordCard() } }
+                        Button("录制浴室查询", systemImage: "record.circle") { Task { await model.recordBaths() } }
                         if model.isRecordingPages {
                             Button("结束网页记录", systemImage: "stop.circle") { model.stopRecordingPages(); hasTrace = true; reviewsTrace = true }
                         } else if hasTrace { Button("查看上次记录", systemImage: "doc.text.magnifyingglass") { reviewsTrace = true } }

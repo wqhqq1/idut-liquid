@@ -29,8 +29,8 @@ struct ClassCountdown: View {
     }
 }
 
-private extension EnvironmentValues {
-    var classIslandHasLimitedWidth: Bool {
+extension EnvironmentValues {
+    var compactIslandHasLimitedWidth: Bool {
         #if compiler(>=6.4)
         if #available(iOS 27.0, *) { return isDynamicIslandLimitedInWidth }
         #endif
@@ -41,7 +41,7 @@ private extension EnvironmentValues {
 /// 灵动岛收起时的课名，排成两行，圆环那侧才不会被撑宽。
 struct ClassIslandName: View {
     var name: String
-    @Environment(\.classIslandHasLimitedWidth) private var limitedWidth
+    @Environment(\.compactIslandHasLimitedWidth) private var limitedWidth
 
     var body: some View {
         let lines = IslandName.lines(name, words: words, limitedWidth: limitedWidth).components(separatedBy: "\n")

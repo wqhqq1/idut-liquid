@@ -10,7 +10,7 @@ enum AppTab: String, Hashable {
 
 /// 首页上可以推进去的页面。
 enum HomePage: String, Hashable {
-    case exams, card, network, electricity, lowBalance, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders, about
+    case exams, card, baths, network, electricity, lowBalance, classIsland, widgets, shortcuts, homeActions, homeCards, sports, sportsReads, widgetReads, reminders, about
 }
 
 /// 从哪里都能弹出来的页面。
@@ -108,6 +108,7 @@ final class AppModel {
     private(set) var isFetchingWaterCode = false
     /// 浴室的开放时间，读到学校给的之前先按平时的来。
     private(set) var bathroom = Bathroom.usual
+    let baths = BathStore()
 
     var tab = AppTab.home
     var homePath: [HomePage] = []
@@ -309,6 +310,7 @@ final class AppModel {
     }
 
     private func resetContent() {
+        baths.reset()
         timetable = Loadable()
         ownCourses = []
         exams = Loadable()
@@ -356,6 +358,7 @@ final class AppModel {
         if let current = usage.value { TrafficLog().add(current) }
         trafficReadings = TrafficLog().load()
         restore(&electricity, .electricity)
+        baths.restore(from: cache)
         powerReadings = PowerLog().load()
         if waterCode == nil { waterCode = cache.load(.waterCode, as: WaterCode.self)?.value }
         if waterCode?.isValid(at: AppClock.now) == false { waterCode = nil }
@@ -399,6 +402,7 @@ final class AppModel {
     private var widgetPower: Electricity? {
         var power = electricity.value
         power?.room = nil
+        power?.building = nil
         return power
     }
 
@@ -588,7 +592,7 @@ final class AppModel {
     /// 在网费或电费充值里看到了更新的余额，或者换了校区。
     func keep(_ desk: RechargeDesk) {
         if mode == .signedIn, desk.kind == .electricity, let campus = desk.campus, let left = desk.balance {
-            let power = Electricity(left: left, campus: campus, room: desk.room, readAt: AppClock.now)
+            let power = Electricity(left: left, campus: campus, room: desk.room, readAt: AppClock.now, building: desk.building)
             electricity = Loadable(value: power, updatedAt: power.readAt)
             cache.save(power, .electricity, at: power.readAt)
             notePower()
@@ -1075,8 +1079,14 @@ final class AppModel {
 
     // MARK: 常用服务
 
+    /// 玉兰卡的子页面不一定单列在学校的服务目录里。
+    var serviceList: [SchoolService] {
+        let list = services.value ?? []
+        return list.contains(where: \.isBathQuery) ? list : list + [.baths]
+    }
+
     var pinnedServices: [SchoolService] {
-        let all = services.value ?? []
+        let all = serviceList
         return pinned.compactMap { id in all.first { $0.id == id } }
     }
 
@@ -1103,7 +1113,40 @@ final class AppModel {
         if mode == .signedIn { defaults.set(ids, forKey: Preference.pinned) }
     }
 
+    // MARK: 浴室空位
+
+    func readBathReport(areaID: String?, room: String, campus: String?) async throws -> BathReport {
+        if mode == .demo { return try DemoData.bathReport(areaID: areaID, room: room, campus: campus, now: AppClock.now) }
+        guard mode == .signedIn else { throw SchoolError.needLogin("请先登录") }
+        await restoreSession()
+        return try await reading {
+            try await throughCard {
+                do {
+                    if let report = try await client.bathReport(areaID: areaID, room: room, campus: campus) { return report }
+                } catch let error as SchoolError {
+                    switch error {
+                    case .unavailable, .refused:
+                        guard await client.cardPass != nil else { throw error }
+                    default: throw error
+                    }
+                }
+                try Task.checkCancellation()
+                guard mode == .signedIn else { throw CancellationError() }
+                await prepareWeb()
+                let pass = try await client.enterCard()
+                try Task.checkCancellation()
+                return try await BathPageReader.read(pass: pass, areaID: areaID, room: room, campus: campus)
+            }
+        }
+    }
+
     // MARK: 用水码
+
+    private func presentWaterCode(_ code: WaterCode) async throws {
+        // 先显示用水码，查空位失败也不影响用水。
+        try await WaterCodeActivity.show(code, bath: baths.forActivity)
+        Task { await baths.refresh(in: self) }
+    }
 
     /// 今天已经有码就直接显示，没有才去学校申请，免得浪费每天唯一的一次机会。返回这次是不是新申请的。
     @discardableResult
@@ -1111,7 +1154,7 @@ final class AppModel {
         let now = AppClock.now
         await WaterCodeActivity.removeExpired(at: now)
         if let waterCode, waterCode.isValid(at: now) {
-            try await WaterCodeActivity.show(waterCode)
+            try await presentWaterCode(waterCode)
             return false
         }
         switch mode {
@@ -1125,10 +1168,10 @@ final class AppModel {
             defer { Task { bathroom = await client.bathroom } }
             let result = try await throughCard { try await self.client.waterCode() }
             keep(result.code)
-            try await WaterCodeActivity.show(result.code)
+            try await presentWaterCode(result.code)
             return result.isNew
         }
-        if let waterCode { try await WaterCodeActivity.show(waterCode) }
+        if let waterCode { try await presentWaterCode(waterCode) }
         return true
     }
 
@@ -1144,6 +1187,7 @@ final class AppModel {
             waterNotice = nil
             checkWaterShown()
             publish()
+            await baths.refresh(in: self)
         } catch {
             waterNotice = WaterNotice(text: shortReason(), at: .now)
             publish()
@@ -1182,6 +1226,7 @@ final class AppModel {
     func checkWaterInBackground() async {
         await WaterCodeActivity.removeExpired(at: AppClock.now)
         checkWaterShown()
+        if isWaterShown { await baths.refresh(in: self) }
     }
 
     /// 应用在后台时，系统有时会漏掉更新小组件的请求。隔几秒看一眼，还写着旧状态的就再叫一次。
@@ -1278,6 +1323,7 @@ final class AppModel {
         switch action {
         case .timetable: tab = .timetable
         case .card: show(.card)
+        case .baths: show(.baths)
         case .exams: show(.exams)
         case .sports: show(.sports)
         case .grades: openPage("成绩", SchoolLinks.gradeSheet, agent: .desktop)
@@ -1393,6 +1439,7 @@ final class AppModel {
     // MARK: 打开网页
 
     func open(_ service: SchoolService) {
+        if service.isBathQuery { return run(.baths) }
         guard mode == .signedIn else {
             notice = "演示模式不支持打开网页，请先登录"
             return
@@ -1428,6 +1475,14 @@ final class AppModel {
             return
         }
         web = WebRoute(title: "录制中", url: SchoolLinks.cardHome, recorder: await recorder())
+    }
+
+    func recordBaths() async {
+        guard mode == .signedIn else { notice = "请先登录"; return }
+        stopRecordingPages()
+        let trace = PageRecorder(secrets: await traceSecrets(), bathOnly: true)
+        web = WebRoute(title: "录制浴室查询", url: SchoolLinks.cardHome, cardPage: .baths, recorder: trace)
+        notice = "请等列表出现，切换一次区域，再点“结束记录”"
     }
 
     /// 录一次网络自助，看看流量和网费从哪里读。

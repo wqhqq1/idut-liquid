@@ -42,5 +42,6 @@ extension WidgetSnapshot {
         PowerLog().add(power)
         electricity = power
         electricity?.room = nil
+        electricity?.building = nil
     }
 }

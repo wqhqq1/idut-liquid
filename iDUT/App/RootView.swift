@@ -37,6 +37,7 @@ struct RootView: View {
             guard phase == .active else { return }
             replay.resume(at: AppClock.now)
             model.loadMissedCache()
+            if model.isWaterShown { Task { await model.baths.refresh(in: model) } }
             Task { await model.renewLoginIfNeeded() }
             Task { await model.refreshMoneyIfStale() }
             Task { await model.rereadFailed() }

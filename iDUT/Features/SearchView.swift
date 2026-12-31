@@ -76,7 +76,7 @@ struct SearchView: View {
     }
 
     private func serviceRow(_ service: SchoolService) -> some View {
-        Button { model.open(service) } label: {
+        ServiceLink(service: service) {
             HStack(spacing: 12) {
                 ServiceIcon(service: service, size: 38)
                 VStack(alignment: .leading, spacing: 2) {
@@ -95,7 +95,7 @@ struct SearchView: View {
     }
 
     private var services: [SchoolService] {
-        (model.services.value ?? []).filter { matches($0.name, $0.summary) }
+        model.serviceList.filter { matches($0.name, $0.summary) || ($0.isBathQuery && matches("浴室空位", "洗浴位置空余情况", "洗澡", "智能水控")) }
     }
 
     private var courses: [CourseMeeting] {

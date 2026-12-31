@@ -41,6 +41,7 @@ struct HomeView: View {
                 switch page {
                 case .exams: ExamsView()
                 case .card: CardView()
+                case .baths: BathroomView()
                 case .network: NetworkView()
                 case .electricity: ElectricityView()
                 case .lowBalance: LowBalanceView()

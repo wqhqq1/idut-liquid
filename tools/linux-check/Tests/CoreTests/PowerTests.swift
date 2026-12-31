@@ -16,6 +16,35 @@ final class PowerTests: XCTestCase {
         let full = JSON(text: #"{"comAddress":1,"buildingName":"一楼","floorName":"三层","roomName":"312","remaining":5.5}"#)!
         XCTAssertEqual(ElectricMeter(full)?.room, "一楼 三层 312"); XCTAssertEqual(ElectricMeter(full)?.left, "5.5")
         XCTAssertNil(ElectricMeter(JSON(text: "{}")!))
+        let noBuilding = JSON(text: #"{"comAddress":"1","buildingName":"","floorName":"3楼","roomName":"312","remaining":12}"#)!
+        XCTAssertNil(ElectricMeter(noBuilding)?.building)
+    }
+
+    func testBathRecommendationRequiresOneBuildingInOneArea() {
+        let west = BathArea(id: "01", name: "西山公寓")
+        let north = BathArea(id: "02", name: "北山公寓")
+        let hall = BathHall(name: "西山1舍浴室", section: "男浴", status: "营业中", free: 7, total: 12)
+        var board = BathReport(areas: [west, north], area: west, halls: [hall, BathHall(name: "西山11舍浴室")], readAt: now)
+        XCTAssertEqual(board.recommendation(for: "西山公寓１号楼", campus: "E002"), hall)
+        XCTAssertNil(board.recommendation(for: "312", campus: "E002"))
+        XCTAssertNil(board.recommendation(for: "1舍", campus: "E002"))
+        XCTAssertNil(board.recommendation(for: "北山1舍", campus: nil))
+        board.halls.append(BathHall(name: "西山1舍浴室", section: "女浴"))
+        XCTAssertNil(board.recommendation(for: "西山1舍", campus: nil))
+        XCTAssertEqual(board.reading(for: BathChoice(area: west, title: hall.title))?.free, 7)
+        XCTAssertNil(board.reading(for: BathChoice(area: north, title: hall.title)))
+    }
+
+    func testBathroomCountLabelsAndClosedState() {
+        func hall(_ labels: [String], status: String = "营业中") -> BathHall {
+            BathParser.hall(name: "示例浴室", section: nil, status: status, metrics: labels, detail: labels.joined(separator: " "))
+        }
+        XCTAssertEqual(hall(["全部位置 18", "空余位置 0"]).available, 0)
+        XCTAssertEqual(hall(["18 个全部", "4 个空闲"]).available, 4)
+        XCTAssertEqual(hall(["总数 18", "剩余 4"]).total, 18)
+        XCTAssertNil(hall(["总数 18", "使用中 10"]).available)
+        XCTAssertNil(hall(["总数 18", "剩余 19"]).available)
+        XCTAssertNil(hall(["总数 18", "剩余 15"], status: "暂停营业").available)
     }
 
     // MARK: 用量

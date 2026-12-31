@@ -41,6 +41,22 @@ struct CardView: View {
                         .disabled(model.isFetchingWaterCode)
                     }
                     .buttonStyle(.glass)
+                    TimelineView(.everyMinute) { context in
+                        if model.waterCode?.isValid(at: AppClock.adjust(context.date)) != true {
+                            NavigationLink(value: HomePage.baths) {
+                                HStack {
+                                    Label("浴室空位", systemImage: "drop.circle.fill")
+                                    if let bath = model.baths.forActivity {
+                                        Spacer(minLength: 6)
+                                        Text(bath.summary).font(.subheadline.weight(.medium))
+                                            .accessibilityLabel("\(bath.name)，\(bath.summary)")
+                                    }
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glass)
+                        }
+                    }
                 }
                 .controlSize(.large)
                 .font(.body.weight(.semibold))
@@ -67,6 +83,7 @@ struct CardView: View {
             TradeList(isFiltering: $isFiltering)
         }
         .background(Palette.page)
+        .task { await model.baths.refresh(in: model) }
         .task {
             await model.checkWaterCode()
             await model.refreshTrades()
@@ -75,11 +92,12 @@ struct CardView: View {
         .refreshable {
             await model.pullToRefresh { model in
                 async let balance: Void = model.refreshBalance()
+                async let baths: Void = model.baths.refresh(in: model, force: true)
                 await model.checkWaterCode()
                 await model.refreshTrades()
                 await model.fillSpendingHistory()
                 await model.reloadTradeRange()
-                await balance
+                _ = await (balance, baths)
             }
         }
         .navigationTitle("玉兰卡")
@@ -115,23 +133,61 @@ private struct WaterHoursNote: View {
     }
 }
 
-/// 今天的用水码。上岛以后这里也一直看得到。
+/// 今天的用水码和常用浴室最近一次的空位。
 private struct WaterCodePanel: View {
     var code: WaterCode
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         TimelineView(.everyMinute) { context in
             if code.isValid(at: AppClock.adjust(context.date)) {
-                HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("洗浴用水码", systemImage: "shower.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.accent)
                         WaterCodeDigits(code: code, size: 38)
                         Text("\(code.validityText)。按“确认”输入，再按“确认”暂停，按“取消”结束").font(.footnote).foregroundStyle(.secondary)
                     }
-                    Spacer(minLength: 0)
+                    Divider()
+                    HStack(spacing: 12) {
+                        NavigationLink(value: HomePage.baths) {
+                            HStack {
+                                bathLabel
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            .contentShape(.rect)
+                        }
+                        if model.baths.dormitory.bath != nil {
+                            Button("刷新浴室空位", systemImage: "arrow.clockwise") {
+                                Task { await model.baths.refresh(in: model, force: true) }
+                            }
+                            .labelStyle(.iconOnly).buttonStyle(.glass)
+                            .disabled(model.baths.isUpdating)
+                        }
+                    }
                 }
                 .card()
             }
+        }
+    }
+
+    @ViewBuilder
+    private var bathLabel: some View {
+        if let reading = model.baths.forActivity {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(reading.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                HStack(spacing: 6) {
+                    Text(reading.summary).fontWeight(.semibold).foregroundStyle(Palette.accent)
+                    if let date = reading.readAt { Text("\(SchoolCalendar.time(date)) 更新") }
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+                if model.baths.failed {
+                    Text("空位未能更新，轻点查看其他浴室").font(.caption).foregroundStyle(Palette.warning)
+                }
+            }
+            .multilineTextAlignment(.leading)
+        } else {
+            Label("查看浴室空位", systemImage: "drop.circle.fill").font(.subheadline.weight(.semibold))
         }
     }
 }

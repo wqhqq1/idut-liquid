@@ -30,6 +30,7 @@ enum SchoolLinks {
         case transactions = "openQueryCardSelfTrade"
         case payCode = "openVirtualcard"
         case waterCode = "boilingWater"
+        case baths = "openMBathroomDevice"
         case netPay = "openNetPay"
         case electricity = "openElePay"
     }

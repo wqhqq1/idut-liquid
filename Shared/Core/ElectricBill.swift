@@ -5,13 +5,15 @@ struct ElectricMeter: Equatable, Sendable {
     /// 电表号，充值时要带上。
     var number: String
     var room: String?
+    var building: String?
     var left: String
 
     /// 没有绑定宿舍时学校给的是空的。楼和楼层不一定都有。
     init?(_ result: JSON) {
         guard let number = result["comAddress"].string, let left = result["remaining"].string else { return nil }
         (self.number, self.left) = (number, left)
-        let parts = [result["buildingName"].string ?? result["piplineName"].string, result["floorName"].string, result["roomName"].string].compactMap { $0 }
+        building = result["buildingName"].string ?? result["piplineName"].string
+        let parts = [building, result["floorName"].string, result["roomName"].string].compactMap { $0 }
         room = parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 }
@@ -29,10 +31,12 @@ extension SchoolClient {
     /// 只要剩余电量。不知道是哪个校区时，先问上次选的，再把主校区和开发区各问一次。
     func electricity(in campus: String?, now: Date) async throws -> Electricity {
         guard let holder = session?.studentNumber else { throw SchoolError.needLogin("请先登录") }
-        if let campus, let meter = try? await electricMeter(of: holder, in: campus) { return Electricity(left: meter.left, campus: campus, room: meter.room, readAt: now) }
+        if let campus, let meter = try? await electricMeter(of: holder, in: campus) {
+            return Electricity(left: meter.left, campus: campus, room: meter.room, readAt: now, building: meter.building)
+        }
         let last = try? await askCard("/myaccount/querywechatUserLastInfo", ["idserial": holder])
         let (found, meter) = try await findMeter(of: holder, last: last?["elelastbind"].string.flatMap { JSON(text: $0) }?["factorycode"].string)
-        return Electricity(left: meter.left, campus: found, room: meter.room, readAt: now)
+        return Electricity(left: meter.left, campus: found, room: meter.room, readAt: now, building: meter.building)
     }
 
     private func findMeter(of holder: String, last: String?) async throws -> (campus: String, meter: ElectricMeter) {

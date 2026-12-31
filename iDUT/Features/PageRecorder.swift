@@ -13,16 +13,23 @@ final class PageRecorder: NSObject {
     private let envelope = CardEnvelope(cipher: CardCipher())
     /// 只记跳转和请求的大概，用来看登录卡在哪一步，可以跨好几个网页一直记。
     let isBrief: Bool
+    private let bathOnly: Bool
     private var isStopped = false
 
     /// `continues` 是接着上次的写，应用重新打开过也不会断。
-    init(secrets: [String], isBrief: Bool = false, continues: Bool = false) {
+    init(secrets: [String], isBrief: Bool = false, continues: Bool = false, bathOnly: Bool = false) {
         self.isBrief = isBrief
+        self.bathOnly = bathOnly
         let used = continues ? (try? FileManager.default.attributesOfItem(atPath: Self.file.path)[.size] as? Int) ?? 0 : 0
         trace = PageTrace(secrets: secrets, limit: isBrief ? 600_000 : 1_200_000, used: used)
         super.init()
         if !continues { Self.discard() }
-        note(used > 0 ? "应用重新打开了" : "环境", Self.environment)
+        if bathOnly {
+            trace.add("浴室查询", at: 0, "只记录浴室查询字段和列表样例。切换区域后请结束记录。")
+            save()
+        } else {
+            note(used > 0 ? "应用重新打开了" : "环境", Self.environment)
+        }
     }
 
     func hide(_ secrets: [String]) { trace.hide(secrets) }
@@ -32,13 +39,13 @@ final class PageRecorder: NSObject {
     func attach(to configuration: WKWebViewConfiguration) {
         configuration.userContentController.removeScriptMessageHandler(forName: "idutTrace")
         configuration.userContentController.addUserScript(
-            WKUserScript(source: Self.script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+            WKUserScript(source: Self.script(bathOnly: bathOnly), injectionTime: .atDocumentStart, forMainFrameOnly: bathOnly)
         )
         configuration.userContentController.add(self, name: "idutTrace")
     }
 
     func note(_ kind: String, _ text: String, isCode: Bool = false) {
-        guard !isStopped else { return }
+        guard !isStopped, !bathOnly else { return }
         var text = text
         if isBrief {
             guard let short = Self.brief(kind, text) else { return }
@@ -113,12 +120,24 @@ final class PageRecorder: NSObject {
     }
 
     /// 只在学校的页面里工作，不改动网页的行为。
-    private static let script = """
+    private static func script(bathOnly: Bool) -> String {
+        """
     (function() {
       if (window.__idutTrace || !/(^|\\.)dlut\\.edu\\.cn$/.test(location.hostname)) return;
+      var bathOnly = \(bathOnly ? "true" : "false");
+      if (bathOnly && (location.origin !== 'https://card.m.dlut.edu.cn' || location.pathname !== '/waterpage/openMBathroomDevice')) return;
+      const queries = \(JSON.encode(BathTrace.queries.sorted()) ?? "[]");
+      function allowed(url) {
+        if (!bathOnly) return true;
+        try {
+          const target = new URL(url, location.href);
+          return target.origin === location.origin && queries.includes(target.pathname);
+        } catch (e) { return false; }
+      }
       window.__idutTrace = true;
       var plainFetch = window.fetch ? window.fetch.bind(window) : null;
       function send(kind, text, code) {
+        if (bathOnly && !['请求','回应','浴室列表'].includes(kind)) return;
         try { window.webkit.messageHandlers.idutTrace.postMessage({kind: kind, text: String(text), code: !!code}); } catch (e) {}
       }
       function cut(text, n) { text = text == null ? '' : String(text); return text.length > n ? text.slice(0, n) + '…（共' + text.length + '字）' : text; }
@@ -135,25 +154,33 @@ final class PageRecorder: NSObject {
       XMLHttpRequest.prototype.open = function(method, url) { this.__idut = {method: method, url: url}; return open.apply(this, arguments); };
       XMLHttpRequest.prototype.send = function(data) {
         var info = this.__idut || {}, xhr = this;
-        send('请求', info.method + ' ' + new URL(info.url, location.href).href + '\\n内容：' + cut(body(data), 4000));
+        if (!allowed(info.url)) return push.apply(this, arguments);
+        const target = new URL(info.url, location.href);
+        send('请求', info.method + ' ' + (bathOnly ? target.pathname : target.href) + '\\n内容：' + cut(body(data), bathOnly ? 64000 : 4000));
         xhr.addEventListener('loadend', function() {
           var text = '';
           try { text = xhr.responseType === '' || xhr.responseType === 'text' ? xhr.responseText : xhr.responseType === 'json' ? JSON.stringify(xhr.response) : '（' + xhr.responseType + '）'; } catch (e) {}
-          send('回应', xhr.status + ' ' + info.url + '\\n' + cut(text, 200000));
+          send('回应', xhr.status + ' ' + (bathOnly ? target.pathname : info.url) + '\\n' + cut(text, bathOnly ? 600000 : 200000));
           later();
         });
         return push.apply(this, arguments);
       };
       if (plainFetch) window.fetch = function(input, init) {
         var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+        if (!allowed(url)) return plainFetch(input, init);
         var method = (init && init.method) || (input && input.method) || 'GET';
-        send('请求', method + ' ' + new URL(url, location.href).href + '\\n内容：' + cut(body(init && init.body), 4000));
+        const target = new URL(url, location.href);
+        const requestBody = text => send('请求', method + ' ' + (bathOnly ? target.pathname : target.href) + '\\n内容：' + cut(text, bathOnly ? 64000 : 4000));
+        if (bathOnly && !init?.body && input instanceof Request) {
+          try { input.clone().text().then(requestBody).catch(() => {}); } catch (e) {}
+        } else { requestBody(body(init && init.body)); }
         return plainFetch(input, init).then(function(response) {
-          try { response.clone().text().then(function(text) { send('回应', response.status + ' ' + url + '\\n' + cut(text, 16000)); later(); }); } catch (e) {}
+          try { response.clone().text().then(function(text) { send('回应', response.status + ' ' + (bathOnly ? target.pathname : url) + '\\n' + cut(text, bathOnly ? 600000 : 16000)); later(); }); } catch (e) {}
           return response;
         });
       };
       document.addEventListener('click', function(event) {
+        if (bathOnly) { later(); return; }
         var node = event.target;
         for (var i = 0; node && node !== document && i < 5; i++) {
           if (/^(A|BUTTON|INPUT|LI|LABEL)$/.test(node.tagName) || node.onclick || node.getAttribute('onclick') || node.getAttribute('data-url')) break;
@@ -164,6 +191,7 @@ final class PageRecorder: NSObject {
         later();
       }, true);
       function form(target) {
+        if (bathOnly) return;
         var parts = [];
         for (var i = 0; i < target.elements.length; i++) { var e = target.elements[i]; if (e.name) parts.push(e.name + '=' + (e.type === 'password' ? '' : e.value)); }
         send('提交表单', (target.method || 'get') + ' ' + target.action + '\\n内容：' + cut(parts.join('&'), 4000));
@@ -176,6 +204,17 @@ final class PageRecorder: NSObject {
       function later() { if (!timer) timer = setTimeout(function() { timer = null; snapshot(); }, 900); }
       function snapshot() {
         if (!document.body || count > 14) return;
+        if (bathOnly) {
+          const cards = [...document.querySelectorAll('#br-view .br-view')].slice(0, 2);
+          if (!cards.length) return;
+          const rows = cards.map(card => [...card.querySelectorAll('[class*="br-"]')].map(el => {
+            const style = [...el.classList].filter(s => /^br-[a-z-]+$/i.test(s)).join(' ');
+            const value = (el.innerText || '').trim().replace(/\\s+/g, ' ');
+            return style + (value && value.length <= 44 && !el.closest('.br-title,.br-top') ? ' ' + value : '');
+          }).join('\\n')).join('\\n');
+          if (last !== rows) { last = rows; count++; send('浴室列表', rows); }
+          return;
+        }
         var copy = document.body.cloneNode(true);
         copy.querySelectorAll('script, style, svg').forEach(function(n) { n.remove(); });
         var html = copy.outerHTML.replace(/\\s+/g, ' ');
@@ -206,11 +245,23 @@ final class PageRecorder: NSObject {
       window.addEventListener('pagehide', snapshot);
     })();
     """
+    }
 }
 
 extension PageRecorder: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let kind = body["kind"] as? String, let text = body["text"] as? String else { return }
+        if bathOnly {
+            guard !isStopped, message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == "card.m.dlut.edu.cn",
+                  message.frameInfo.securityOrigin.protocol == "https" else { return }
+            if kind == "浴室列表" {
+                trace.add(kind, at: Date().timeIntervalSince(started), BathTrace.list(text))
+            } else if ["请求", "回应"].contains(kind), let packet = BathTrace.packet(text, envelope: envelope) {
+                trace.add(kind, at: Date().timeIntervalSince(started), packet)
+            }
+            save()
+            return
+        }
         note(kind, text, isCode: body["code"] as? Bool ?? false)
     }
 }

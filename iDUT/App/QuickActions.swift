@@ -4,12 +4,13 @@ import UserNotifications
 
 /// 应用自带的常用功能。首页顶上的按钮和长按图标的菜单都用它。
 enum AppAction: String, CaseIterable {
-    case payCode, waterCode, timetable, card, recharge, exams, sports, grades, map, network, traffic, electricity, power
+    case payCode, waterCode, baths, timetable, card, recharge, exams, sports, grades, map, network, traffic, electricity, power
 
     var title: String {
         switch self {
         case .payCode: "付款码"
         case .waterCode: "用水码"
+        case .baths: "浴室空位"
         case .timetable: "课表"
         case .card: "玉兰卡和流水"
         case .recharge: "充值"
@@ -28,6 +29,7 @@ enum AppAction: String, CaseIterable {
         switch self {
         case .payCode: "qrcode"
         case .waterCode: "shower.fill"
+        case .baths: "drop.circle.fill"
         case .timetable: "calendar"
         case .card: "creditcard.fill"
         case .recharge: "plus.circle.fill"

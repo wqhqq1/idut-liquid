@@ -24,6 +24,20 @@ final class PayTests: XCTestCase {
         return client
     }
 
+    // 合成数据只覆盖能直接读取的结构。网页改版时应改走列表读取，不能误报满员。
+    func testBathQueryDoesNotApplyForWaterCode() async throws {
+        card.replies["/bathroom/getBathroomInfo"] = #"{"success":true,"resultData":{"data":[{"areacode":"001","areaname":"西山公寓"},{"areacode":"002","areaname":"北山公寓"}]}}"#
+        card.replies["/bathroom/getBuildBathroom"] = #"{"success":true,"data":[{"bathroomname":"北山1舍浴室","areacode":"002","status":"营业中","freeNum":"0","total":20}]}"#
+        let client = try await signedIn()
+        let report = try await client.bathReport(areaID: "002", room: "西山1舍", campus: nil)
+        XCTAssertEqual(report?.area.name, "北山公寓")
+        XCTAssertEqual(report?.halls.first?.available, 0)
+        XCTAssertEqual(card.sent.last?.body["areacode"].string, "002")
+        XCTAssertFalse(card.log.contains { $0.contains("orderBathroom") || $0.contains("getOrderList") })
+        let unknown = try await client.bathReport(areaID: "001", room: "", campus: nil)
+        XCTAssertNil(unknown, "不能把北山的读数算给西山")
+    }
+
     func testReadsPayCodeAndItsOutcome() async throws {
         card.pages["/virtualcard/openVirtualcard"] = codePage
         card.replies["/virtualcard/queryOrderStatus"] = #"{"message":"成功","resultData":{"paytime":"2026-12-23 07:32:38","message":"支付失败，付款码未使用","status":"5"},"success":true}"#
@@ -238,7 +252,7 @@ final class PayTests: XCTestCase {
         card.replies["/business/queryEleInfoByIdserialNew"] = meterReply
         let client = try await signedIn(), now = Fixture.date(2026, 12, 23, 15, 0)
         let first = try await client.electricity(in: nil, now: now)
-        XCTAssertEqual(first, Electricity(left: "64.80", campus: "E002", room: "示例楼 312", readAt: now))
+        XCTAssertEqual(first, Electricity(left: "64.80", campus: "E002", room: "示例楼 312", readAt: now, building: "示例楼"))
         let count = card.sent.count
         _ = try await client.electricity(in: "E002", now: now)
         XCTAssertEqual(card.sent.count, count + 1)

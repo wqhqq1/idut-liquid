@@ -11,14 +11,13 @@ struct ServicesView: View {
                     if let error = model.services.error {
                         LoadIssue(error: error) { await model.refreshServices() }
                     }
-                    if let services = model.services.value {
-                        ForEach(groups(services), id: \.category) { group in
-                            VStack(alignment: .leading, spacing: 12) {
-                                SectionTitle(text: group.category.rawValue)
-                                ServiceGrid(services: group.services).card()
-                            }
+                    ForEach(groups(model.serviceList), id: \.category) { group in
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionTitle(text: group.category.rawValue)
+                            ServiceGrid(services: group.services).card()
                         }
-                    } else if model.services.isLoading {
+                    }
+                    if model.services.isFirstLoad {
                         ProgressView("正在读取服务列表").frame(maxWidth: .infinity).padding(.top, 80)
                     }
                 }
@@ -105,7 +104,7 @@ struct PinEditor: View {
                 Text("拖动右侧把手调整顺序")
             }
             Section("可添加") {
-                ForEach((model.services.value ?? []).filter { !model.pinned.contains($0.id) }) { service in
+                ForEach(model.serviceList.filter { !model.pinned.contains($0.id) }) { service in
                     row(service, symbol: "plus.circle.fill", color: .green)
                 }
             }

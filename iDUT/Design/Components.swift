@@ -140,6 +140,7 @@ struct ServiceStyle {
     ]
 
     static func of(_ service: SchoolService) -> ServiceStyle {
+        if service.isBathQuery { return ServiceStyle(symbol: "drop.circle.fill", tint: Palette.tint(0)) }
         if let rule = rules.first(where: { rule in rule.keywords.contains { service.name.contains($0) } }) {
             return ServiceStyle(symbol: rule.symbol, tint: Palette.tint(rule.tint))
         }
@@ -148,12 +149,26 @@ struct ServiceStyle {
     }
 }
 
+struct ServiceLink<Content: View>: View {
+    var service: SchoolService
+    @ViewBuilder var label: Content
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if service.isBathQuery {
+            NavigationLink { BathroomView() } label: { label }
+        } else {
+            Button { model.open(service) } label: { label }
+        }
+    }
+}
+
 struct ServiceTile: View {
     var service: SchoolService
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button { model.open(service) } label: {
+        ServiceLink(service: service) {
             VStack(spacing: 8) {
                 ServiceIcon(service: service)
                 Text(service.name)

@@ -44,12 +44,12 @@ enum WaterCodeActivity {
         Task { for await activity in Activity<WaterCodeAttributes>.activityUpdates { follow(activity) } }
     }
 
-    static func show(_ code: WaterCode) async throws {
+    static func show(_ code: WaterCode, bath: BathReading?) async throws {
         guard isEnabled else {
             throw SchoolError.unavailable("实时活动未开启，请在系统设置中为 i大工 开启。")
         }
         let running = shown
-        let state = WaterCodeAttributes.ContentState(code: code, since: running == nil ? .now : running?.content.state.since)
+        let state = WaterCodeAttributes.ContentState(code: code, since: running == nil ? .now : running?.content.state.since, bath: bath)
         let content = ActivityContent(state: state, staleDate: AppClock.systemDate(for: code.expiresAt))
         if let running {
             await running.update(content)
@@ -64,6 +64,14 @@ enum WaterCodeActivity {
                 _ = try Activity.request(attributes: WaterCodeAttributes(), content: content, pushType: nil)
             }
         }
+    }
+
+    static func updateBath(_ bath: BathReading?) async {
+        guard let running = shown else { return }
+        var state = running.content.state
+        guard state.bath != bath, state.code.isValid(at: AppClock.now) else { return }
+        state.bath = bath
+        await running.update(ActivityContent(state: state, staleDate: running.content.staleDate))
     }
 
     static func end() async {
