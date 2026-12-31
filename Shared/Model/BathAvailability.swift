@@ -44,6 +44,12 @@ struct BathReading: Codable, Hashable, Sendable {
     var isClosed: Bool
     var readAt: Date?
 
+    /// 实时活动的横条和圆环都表示空位占比。已满时进度为零，缺少总位数时不画比例。
+    var availability: (free: Int, total: Int, fraction: Double)? {
+        guard !isClosed, let free, let total, total > 0, (0...total).contains(free) else { return nil }
+        return (free, total, Double(free) / Double(total))
+    }
+
     var summary: String {
         if isClosed { return status ?? "未开放" }
         guard let free else { return "空位数未知" }

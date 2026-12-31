@@ -23,30 +23,53 @@ struct WaterCodeLiveActivity: Widget {
                     WaterCodeIslandBody(code: code, bath: context.state.bath, isExpired: context.isStale)
                 }
             } compactLeading: {
-                if let bath = context.state.bath, let free = bath.free, let date = bath.readAt, !context.isStale {
-                    VStack(spacing: 0) {
-                        Text(free == 0 ? "已满" : "余\(free)").foregroundStyle(Palette.water)
-                        Text(SchoolCalendar.time(date)).font(.system(size: 8)).foregroundStyle(.secondary)
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(1).monospacedDigit().minimumScaleFactor(0.75)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 27).padding(.horizontal, 2)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(bath.name)，\(bath.summary)，\(SchoolCalendar.time(date)) 更新")
-                } else {
-                    Image(systemName: "shower.fill").foregroundStyle(Palette.water)
-                }
+                CompactBathIndicator(bath: context.isStale ? nil : context.state.bath)
             } compactTrailing: {
                 CompactWaterDigits(code: code, expired: context.isStale)
             } minimal: {
-                Image(systemName: "shower.fill").foregroundStyle(Palette.water)
+                CompactBathIndicator(bath: context.isStale ? nil : context.state.bath)
             }
             .keylineTint(Palette.water)
             .widgetURL(AppLink.waterCode.url)
         }
         // 声明小尺寸后，Apple Watch 的智能叠放会用专门的布局，不再只是把灵动岛两端拼起来。
         .supplementalActivityFamilies([.small])
+    }
+}
+
+/// 收起和并列显示时，在圆环里保留空位数。零空位只画底圈，避免圆头留下一小段亮色。
+private struct CompactBathIndicator: View {
+    var bath: BathReading?
+
+    var body: some View {
+        if let bath, let values = bath.availability {
+            ZStack {
+                Circle().stroke(Palette.water.opacity(0.28), lineWidth: 2.5)
+                if values.free > 0 {
+                    Circle().trim(from: 0, to: values.fraction)
+                        .stroke(Palette.water, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Text(String(values.free))
+                    .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .padding(.horizontal, 2)
+                    .contentTransition(.numericText())
+            }
+            .padding(1.5)
+            .frame(width: 22, height: 22)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(bath.activityLabel)
+        } else if let bath, let free = bath.free, !bath.isClosed, bath.total == nil {
+            Text("余\(free)")
+                .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: 24)
+                .foregroundStyle(Palette.water)
+                .accessibilityLabel(bath.activityLabel)
+        } else {
+            Image(systemName: "shower.fill").foregroundStyle(Palette.water)
+        }
     }
 }
 

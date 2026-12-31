@@ -40,13 +40,14 @@ struct WaterCodeBanner: View {
     }
 }
 
-/// Apple Watch 智能叠放和 CarPlay 用的小尺寸。只留码，尽量大。
+/// Apple Watch 智能叠放和 CarPlay 共用小尺寸布局，给空位横条留出一行。
 struct WaterCodeCompactCard: View {
     var code: WaterCode
     var bath: BathReading?
     var isExpired = false
 
     var body: some View {
+        let reading = isExpired ? nil : bath
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: "shower.fill").foregroundStyle(Palette.water)
@@ -54,22 +55,14 @@ struct WaterCodeCompactCard: View {
                 Spacer(minLength: 0)
                 Text(isExpired ? "已停用" : code.validityText).foregroundStyle(.secondary)
             }
-            .font(.caption2)
-            WaterCodeDigits(code: code, size: 34)
+            .font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+            WaterCodeDigits(code: code, size: reading == nil ? 34 : 28)
                 .opacity(isExpired ? 0.4 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            if let bath, !isExpired {
-                HStack(spacing: 5) {
-                    Text(bath.name)
-                    Spacer(minLength: 0)
-                    Text(bath.summary).foregroundStyle(Palette.water).layoutPriority(1)
-                    if let date = bath.readAt { Text(SchoolCalendar.time(date)).foregroundStyle(.secondary) }
-                }
-                .font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
-            }
+            if let reading { WaterBathLine(bath: reading, compact: true) }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, reading == nil ? 8 : 6)
     }
 }
 
@@ -93,24 +86,61 @@ struct WaterCodeIslandBody: View {
     }
 }
 
+extension BathReading {
+    var activityLabel: String {
+        let count = availability.map { "共 \($0.total) 位，空余 \($0.free) 位" } ?? summary
+        let updated = readAt.map { "，\(SchoolCalendar.time($0)) 更新" } ?? ""
+        return "\(name)，\(count)\(updated)"
+    }
+}
+
 private struct WaterBathLine: View {
     var bath: BathReading
+    var compact = false
 
     var body: some View {
-        HStack(spacing: 7) {
-            Text(bath.name).foregroundStyle(.white.opacity(0.85))
-            Spacer(minLength: 0)
-            Text(bath.summary).fontWeight(.semibold).foregroundStyle(Palette.water).layoutPriority(2)
-            if let date = bath.readAt {
-                Text(SchoolCalendar.time(date)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).layoutPriority(1)
+        HStack(spacing: 10) {
+            VStack(spacing: compact ? 3 : 5) {
+                HStack(alignment: .firstTextBaseline, spacing: compact ? 4 : 8) {
+                    Text(bath.name).foregroundStyle(.white.opacity(0.85))
+                    Spacer(minLength: 0)
+                    Group {
+                        if let values = bath.availability {
+                            Text(compact ? "余 \(values.free)/\(values.total)" : "空余 \(values.free) / \(values.total)")
+                        } else {
+                            Text(bath.summary)
+                        }
+                    }
+                    .fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.water).layoutPriority(2)
+                    if let date = bath.readAt {
+                        Text(SchoolCalendar.time(date)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).layoutPriority(1)
+                    }
+                }
+                if let values = bath.availability {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Palette.water.opacity(0.24))
+                            if values.free > 0 {
+                                Capsule().fill(Palette.water)
+                                    .frame(width: proxy.size.width * values.fraction)
+                                    .widgetAccentable()
+                            }
+                        }
+                    }
+                    .frame(height: compact ? 4 : 6)
+                }
             }
-            Button(intent: RefreshBathIntent()) {
-                Image(systemName: "arrow.clockwise").frame(width: 30, height: 30)
-                    .background(.white.opacity(0.16), in: .circle)
+            .font(compact ? .caption2 : .caption).lineLimit(1).minimumScaleFactor(0.8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(bath.activityLabel)
+            if !compact {
+                Button(intent: RefreshBathIntent()) {
+                    Image(systemName: "arrow.clockwise").font(.caption).frame(width: 30, height: 30)
+                        .background(.white.opacity(0.16), in: .circle)
+                }
+                .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("刷新浴室空位")
             }
-            .buttonStyle(.plain).foregroundStyle(.white).accessibilityLabel("刷新浴室空位")
         }
-        .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 

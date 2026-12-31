@@ -85,7 +85,7 @@ struct WidgetGuide: View {
                             .card()
                             .onChange(of: alwaysShowsLockBalance) { model.publish() }
                     }
-                    section("用水码", "获取后显示在灵动岛和锁屏，Apple Watch 使用下方第二种布局。" + (model.waterCode == nil ? "图中数字为示例。" : "")) {
+                    section("用水码", "设置常用浴室后，锁屏和 Apple Watch 上的横条表示空位占比。灵动岛收起后显示圆环，环内是空位数。" + (model.waterCode == nil ? "图中用水码为示例。" : "")) {
                         let code = model.waterCode ?? DemoData.waterCode(now: now)
                         WaterCodeBanner(code: code, bath: model.baths.forActivity)
                             .background(Color(red: 0.05, green: 0.15, blue: 0.29), in: .rect(cornerRadius: 24, style: .continuous))

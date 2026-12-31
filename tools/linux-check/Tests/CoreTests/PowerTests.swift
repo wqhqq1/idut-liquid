@@ -47,6 +47,21 @@ final class PowerTests: XCTestCase {
         XCTAssertNil(hall(["总数 18", "剩余 15"], status: "暂停营业").available)
     }
 
+    func testWaterActivityShowsShareOfFreePlaces() {
+        func fraction(_ free: Int?, _ total: Int?, closed: Bool = false) -> Double? {
+            BathReading(name: "示例浴室", free: free, total: total, isClosed: closed, readAt: now).availability?.fraction
+        }
+        XCTAssertEqual(fraction(8, 20), 0.4)
+        XCTAssertEqual(fraction(0, 20), 0)
+        XCTAssertEqual(fraction(20, 20), 1)
+        XCTAssertNil(fraction(8, nil))
+        XCTAssertNil(fraction(nil, 20))
+        XCTAssertNil(fraction(0, 0))
+        XCTAssertNil(fraction(-1, 20))
+        XCTAssertNil(fraction(21, 20))
+        XCTAssertNil(fraction(8, 20, closed: true))
+    }
+
     // MARK: 用量
 
     func testKeepsOnlyUsefulReadings() {
