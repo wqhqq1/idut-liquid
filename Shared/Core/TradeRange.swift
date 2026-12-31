@@ -2,16 +2,16 @@ import Foundation
 
 /// 常用时间段。一周从周一算起，还没过完的算到今天。
 enum TradePeriod: CaseIterable, Sendable {
-    case today, thisWeek, lastWeek, thisMonth, lastMonth, threeMonths
+    case thisWeek, lastWeek, thisMonth, lastMonth, threeMonths, pastYear
 
     var title: String {
         switch self {
-        case .today: "今天"
         case .thisWeek: "本周"
         case .lastWeek: "上周"
         case .thisMonth: "本月"
         case .lastMonth: "上月"
         case .threeMonths: "近三月"
+        case .pastYear: "过去一年"
         }
     }
 
@@ -22,12 +22,13 @@ enum TradePeriod: CaseIterable, Sendable {
             calendar.date(byAdding: component, value: value, to: date) ?? date
         }
         let (start, end) = switch self {
-        case .today: (now, now)
         case .thisWeek: (monday, now)
         case .lastWeek: (shift(monday, .day, -7), shift(monday, .day, -1))
         case .thisMonth: (month, now)
         case .lastMonth: (shift(month, .month, -1), shift(month, .day, -1))
         case .threeMonths: (shift(shift(now, .month, -3), .day, 1), now)
+        // 起止两天都计入，从上一年同日的次日算到今天。
+        case .pastYear: (shift(shift(now, .year, -1), .day, 1), now)
         }
         return TradeRange(from: start, to: end, period: self)
     }

@@ -44,6 +44,7 @@ struct DailyBars: View {
     var tint: Color
     var spacing: CGFloat = 5
     var showsDays = false
+    var labelStride = 1
     var selection: Date?
     var animates = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -55,7 +56,7 @@ struct DailyBars: View {
         let peak = days.compactMap(\.used).max()
         let most = max(peak ?? 0, 0.001)
         HStack(alignment: .bottom, spacing: spacing) {
-            ForEach(days) { day in
+            ForEach(days.enumerated(), id: \.element.id) { index, day in
                 let selected = day.date == selection
                 VStack(spacing: 3) {
                     GeometryReader { proxy in
@@ -83,6 +84,9 @@ struct DailyBars: View {
                         Text(metric.dateName(day.date, short: true))
                             .font(.system(size: 10, weight: selected ? .bold : .medium))
                             .foregroundStyle(selected ? AnyShapeStyle(tint) : AnyShapeStyle(.secondary))
+                            .fixedSize()
+                            .frame(minWidth: 0, maxWidth: .infinity)
+                            .opacity((days.count - 1 - index).isMultiple(of: labelStride) ? 1 : 0)
                     }
                 }
                 .frame(maxWidth: .infinity)

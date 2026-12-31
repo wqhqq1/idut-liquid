@@ -151,7 +151,9 @@ private struct TradeRangePanel: View {
                 ForEach(TradePeriod.allCases, id: \.self) { period in
                     let isChosen = range?.period == period
                     Button { apply(period.range(now: AppClock.now)) } label: {
-                        Text(period.title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 24)
+                        Text(period.title).font(.subheadline.weight(.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 24)
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)

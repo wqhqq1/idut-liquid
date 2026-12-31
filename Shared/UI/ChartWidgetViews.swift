@@ -78,12 +78,15 @@ struct ChartTile: View {
                 heading(title, symbol, tint)
                 Spacer(minLength: 0)
                 if wide {
-                    Text(metric == .monthlySpending ? "近六个月" : "近两周").font(.caption).foregroundStyle(.secondary)
+                    Text(metric == .monthlySpending ? "近\(series.count)个月" : "近两周").font(.caption).foregroundStyle(.secondary)
                 }
             }
             figure(metric.text(series.last?.used))
             if series.contains(where: { $0.used != nil }) {
-                DailyBars(days: series, metric: metric, tint: tint, spacing: wide ? 6 : 4, showsDays: true)
+                // 窄格也保留全部月份，从本月往前隔月标注，给两位数的月份留空间。
+                let compactMonths = !wide && metric == .monthlySpending
+                DailyBars(days: series, metric: metric, tint: tint, spacing: wide ? 6 : compactMonths ? 2 : 4,
+                          showsDays: true, labelStride: compactMonths ? 2 : 1)
                     .frame(maxHeight: .infinity)
             } else {
                 Text(standalone ? "打开玉兰卡同步流水" : "等待更新").font(.caption).foregroundStyle(.secondary)

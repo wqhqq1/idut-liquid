@@ -4,11 +4,14 @@ import Foundation
 struct SpendingHistory: Equatable, Sendable {
     private var totals: [Date: Int] = [:]
     private static let calendar = SchoolCalendar.calendar
+    static let monthCount = 12
 
+    /// 按校历从最早的月份排到本月，本月只累计到今天。
     static func months(at now: Date) -> [DateInterval] {
         let calendar = Self.calendar
-        return (-5...0).compactMap { offset in
-            calendar.date(byAdding: .month, value: offset, to: now).flatMap { calendar.dateInterval(of: .month, for: $0) }
+        guard let current = calendar.dateInterval(of: .month, for: now) else { return [] }
+        return (0..<monthCount).reversed().compactMap { offset in
+            calendar.date(byAdding: .month, value: -offset, to: current.start).flatMap { calendar.dateInterval(of: .month, for: $0) }
         }
     }
 

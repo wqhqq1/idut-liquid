@@ -264,9 +264,10 @@ final class CardTests: XCTestCase {
         }
         // 12 月 23 日是周三。
         let now = "2026-12-23 00:12:00"
+        XCTAssertEqual(TradePeriod.allCases.map(\.title), ["本周", "上周", "本月", "上月", "近三月", "过去一年"])
         XCTAssertEqual(TradePeriod.allCases.map { text($0, now) }, [
-            "2026-12-23 2026-12-23", "2026-12-21 2026-12-23", "2026-12-14 2026-12-20",
-            "2026-12-01 2026-12-23", "2026-11-01 2026-11-30", "2026-09-24 2026-12-23"
+            "2026-12-21 2026-12-23", "2026-12-14 2026-12-20", "2026-12-01 2026-12-23",
+            "2026-11-01 2026-11-30", "2026-09-24 2026-12-23", "2025-12-24 2026-12-23"
         ])
         // 周日、跨年和月末。
         XCTAssertEqual(text(.thisWeek, "2026-12-27 23:59:00"), "2026-12-21 2026-12-27")
@@ -275,6 +276,30 @@ final class CardTests: XCTestCase {
         XCTAssertEqual(text(.lastMonth, "2027-03-31 12:00:00"), "2027-02-01 2027-02-28")
         XCTAssertEqual(TradePeriod.lastWeek.range(now: day(now)).title(now: day(now)), "上周")
         XCTAssertTrue(TradePeriod.allCases.allSatisfy { $0.range(now: day(now)).pieces.allSatisfy { $0.dayCount <= 31 } })
+    }
+
+    func testPastYearIncludesTodayAndSplitsWithoutGaps() {
+        for (end, start, count) in [
+            ("2026-12-31", "2026-01-01", 365),
+            ("2028-02-29", "2027-03-01", 366),
+            ("2029-02-28", "2028-02-29", 366),
+            ("2029-03-01", "2028-03-02", 365)
+        ] {
+            let now = day(end + " 23:59:59")
+            let range = TradePeriod.pastYear.range(now: now)
+            XCTAssertEqual(range.title(now: now), "过去一年")
+            XCTAssertEqual(CardTrade.dayText(range.start), start)
+            XCTAssertEqual(CardTrade.dayText(range.end), end)
+            XCTAssertEqual(range.dayCount, count)
+            XCTAssertLessThanOrEqual(range.dayCount, TradeRange.longestDays)
+            let pieces = range.pieces
+            XCTAssertEqual(pieces.first?.end, range.end)
+            XCTAssertEqual(pieces.last?.start, range.start)
+            XCTAssertTrue(pieces.allSatisfy { (1...31).contains($0.dayCount) })
+            for (newer, older) in zip(pieces, pieces.dropFirst()) {
+                XCTAssertEqual(SchoolCalendar.days(from: older.end, to: newer.start), 1)
+            }
+        }
     }
 
     func testSpendingBelongsToTheDayItWasRead() {

@@ -1,5 +1,9 @@
 import SwiftUI
 
+private extension UsageMetric {
+    var period: String { self == .monthlySpending ? "过去\(SpendingHistory.monthCount)个月" : "最近两周" }
+}
+
 /// 玉兰卡、电量和校园网共用同一个探针。
 struct UsageHistory: View {
     var days: [DailyUse.Day]
@@ -14,13 +18,12 @@ struct UsageHistory: View {
         if months != nil { return alternate ? .monthlySpending : .spending }
         return fees == nil ? .power : alternate ? .fee : .traffic
     }
-    private var period: String { metric == .monthlySpending ? "最近半年" : "最近两周" }
     private var series: [DailyUse.Day] { alternate ? months ?? fees ?? days : days }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : months == nil ? 14 : 8) {
             HStack {
-                Text(period).font(.headline)
+                Text(metric.period).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
                 Spacer()
                 if fees != nil || months != nil {
                     Picker(months == nil ? "每日用量" : "支出周期", selection: $alternate) {
@@ -56,7 +59,6 @@ struct UsageProbe: View {
     @Environment(\.layoutDirection) private var direction
     private let spacing: CGFloat = 6
     private var selected: DailyUse.Day? { series.first { $0.date == selection } }
-    private var period: String { metric == .monthlySpending ? "最近半年" : "最近两周" }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -83,7 +85,7 @@ struct UsageProbe: View {
                             select(drag.location.x, width: proxy.size.width)
                         }
                     )
-                    .accessibilityLabel(period + metric.title)
+                    .accessibilityLabel(metric.period + metric.title)
                     .accessibilityValue(valueDescription)
                     .accessibilityAdjustableAction { change in
                         let index = series.firstIndex { $0.date == selection } ?? series.count - 1
