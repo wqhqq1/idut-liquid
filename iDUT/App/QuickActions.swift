@@ -154,11 +154,15 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 
-    /// 点考试提醒打开考试安排，点上课提醒打开课表，点余额不足打开对应的充值。
+    /// 消费通知打开玉兰卡流水，余额不足打开对应的充值。
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let id = response.notification.request.identifier
+        if id.hasPrefix(SpendingNotice.prefix) {
+            QuickActionRelay.shared.pending = id
+            return completionHandler()
+        }
         let action: AppAction = if id.hasPrefix(ClassNotice.prefix) { .timetable } else if id.hasPrefix(LowAlarm.prefix) {
             switch Bill(rawValue: String(id.dropFirst(LowAlarm.prefix.count))) {
             case .network: .network

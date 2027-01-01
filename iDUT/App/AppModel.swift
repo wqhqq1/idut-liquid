@@ -82,6 +82,9 @@ final class AppModel {
     /// 少到什么程度算不足，不足时发不发通知。
     private(set) var lowLimits = LowLimits()
     private(set) var notifiesLow = true
+    private(set) var notifiesSpending = true
+    var openedSpending: SpendingNotice?
+    @ObservationIgnored private var pendingSpendingID: String?
     /// 用户筛选的日期和筛出来的流水。没有筛选时为空。
     private(set) var tradeRange: TradeRange?
     private(set) var rangedTrades = Loadable<TradeLog>()
@@ -155,6 +158,7 @@ final class AppModel {
         homeCards = HomeCard.parse(defaults.stringArray(forKey: Preference.homeCards))
         if let data = defaults.data(forKey: Preference.lowLimits), let saved = try? JSONDecoder().decode(LowLimits.self, from: data) { lowLimits = saved }
         notifiesLow = defaults.object(forKey: Preference.notifiesLow) as? Bool ?? true
+        notifiesSpending = defaults.object(forKey: Preference.notifiesSpending) as? Bool ?? true
         addElectricityOnce()
         if !defaults.bool(forKey: Preference.addedTrends) {
             defaults.set(true, forKey: Preference.addedTrends)
@@ -251,6 +255,7 @@ final class AppModel {
     func signOut() async {
         web = nil
         if mode == .signedIn {
+            LowAlarm.configureSpending(account: nil)
             await client.signOut()
             cache.clear()
             WebSession.reset()
@@ -307,6 +312,7 @@ final class AppModel {
         mode = .signedIn
         name = session.name ?? "同学"
         studentNumber = session.studentNumber
+        LowAlarm.configureSpending(account: notifiesSpending ? studentNumber : nil)
     }
 
     private func resetContent() {
@@ -317,6 +323,8 @@ final class AppModel {
         balance = Loadable()
         services = Loadable()
         spendingHistory = SpendingHistory()
+        pendingSpendingID = nil
+        openedSpending = nil
         monthsError = nil
         trades = Loadable()
         tradeRange = nil
@@ -580,6 +588,14 @@ final class AppModel {
         }
     }
 
+    func setNotifiesSpending(_ isOn: Bool) {
+        notifiesSpending = isOn
+        if !isOn { pendingSpendingID = nil }
+        guard mode == .signedIn else { return }
+        defaults.set(isOn, forKey: Preference.notifiesSpending)
+        LowAlarm.configureSpending(account: isOn ? studentNumber : nil)
+    }
+
     /// 网费余额。优先用充值页面那边的数，那边读不到时用网络自助写的。
     var networkBalance: String? { network.value?.amount ?? usage.value?.balance }
 
@@ -675,9 +691,16 @@ final class AppModel {
     }
 
     func refreshTrades() async {
-        await refresh(\.trades, cacheKey: .trades, onSuccess: noteSpending) { [self] in
+        let log = await refresh(\.trades, cacheKey: .trades, onSuccess: noteSpending) { [self] in
             let end = AppClock.now, start = TradeLog.start(before: end)
             return TradeLog(trades: try await readTrades(from: start, to: end), since: start, until: end)
+        }
+        if let log, notifiesSpending {
+            if let id = pendingSpendingID {
+                pendingSpendingID = nil
+                openedSpending = SpendingNoticeLog().find(id, account: studentNumber, in: log.trades)
+            }
+            await LowAlarm.shared.checkSpending(log, account: studentNumber)
         }
     }
 
@@ -779,7 +802,7 @@ final class AppModel {
 
     /// 第一次打开应用就问能不能发通知，系统只会弹一次。演示和自动截图时不问，免得挡住页面。
     func askForNotices() async {
-        guard remindsExams || notifiesLow, !defaults.bool(forKey: Preference.demo), defaults.string(forKey: Preference.demoNow) == nil,
+        guard remindsExams || notifiesLow || notifiesSpending, !defaults.bool(forKey: Preference.demo), defaults.string(forKey: Preference.demoNow) == nil,
               await ExamAlarm.permission() == .unknown else { return }
         if await ExamAlarm.ask() == .allowed { scheduleExamAlarms() }
     }
@@ -1033,28 +1056,33 @@ final class AppModel {
 
     func paymentRoute(_ title: String, page: String) -> WebRoute { WebRoute(title: title, url: SchoolClient.rechargePage, page: page) }
 
+    @discardableResult
     private func refresh<Value: Codable>(
         _ path: ReferenceWritableKeyPath<AppModel, Loadable<Value>>, cacheKey: LocalCache.Key,
         onSuccess: ((Value) -> Void)? = nil,
         load: @MainActor () async throws -> Value
-    ) async {
-        guard mode == .signedIn, !self[keyPath: path].isLoading else { return }
+    ) async -> Value? {
+        guard mode == .signedIn, !self[keyPath: path].isLoading else { return nil }
+        let account = studentNumber
         self[keyPath: path].isLoading = true
         self[keyPath: path].error = nil
         do {
             let value = try await reading(load)
-            // 等待期间可能已经退出登录，这时丢弃结果。
-            guard mode == .signedIn else { return }
+            // 等待期间可能已经退出或切换账号，这时丢弃结果。
+            guard mode == .signedIn, account == studentNumber else { return nil }
             let now = AppClock.now
             self[keyPath: path] = Loadable(value: value, updatedAt: now)
             cache.save(value, cacheKey, at: now)
             onSuccess?(value)
             publish()
+            return value
         } catch {
+            guard mode == .signedIn, account == studentNumber else { return nil }
             self[keyPath: path].isLoading = false
             if !(error is CancellationError) {
                 self[keyPath: path].error = error as? SchoolError ?? .unavailable(SchoolError.describe(error))
             }
+            return nil
         }
     }
 
@@ -1348,8 +1376,20 @@ final class AppModel {
         }
     }
 
-    /// 从长按图标的菜单点进来。
+    /// 从通知或长按图标的菜单点进来。
     func run(_ id: String) {
+        if id.hasPrefix(SpendingNotice.prefix) {
+            guard mode == .signedIn, notifiesSpending, SpendingNoticeLog().contains(id) else { return }
+            let alreadyOpen = tab == .home && homePath.last == .card
+            tradeRange = nil
+            rangedTrades = Loadable()
+            run(.card)
+            openedSpending = SpendingNoticeLog().find(id, account: studentNumber, in: trades.value?.trades ?? [])
+            // 小组件可能比应用先看到这笔消费。进入玉兰卡时会自动读一次最新流水。
+            pendingSpendingID = openedSpending == nil ? id : nil
+            if alreadyOpen, pendingSpendingID != nil { Task { await refreshTrades() } }
+            return
+        }
         guard mode != .signedOut, let action = availableQuickActions.first(where: { $0.id == id }) else { return }
         switch action.target {
         case .app(let action): run(action)

@@ -19,7 +19,9 @@ actor BalanceFeed {
 
     private static func read(_ saved: WidgetSnapshot, _ isAutomatic: Bool) async -> WidgetSnapshot? {
         let store = KeychainStore(.widget)
-        guard let client = await SchoolClient.forWidget(store) else { return SharedStore().load() }
+        guard let client = await SchoolClient.forWidget(store), let account = await client.session?.studentNumber else {
+            return SharedStore().load()
+        }
         let now = Date.now
         async let balance = result { try await client.cardBalance() }
         // 每天首次刷新时补上前几天的迟到流水，其余时间只查询今天。
@@ -34,15 +36,18 @@ actor BalanceFeed {
         let (newBalance, newTrades, newNetwork, newPower) = await (balance, trades, network, electricity)
 
         // 读的时候用户可能退出了登录，那就什么也不留。
-        guard store.loadSession() != nil, var snapshot = SharedStore().load() else { return nil }
+        guard store.loadSession()?.studentNumber == account, var snapshot = SharedStore().load(), !snapshot.isDemo else { return nil }
         var problem: String?
+        var freshTrades: TradeLog?
         switch newBalance {
         case .success(let value): (snapshot.balance, snapshot.balanceReadAt) = (value, now)
         case .failure(let error): problem = SchoolError.describe(error)
         }
         switch newTrades {
         case .success(let list):
-            snapshot.spending = TradeLog(trades: list, since: start, until: now).spending
+            let trades = TradeLog(trades: list, since: start, until: now)
+            freshTrades = trades
+            snapshot.spending = trades.spending
             SpendingHistory.save(list, in: TradeRange(from: start, to: now), now: now)
         case .failure(let error): problem = problem ?? SchoolError.describe(error)
         }
@@ -52,6 +57,7 @@ actor BalanceFeed {
         if isAutomatic { ReloadLog().add(.balance, at: now, problem: problem) }
         SharedStore().save(snapshot)
         await LowAlarm.shared.check()
+        if let freshTrades { await LowAlarm.shared.checkSpending(freshTrades, account: account) }
         return snapshot
     }
 

@@ -42,7 +42,9 @@ struct ProfileView: View {
                         NavigationLink { ExamReminderView() } label: {
                             LabeledContent("考试提醒", value: model.remindsExams ? model.examReminders.map(\.length).joined(separator: "、") : "关")
                         }
-                        NavigationLink { LowBalanceView() } label: { LabeledContent("余额不足提醒", value: model.notifiesLow ? "开" : "关") }
+                        NavigationLink { LowBalanceView() } label: {
+                            LabeledContent("余额与消费提醒", value: noticeStatus)
+                        }
                     }
                     Section("内容更新时间") {
                         updated("课表", model.timetable.updatedAt)
@@ -90,6 +92,15 @@ struct ProfileView: View {
                 .navigationTitle("我的")
                 .softTopEdge()
             }
+        }
+    }
+
+    private var noticeStatus: String {
+        switch (model.notifiesLow, model.notifiesSpending) {
+        case (true, true): "开"
+        case (true, false): "仅余额不足"
+        case (false, true): "仅消费"
+        case (false, false): "关"
         }
     }
 

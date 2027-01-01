@@ -16,6 +16,7 @@ enum Preference {
     static let addedElectricity = "addedElectricity"
     static let lowLimits = "lowLimits"
     static let notifiesLow = "notifiesLow"
+    static let notifiesSpending = "notifiesSpending"
     static let alwaysShowsLockBalance = "alwaysShowsLockBalance"
     static let payWay = "payWay"
     static let networkPayWay = "networkPayWay"

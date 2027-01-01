@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// 余额不足时发一条本机通知。应用和小组件读到新数字以后都会来看一眼，谁先看到谁发。
+/// 余额不足和玉兰卡消费的本机通知。应用和小组件共用。
 actor LowAlarm {
     static let shared = LowAlarm()
     static let prefix = "low|"
@@ -35,7 +35,41 @@ actor LowAlarm {
         if after != told, let data = try? JSONEncoder().encode(after) { try? data.write(to: file, options: SharedStore.writing) }
     }
 
-    /// 退出登录，或者关掉了提醒。
+    /// 应用负责切换账号和开关，小组件只能在已有记录的账号下检查消费。
+    static func configureSpending(account: String?) {
+        let old = SpendingNoticeLog().configure(account: account)
+        guard !old.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        center.removeDeliveredNotifications(withIdentifiers: old)
+    }
+
+    /// 不依赖余额是否低于阈值。每笔单独送达，即使余额同时有充值也能发现消费。
+    func checkSpending(_ log: TradeLog, account: String) async {
+        let center = UNUserNotificationCenter.current(), ledger = SpendingNoticeLog()
+        let notices = ledger.claim(log, account: account, allowed: await Self.isAllowed(center))
+        for notice in notices {
+            guard ledger.contains(notice.id) else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = notice.title
+            content.body = notice.body
+            content.threadIdentifier = "card-spending"
+            if LowNotice.postpones(at: .now) == nil { content.sound = .default }
+            else { content.interruptionLevel = .passive }
+            do {
+                try await center.add(UNNotificationRequest(identifier: notice.id, content: content, trigger: nil))
+                // 系统接收通知期间用户可能已退出或关闭了消费提醒。
+                if !ledger.contains(notice.id) {
+                    center.removePendingNotificationRequests(withIdentifiers: [notice.id])
+                    center.removeDeliveredNotifications(withIdentifiers: [notice.id])
+                }
+            } catch {
+                ledger.release(notice.id)
+            }
+        }
+    }
+
+    /// 退出登录，或者关掉了余额不足提醒。
     func clear() {
         let all = Bill.allCases.map { Self.prefix + $0.rawValue }, center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: all)

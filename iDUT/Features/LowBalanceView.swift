@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 玉兰卡、网费和电少到什么程度算不足，不足时发不发通知。
+/// 余额不足提醒和逐笔消费通知可以分别开关。
 struct LowBalanceView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -9,14 +9,21 @@ struct LowBalanceView: View {
 
     var body: some View {
         List {
-            Section {
-                Toggle("余额不足时通知", isOn: Binding { model.notifiesLow } set: { model.setNotifiesLow($0) })
-                if model.notifiesLow, permission == .denied {
+            if (model.notifiesLow || model.notifiesSpending), permission == .denied {
+                Section {
                     Label("i大工 的通知未开启", systemImage: "bell.slash.fill").foregroundStyle(Palette.warning)
                     Button("前往设置") {
                         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
                 }
+            }
+            Section {
+                Toggle("玉兰卡消费通知", isOn: Binding { model.notifiesSpending } set: { model.setNotifiesSpending($0) })
+            } footer: {
+                Text("应用或小组件刷新流水后，每笔新支出单独通知，显示交易时间、商户和金额。23:00 至次日 8:00 静默送达。")
+            }
+            Section {
+                Toggle("余额不足时通知", isOn: Binding { model.notifiesLow } set: { model.setNotifiesLow($0) })
             } footer: {
                 Text("每次不足仅提醒一次。23:00 至次日 8:00 的提醒会推迟到 8:00。")
             }
@@ -30,11 +37,12 @@ struct LowBalanceView: View {
                 Text("余额不足时，应用和小组件中的数字会变为橙色。")
             }
         }
-        .navigationTitle("余额不足提醒")
+        .navigationTitle("余额与消费提醒")
         .softTopEdge()
         .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) { permission = await ExamAlarm.permission() }
         .onChange(of: model.notifiesLow) { _, isOn in if isOn { Task { permission = await ExamAlarm.ask() } } }
+        .onChange(of: model.notifiesSpending) { _, isOn in if isOn { Task { permission = await ExamAlarm.ask() } } }
     }
 
     private func picker(_ title: String, _ path: WritableKeyPath<LowLimits, Int>, _ choices: [Int], _ name: @escaping (Int) -> String) -> some View {

@@ -5,6 +5,7 @@ struct CardView: View {
     @State private var isFiltering = UserDefaults.standard.string(forKey: Preference.startTradeFilter) == "panel"
 
     var body: some View {
+        @Bindable var model = model
         ScrollViewReader { proxy in
             page
                 .onChange(of: isFiltering) { _, isOpen in
@@ -18,6 +19,7 @@ struct CardView: View {
                     proxy.scrollTo(TradeList.anchor, anchor: .top)
                 }
         }
+        .sheet(item: $model.openedSpending) { TradeDetail(trade: $0.trade) }
     }
 
     private var page: some View {
