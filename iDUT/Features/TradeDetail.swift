@@ -19,9 +19,11 @@ struct TradeDetail: View {
                             .background(style.tint.fill, in: .rect(cornerRadius: 18, style: .continuous))
                             .accessibilityHidden(true)
                         Text(trade.merchant).font(.headline).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(trade.amountText)
                             .font(.system(size: 40, weight: .bold, design: .rounded))
                             .monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(trade.isIncome ? AnyShapeStyle(Palette.positive) : AnyShapeStyle(.primary))
                             .accessibilityLabel("\(trade.isIncome ? "收入" : "支出") \(Money.yuan(trade.cents)) 元")
                     }
@@ -44,13 +46,26 @@ struct TradeDetail: View {
     }
 
     private func row(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 0) {
-            LabeledContent {
-                Text(value).monospacedDigit().foregroundStyle(.primary).multilineTextAlignment(.trailing)
-            } label: {
-                Text(title).foregroundStyle(.secondary)
+        let label = Text(title).foregroundStyle(.secondary)
+        let content = Text(value).monospacedDigit().foregroundStyle(.primary)
+        return VStack(alignment: .leading, spacing: 0) {
+            // 用完整文字的宽度判断能否并排，窄屏和大字号时让内容独占下一行。
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    label.fixedSize()
+                    Spacer(minLength: 16)
+                    content.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    label
+                    content
+                }
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 13)
+            .accessibilityElement(children: .combine)
             Divider()
         }
     }

@@ -138,6 +138,7 @@ final class AppModel {
     private(set) var isRecordingPages = false
     @ObservationIgnored private var pageRecording: PageRecorder?
     @ObservationIgnored private var isRestored = false
+    @ObservationIgnored private var shortcutTask: Task<ShortcutRefresh.Output, Error>?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var failuresReadAt = Date.distantPast
     @ObservationIgnored private var missesCache = false
@@ -218,23 +219,60 @@ final class AppModel {
         await refreshMoney()
     }
 
-    /// 快捷指令用。刚付完款学校可能慢几秒才更新，余额没变就隔一会儿再读，系统只给三十秒左右。
-    func refreshWidgetsFromShortcut() async throws -> String {
-        guard mode == .signedIn else { throw SchoolError.needLogin("请先在 i大工 中登录") }
-        await queueClasses()
-        await restoreSession()
-        let before = balance.value?.amount
-        async let sports: Void = refreshSportsFromWidget()
-        await refreshMoney()
-        for pause in [4, 8] where balance.error == nil && balance.value?.amount == before {
-            try? await Task.sleep(for: .seconds(pause))
-            await refreshMoney()
+    /// 钱包自动化有时会连续触发几次，同一轮只读一次学校接口。
+    func refreshWidgetsFromShortcut() async throws -> ShortcutRefresh.Output {
+        try Task.checkCancellation()
+        if let shortcutTask { return try await shortcutTask.value }
+        if mode == .signedOut, let session = store.loadSession() {
+            apply(session)
+            loadCache()
         }
-        await sports
-        // 内容没变时上面不会叫小组件更新，这里再叫一次，更新时间才会跟着走。
-        reloadWidgets()
-        if let error = balance.error { throw error }
-        return balance.value?.amount ?? ""
+        guard mode == .signedIn else { throw SchoolError.needLogin("请先在 i大工 中登录") }
+        let account = studentNumber
+        let task = Task { try await runShortcutRefresh(account: account) }
+        shortcutTask = task
+        defer { if shortcutTask == task { shortcutTask = nil } }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private func runShortcutRefresh(account: String) async throws -> ShortcutRefresh.Output {
+        await restoreSession()
+        // 锁屏时可能只读得到小组件的余额，小组件也可能比应用更新。
+        let local = WidgetSnapshot(balance: balance.value, balanceReadAt: balance.updatedAt)
+        let previous = (shared.load().map { local.keepingNewer(from: $0) } ?? local).balance?.amount
+        defer { reloadWidgets() }
+        let output = try await ShortcutRefresh().run(previous: previous) { [self] in
+            let lastRead = balance.updatedAt
+            await rereadBalance()
+            guard mode == .signedIn, studentNumber == account else { return .failure(.needLogin("请重新登录")) }
+            if let error = balance.error { return .failure(error) }
+            guard let amount = balance.value?.amount, balance.updatedAt != lastRead else {
+                return .failure(.unavailable("未读到新余额，请稍后重试"))
+            }
+            return .success(amount)
+        } trades: { [self] in
+            let previous = trades.value
+            if trades.isLoading {
+                while trades.isLoading, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+            } else {
+                await refreshTrades(allowWebLogin: false)
+            }
+            guard let log = trades.value, log.until != previous?.until, trades.error == nil else { return .unavailable }
+            guard let previous else { return .unchanged }
+            return log.trades.first != previous.trades.first ? .changed : .unchanged
+        } other: { [self] in
+            async let network: Void = refreshNetwork(allowWebLogin: false)
+            async let power: Void = refreshElectricity()
+            async let sports: Void = refreshSportsFromWidget()
+            await queueClasses()
+            _ = await (network, power, sports)
+        }
+        guard mode == .signedIn, studentNumber == account else { throw SchoolError.needLogin("请重新登录") }
+        return output
     }
 
     func signIn(studentNumber: String, password: String, captcha: String, remember: Bool) async throws {
@@ -316,6 +354,8 @@ final class AppModel {
     }
 
     private func resetContent() {
+        shortcutTask?.cancel()
+        shortcutTask = nil
         baths.reset()
         timetable = Loadable()
         ownCourses = []
@@ -522,7 +562,7 @@ final class AppModel {
     }
 
     /// 本月流量和网费余额。
-    func refreshNetwork() async {
+    func refreshNetwork(allowWebLogin: Bool = true) async {
         async let fee: Void = refreshNetworkFee()
         await refresh(\.usage, cacheKey: .usage, onSuccess: { value in
             TrafficLog().add(value)
@@ -531,7 +571,7 @@ final class AppModel {
             do {
                 return try await client.networkUsage()
             } catch let error as SchoolError {
-                guard case .unavailable = error, await !client.hasNetworkHelp else { throw error }
+                guard allowWebLogin, case .unavailable = error, await !client.hasNetworkHelp else { throw error }
                 // 没能直接进去，借看不见的网页进一次，再把登录状态拿回来。
                 await prepareWeb()
                 try await NetworkDoor().open()
@@ -690,10 +730,15 @@ final class AppModel {
         spendingHistory = .save(log.trades, in: TradeRange(from: log.since, to: end), now: AppClock.now)
     }
 
-    func refreshTrades() async {
+    func refreshTrades(allowWebLogin: Bool = true) async {
         let log = await refresh(\.trades, cacheKey: .trades, onSuccess: noteSpending) { [self] in
             let end = AppClock.now, start = TradeLog.start(before: end)
-            return TradeLog(trades: try await readTrades(from: start, to: end), since: start, until: end)
+            let list = if allowWebLogin {
+                try await readTrades(from: start, to: end)
+            } else {
+                try await client.cardTrades(from: start, to: end)
+            }
+            return TradeLog(trades: list, since: start, until: end)
         }
         if let log, notifiesSpending {
             if let id = pendingSpendingID {

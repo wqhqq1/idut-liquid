@@ -9,9 +9,16 @@ struct WidgetReadHistory: View {
     @State private var visits: [(widget: String, visit: ReloadLog.Visit)] = []
     @State private var isSavingPower = false
     @State private var refreshes = true
+    @State private var shortcut: ReloadLog.Shortcut?
 
     var body: some View {
         List {
+            if source == .balance {
+                Section("快捷指令") {
+                    LabeledContent("刷新小组件", value: shortcut.map { moment($0.at) } ?? "暂无记录")
+                    if let shortcut { Text(shortcut.status.rawValue).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
             Section {
                 if visits.isEmpty { Text("尚未添加此类小组件").foregroundStyle(.secondary) }
                 ForEach(visits, id: \.widget) { widget, visit in
@@ -74,6 +81,7 @@ struct WidgetReadHistory: View {
         }
         #endif
         (record, visits) = (log.record(source), log.visits(source))
+        if source == .balance { shortcut = log.lastShortcut }
         isSavingPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         refreshes = UIApplication.shared.backgroundRefreshStatus == .available
     }
@@ -91,6 +99,7 @@ struct WidgetReadHistory: View {
     /// 发给别人看的文字版，只有时间。
     private var report: String {
         var lines = ["\(source.title)自动更新", "后台 App 刷新：\(refreshes ? "开" : "关")，低电量模式：\(isSavingPower ? "开" : "关")"]
+        if let shortcut { lines.append("快捷指令 \(moment(shortcut.at))，\(shortcut.status.rawValue)") }
         for (widget, visit) in visits {
             lines.append("\(Self.title(widget))：\(state(visit))")
             lines += (visit.recent ?? []).map { "  \(moment($0.at)) \($0.isAutomatic ? "自动" : "应用或按钮")" }

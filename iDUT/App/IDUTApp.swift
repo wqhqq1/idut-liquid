@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import UIKit
 
@@ -10,12 +11,12 @@ struct IDUTApp: App {
     init() {
         let model = AppModel()
         _model = State(initialValue: model)
+        AppDependencyManager.shared.add(dependency: model)
         // 小组件和灵动岛的按钮会让系统在后台启动应用，这时没有界面，只跑下面这几件事。
         AppHooks.refreshBalance = { await model.refreshBalanceFromWidget() }
         AppHooks.refreshSports = { await model.refreshSportsFromWidget() }
         AppHooks.refreshNetwork = { await model.refreshNetworkFromWidget() }
         AppHooks.refreshElectricity = { await model.refreshElectricityFromWidget() }
-        AppHooks.refreshWidgets = { try await model.refreshWidgetsFromShortcut() }
         AppHooks.showWaterCode = { try await model.showWaterCodeFromWidget() }
         AppHooks.toggleWaterCode = { closes in try await model.toggleWaterCodeFromWidget(closes: closes) }
         AppHooks.endWaterCode = { await model.endWaterCode() }

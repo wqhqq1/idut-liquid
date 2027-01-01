@@ -41,6 +41,26 @@ struct ReloadLog: Sendable {
         func count(on day: Date) -> Int { times.filter { SchoolCalendar.days(from: $0, to: day) == 0 }.count }
     }
 
+    /// 方便区分系统还没调用、刷新中断和已读到数据。不记录金额、流水或原始错误。
+    struct Shortcut: Codable, Equatable, Sendable {
+        enum Status: String, Codable, Sendable {
+            case started = "已启动，尚无完成记录"
+            case completed = "余额和流水已刷新"
+            case balanceOnly = "余额已刷新，流水待更新"
+            case needsLogin = "请打开 i大工 检查登录状态"
+            case cancelled = "刷新被中断"
+            case failed = "未读到新余额，请检查网络后重试"
+        }
+        let at: Date
+        let status: Status
+    }
+
+    var lastShortcut: Shortcut? { read("shortcut") }
+
+    func noteShortcut(_ status: Shortcut.Status, at date: Date = .now) {
+        write(Shortcut(at: date, status: status), "shortcut")
+    }
+
     /// 应用叫了更新以后，这么久之内来的都算在应用头上。宁可少算一次，也不把应用触发的算进来。
     static let askLasts: TimeInterval = 15 * 60
     static let capacity = 100

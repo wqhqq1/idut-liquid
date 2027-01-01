@@ -9,7 +9,6 @@ enum AppHooks {
     static var refreshSports: (() async -> Void)?
     static var refreshNetwork: (() async -> Void)?
     static var refreshElectricity: (() async -> Void)?
-    static var refreshWidgets: (() async throws -> String)?
     static var showWaterCode: (() async throws -> Void)?
     static var toggleWaterCode: ((_ closes: Bool) async throws -> Void)?
     static var endWaterCode: (() async -> Void)?
