@@ -57,6 +57,9 @@ struct WebRoute: Identifiable, Equatable {
 @MainActor
 @Observable
 final class AppModel {
+    /// 后台快捷指令和界面可能先后启动。都在主线程按需取得同一个登录会话。
+    static let application = AppModel()
+
     enum Mode { case signedOut, demo, signedIn }
 
     private(set) var mode = Mode.signedOut
@@ -240,11 +243,16 @@ final class AppModel {
     }
 
     private func runShortcutRefresh(account: String) async throws -> ShortcutRefresh.Output {
+        let progress = ReloadLog()
+        progress.noteShortcut(.restoringSession)
         await restoreSession()
+        try Task.checkCancellation()
+        guard mode == .signedIn, studentNumber == account else { throw SchoolError.needLogin("请重新登录") }
         // 锁屏时可能只读得到小组件的余额，小组件也可能比应用更新。
         let local = WidgetSnapshot(balance: balance.value, balanceReadAt: balance.updatedAt)
         let previous = (shared.load().map { local.keepingNewer(from: $0) } ?? local).balance?.amount
         defer { reloadWidgets() }
+        progress.noteShortcut(.readingCard)
         let output = try await ShortcutRefresh().run(previous: previous) { [self] in
             let lastRead = balance.updatedAt
             await rereadBalance()
@@ -253,6 +261,7 @@ final class AppModel {
             guard let amount = balance.value?.amount, balance.updatedAt != lastRead else {
                 return .failure(.unavailable("未读到新余额，请稍后重试"))
             }
+            if !Task.isCancelled { progress.noteShortcut(.balanceRead) }
             return .success(amount)
         } trades: { [self] in
             let previous = trades.value
@@ -268,7 +277,6 @@ final class AppModel {
             async let network: Void = refreshNetwork(allowWebLogin: false)
             async let power: Void = refreshElectricity()
             async let sports: Void = refreshSportsFromWidget()
-            await queueClasses()
             _ = await (network, power, sports)
         }
         guard mode == .signedIn, studentNumber == account else { throw SchoolError.needLogin("请重新登录") }
@@ -521,7 +529,7 @@ final class AppModel {
         }
     }
 
-    /// 小组件按钮和快捷指令在后台启动应用时，系统允许排新的，要等排完再结束。
+    /// 余额小组件的按钮通过 LiveActivityIntent 执行，可以在后台补排接下来的课程。
     private func queueClasses() async {
         scheduleClassIsland()
         await islands?.value

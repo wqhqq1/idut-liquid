@@ -15,7 +15,7 @@ struct WidgetReadHistory: View {
         List {
             if source == .balance {
                 Section("快捷指令") {
-                    LabeledContent("刷新小组件", value: shortcut.map { moment($0.at) } ?? "暂无记录")
+                    LabeledContent("刷新小组件", value: shortcut.map { shortcutTime($0.at) } ?? "暂无记录")
                     if let shortcut { Text(shortcut.status.rawValue).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
@@ -96,10 +96,14 @@ struct WidgetReadHistory: View {
         (SchoolCalendar.days(from: date, to: .now) == 0 ? "" : SchoolCalendar.monthDay(date) + " ") + SchoolCalendar.time(date)
     }
 
-    /// 发给别人看的文字版，只有时间。
+    private func shortcutTime(_ date: Date) -> String {
+        moment(date) + String(format: ":%02d", SchoolCalendar.calendar.component(.second, from: date))
+    }
+
+    /// 发给别人看的文字版，只包含时间、运行状态和故障说明。
     private var report: String {
         var lines = ["\(source.title)自动更新", "后台 App 刷新：\(refreshes ? "开" : "关")，低电量模式：\(isSavingPower ? "开" : "关")"]
-        if let shortcut { lines.append("快捷指令 \(moment(shortcut.at))，\(shortcut.status.rawValue)") }
+        if let shortcut { lines.append("快捷指令 \(shortcutTime(shortcut.at))，\(shortcut.status.rawValue)") }
         for (widget, visit) in visits {
             lines.append("\(Self.title(widget))：\(state(visit))")
             lines += (visit.recent ?? []).map { "  \(moment($0.at)) \($0.isAutomatic ? "自动" : "应用或按钮")" }

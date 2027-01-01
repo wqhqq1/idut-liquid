@@ -45,6 +45,9 @@ struct ReloadLog: Sendable {
     struct Shortcut: Codable, Equatable, Sendable {
         enum Status: String, Codable, Sendable {
             case started = "已启动，尚无完成记录"
+            case restoringSession = "已进入应用，正在恢复登录状态"
+            case readingCard = "正在读取玉兰卡余额和流水"
+            case balanceRead = "已读到余额，正在更新小组件"
             case completed = "余额和流水已刷新"
             case balanceOnly = "余额已刷新，流水待更新"
             case needsLogin = "请打开 i大工 检查登录状态"
