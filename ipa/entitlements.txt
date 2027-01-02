@@ -1,0 +1,27 @@
+Executable=/Users/runner/work/idut-liquid/idut-liquid/out/ipa/Payload/iDUT.app/iDUT
+[Dict]
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] group.local.idut.liquid
+Executable=/Users/runner/work/idut-liquid/idut-liquid/out/ipa/Payload/iDUT.app/PlugIns/iDUTLockWidgets.appex/iDUTLockWidgets
+[Dict]
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] group.local.idut.liquid
+Executable=/Users/runner/work/idut-liquid/idut-liquid/out/ipa/Payload/iDUT.app/PlugIns/iDUTProtectedWidgets.appex/iDUTProtectedWidgets
+[Dict]
+	[Key] com.apple.developer.default-data-protection
+	[Value]
+		[String] NSFileProtectionComplete
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] group.local.idut.liquid
+Executable=/Users/runner/work/idut-liquid/idut-liquid/out/ipa/Payload/iDUT.app/PlugIns/iDUTWidgets.appex/iDUTWidgets
+[Dict]
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] group.local.idut.liquid
