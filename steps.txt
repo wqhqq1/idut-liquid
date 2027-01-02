@@ -1,0 +1,10 @@
+01:53:38 等待开机
+01:53:51 已开机
+01:54:25 已安装
+01:55:30 109-ipad-card
+01:55:40 110-ipad-electricity
+01:55:52 21-ipad-home
+01:56:07 31-ipad-network
+01:56:18 22-ipad-timetable
+01:56:55 27-ipad-paycode
+01:57:20 28-ipad-recharge
