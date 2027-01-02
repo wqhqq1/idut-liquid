@@ -1,0 +1,29 @@
+/Users/runner/work/idut-liquid/idut-liquid/iDUT/App/AppModel.swift:1318:75: warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
+     |                                                                           |- warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]
+warning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iDUTWidgets.appex/iDUTWidgetswarning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iDUTWidgets.app
+warning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iDUTProtectedWidgets.appex/__preview.dylibwarning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iD
+warning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iDUTLockWidgets.appex/__preview.dylibwarning: not stripping binary because it is signed: /Users/runner/work/idut-liquid/idut-liquid/build/Build/Products/Debug-iphonesimulator/iDUTLoc
+2027-01-02 01:51:29.038 appintentsmetadataprocessor[7496:24388] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+Test Case '-[DuoTests.DisplayTests testFoldAndUnfold]' started.
+101-duo-closed angle=0.0 frame=(0.0, 0.0, 466.0, 678.0)
+102-duo-open angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+103-duo-fold angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+104-duo-return angle=0.0 frame=(0.0, 0.0, 466.0, 678.0)
+105-duo-code angle=0.0 frame=(0.0, 0.0, 466.0, 678.0)
+106-duo-code-open angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+116-duo-wide-code angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+117-duo-wide-home angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+118-duo-book-home angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+119-duo-desk-home angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+107-duo-timetable angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+111-duo-timetable-fold angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+108-duo-timetable-closed angle=0.0 frame=(0.0, 0.0, 466.0, 678.0)
+112-duo-card angle=3.141592653589793 frame=(0.0, 0.0, 669.0, 951.0)
+113-duo-card-book angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+114-duo-network-book angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+115-duo-network-rotated angle=1.5707963267948966 frame=(0.0, 0.0, 669.0, 951.0)
+Test Case '-[DuoTests.DisplayTests testFoldAndUnfold]' passed (270.165 seconds).
+Test Case '-[DuoTests.DisplayTests testWebPanel]' started.
+/Users/runner/work/idut-liquid/idut-liquid/DuoTests/DisplayTests.swift:46: error: -[DuoTests.DisplayTests testWebPanel] : XCTAssertGreaterThan failed: ("507.0000000000001") is not greater than ("519.6666412353517")
+/Users/runner/work/idut-liquid/idut-liquid/DuoTests/DisplayTests.swift:51: error: -[DuoTests.DisplayTests testWebPanel] : XCTAssertEqualWithAccuracy failed: ("547.6666870117189") is not equal to ("507.0000000000001") +/- ("3.0")
+Test Case '-[DuoTests.DisplayTests testWebPanel]' failed (58.609 seconds).

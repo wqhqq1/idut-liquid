@@ -1,0 +1,14 @@
+XCTest 115-duo-network-rotated
+XCTest 114-duo-network-book
+XCTest 113-duo-card-book
+XCTest 112-duo-card
+XCTest 108-duo-timetable-closed
+XCTest 111-duo-timetable-fold
+XCTest 107-duo-timetable
+XCTest 119-duo-desk-home
+XCTest 118-duo-book-home
+XCTest 117-duo-wide-home
+XCTest 116-duo-wide-code
+XCTest 105-duo-code
+XCTest 104-duo-return
+XCTest 101-duo-closed
